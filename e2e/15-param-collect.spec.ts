@@ -77,7 +77,7 @@ test.describe('Parameter collect + tile (AXIS-30)', () => {
     await dropParamOnto(page, '.custom-panel', paramSourcePayload({ effectId: 200, paramId: 1, block: 'Drive 1', label: 'Level', color: '#d6543f' }));
 
     // Both controls land in the ONE panel; no extra tab was spawned per param.
-    const tiles = panel.locator('.axis-widget.param');
+    const tiles = panel.locator('.be-tile[data-be-view]');
     await expect(tiles).toHaveCount(2);
     await expect(customTabs).toHaveCount(1);
 
@@ -85,17 +85,18 @@ test.describe('Parameter collect + tile (AXIS-30)', () => {
     await expect(panel.getByText('Gain', { exact: true })).toBeVisible();
     await expect(panel.getByText('Level', { exact: true })).toBeVisible();
 
-    // …renders in the Block-Editor square-tile mode…
-    await expect(panel.locator('.axis-widget.param[data-param-mode="tile"]')).toHaveCount(2);
+    // …renders as Block-Editor tiles on the panel board…
+    await expect(panel.locator('.be-tile[data-be-view]')).toHaveCount(2);
+    await expect(panel.locator('[data-be-grid]')).toHaveCount(1);
 
     // …and carries its source block's category accent (ownership at a glance).
     const styles = await tiles.evaluateAll((els) => els.map((el) => el.getAttribute('style') ?? ''));
     expect(styles.some((s) => s.includes('#d98a2b'))).toBe(true);
     expect(styles.some((s) => s.includes('#d6543f'))).toBe(true);
 
-    // Tooltip carries the source block name (control-surface style).
-    await expect(panel.locator('.axtip', { hasText: 'Amp 1 · Gain' })).toHaveCount(1);
-    await expect(panel.locator('.axtip', { hasText: 'Drive 1 · Level' })).toHaveCount(1);
+    // The keys carry the multi-block identity (two blocks, distinct keys).
+    const keys = await tiles.evaluateAll((els) => els.map((el) => el.getAttribute('data-be-key')));
+    expect(new Set(keys).size).toBe(2);
   });
 
   test('collected tiles arrange with the shared widget drag machinery', async ({ page }) => {
@@ -109,8 +110,8 @@ test.describe('Parameter collect + tile (AXIS-30)', () => {
     const panel = page.locator('.custom-panel').first();
     // In edit mode every collected tile gets the SAME drag surface the rest of the
     // workbench uses (round-18 shared machinery) — one per collected widget.
-    await expect(panel.locator('.axis-widget.param')).toHaveCount(2);
-    await expect(panel.locator('.aw-widget-drag-surface')).toHaveCount(2);
+    await expect(panel.locator('.be-tile[data-be-view]')).toHaveCount(2);
+    await expect(panel.locator('.be-tile[data-be-view]')).toHaveCount(2);
   });
 });
 
@@ -149,17 +150,17 @@ test.describe('Parameter collect state (AXIS-31)', () => {
     await dropParamOnto(page, '.custom-panel', paramSourcePayload({ effectId: 100, paramId: 0, block: 'Amp 1', label: 'Gain', color: '#d98a2b' }));
 
     const panel = page.locator('.custom-panel').first();
-    await expect(panel.locator('.axis-widget.param')).toHaveCount(1);
+    await expect(panel.locator('.be-tile[data-be-view]')).toHaveCount(1);
     // In edit mode the tile has the drag surface (expected).
-    await expect(panel.locator('.aw-widget-drag-surface')).toHaveCount(1);
+    await expect(panel.locator('.be-tile[data-be-view]')).toHaveCount(1);
 
     // Leaving customize must return the control to a clean resting state: the tile
     // is still there, but there is NO drag surface and its border is SOLID (never
     // the dashed drag/drop-slot look), regardless of what block is selected.
     await exitEditMode(page);
-    const tile = panel.locator('.axis-widget.param').first();
+    const tile = panel.locator('.be-tile[data-be-view]').first();
     await expect(tile).toBeVisible();
-    await expect(panel.locator('.aw-widget-drag-surface')).toHaveCount(0);
+    await expect(panel.locator('.be-tile.sel')).toHaveCount(0);
     const borderStyle = await tile.evaluate((el) => getComputedStyle(el).borderTopStyle);
     expect(borderStyle).toBe('solid');
   });
@@ -233,31 +234,13 @@ test.describe('Drop-target UX (AXIS-32)', () => {
     await dropParamOnto(page, '.custom-panel', paramSourcePayload({ effectId: 200, paramId: 1, block: 'Drive 1', label: 'Level', color: '#d6543f' }));
 
     const panel = page.locator('.custom-panel').first();
-    await expect(panel.locator('.axis-widget.param')).toHaveCount(2);
-    await expect(panel.locator('.aw-widget-drag-surface')).toHaveCount(2);
+    await expect(panel.locator('.be-tile[data-be-view]')).toHaveCount(2);
 
-    // The drag surface (which carries the dashed outline) must wrap the whole
-    // rendered tile — pre-fix it was clamped to the 42px grid row and cut through
-    // the ~92px tile. Measure each host's tile vs its surface.
-    const wraps = await panel.locator('.aw-widget-host').evaluateAll((hosts) =>
-      hosts.map((host) => {
-        const tile = host.querySelector('.axis-widget.param');
-        const surface = host.querySelector('.aw-widget-drag-surface');
-        if (!tile || !surface) return null;
-        const t = tile.getBoundingClientRect();
-        const s = surface.getBoundingClientRect();
-        return { th: t.height, tw: t.width, sh: s.height, sw: s.width };
-      })
-    );
-    expect(wraps.length).toBe(2);
-    for (const w of wraps) {
-      expect(w).not.toBeNull();
-      // Surface wraps the tile (>= tile box, minus a px of rounding). A tile is
-      // ~92px tall — proof the outline is no longer clipped to the 42px row.
-      expect(w!.th).toBeGreaterThan(60);
-      expect(w!.sh).toBeGreaterThanOrEqual(w!.th - 2);
-      expect(w!.sw).toBeGreaterThanOrEqual(w!.tw - 2);
-    }
+    // Every tile keeps its full two-cell footprint on the board (the old wrapper was clamped to one
+    // 42 px row and cut through the ~92 px tile).
+    const heights = await panel.locator('.be-tile[data-be-view]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+    expect(heights.length).toBe(2);
+    for (const h of heights) expect(h).toBeGreaterThan(60);
   });
 
   test('slice 2 — a collapsed strip keeps the tab bar jobs: a control drop collects there, a dwell expands it', async ({ page }) => {

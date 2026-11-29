@@ -18,6 +18,7 @@
 // UI-free (no Svelte), unit-tested in deviceLayoutBoard.test.ts.
 
 import { graphCatalogKey } from './blockVisuals';
+import { eqViewForKey } from './blockEditor/eqStyles';
 import type { DeviceLayout, LayoutControl } from './types';
 
 export interface SurfaceWidget {
@@ -114,9 +115,16 @@ export function withoutCrossBlockRefs(layout: DeviceLayout): DeviceLayout {
 
 /** Resolve one layout control to a catalog key + view, or `'gap'` (advance the cursor, draw nothing —
  *  spacers, labels, parameters the device did not surface as a knob/enum, and controls of another block
- *  (`isForeignControl`)). */
+ *  (`isForeignControl`)). Binding order: (1) the control's own `paramId`; (1b) an editor pseudo-button's
+ *  `boundParamId` (`CABINET_BTN_MUTE1` presses `CABINET_MUTE1`) when its own id resolves to nothing, with the
+ *  TARGET's views; (2) the block's meter, (3) bypass, (4) the looper waveform, (5) the EQ graph, (6) the
+ *  served graph display of a keyed slot; else a gap. `unbound` (the device no longer serves the param) is
+ *  always a gap: its `paramId` may now hold an unrelated param. */
 export function resolveControl(ctl: LayoutControl, byKey: ReadonlyMap<string, BoardCtl>, owner: LayoutOwner = {}): Resolved {
   if (ctl.widget === 'spacer') return 'gap';
+  // F-16: the server marked the control as no longer served — never bind (and never write) whatever sits at
+  // that pid now.
+  if (ctl.unbound) return 'gap';
   if (isForeignControl(ctl, owner)) return 'gap';
   // A live param → its catalog entry (knob `k<id>` or enum `e<id>`), refined by the widget hint.
   if (ctl.paramId != null) {
@@ -125,11 +133,25 @@ export function resolveControl(ctl: LayoutControl, byKey: ReadonlyMap<string, Bo
     const base = byKey.get(knobKey) ?? byKey.get(enumKey);
     if (base && (ctl.widget !== 'meter' || base.kind === 'meter')) return { key: base.key, view: viewForWidget(ctl.widget, base) };
   }
+  // (1b) F-16: an editor pseudo-button (its `paramId` is the editor's own id, no catalog entry) binds the
+  // param it presses; the view comes from THAT entry.
+  if (ctl.boundParamId != null) {
+    const target = byKey.get(`k${ctl.boundParamId}`) ?? byKey.get(`e${ctl.boundParamId}`);
+    if (target) return { key: target.key, view: viewForWidget(ctl.widget, target) };
+  }
   // No live param → the block-level catalog entries the widget hint points at.
   if (ctl.widget === 'meter' && byKey.has('meter')) return { key: 'meter', view: 'meter' };
   if (ctl.widget === 'button' && isBypassControl(ctl) && byKey.has('bypass')) return { key: 'bypass', view: 'action' };
   if (ctl.widget === 'graph' && ctl.rawWidget === 'graph_looper' && byKey.has('wave')) return { key: 'wave', view: 'wave' };
   if (ctl.widget === 'graph' && (!ctl.graphKey || ctl.graphKey === 'eq') && byKey.has('eq')) return { key: 'eq', view: 'eq' };
+  // An EQ slot the server keyed (the amp's Input / Output EQ, a reverb's / delay's EQ): the EDITABLE eq
+  // tile in that visual's style view, not a read-only graph of the same bands. A key that names another
+  // visual's display (a dynamics curve, an LFO) falls through to the graph entry below.
+  if (ctl.widget === 'graph') {
+    const eq = byKey.get('eq');
+    const view = eqViewForKey(ctl.graphKey);
+    if (eq && view && eq.views.includes(view)) return { key: 'eq', view };
+  }
   // a graph slot the server keyed (`graphKey`) → the served display of that key, when the block serves it
   // (the EQ rule above stays first: a PEQ / GEQ slot is the interactive EQ graph)
   if (ctl.widget === 'graph' && typeof ctl.graphKey === 'string' && ctl.graphKey) {
@@ -146,7 +168,7 @@ export function resolveControl(ctl: LayoutControl, byKey: ReadonlyMap<string, Bo
 export function layoutVariantSig(layout: DeviceLayout | null | undefined): string {
   if (!layout) return '';
   const ctlCount = (layout.pages ?? []).reduce(
-    (n, pg) => n + (pg.rows ?? []).reduce((m, r) => m + (r.controls?.length ?? 0), 0),
+    (n, pg) => n + (pg?.rows ?? []).reduce((m, r) => m + (r?.controls?.length ?? 0), 0),
     0
   );
   const base = [
@@ -159,8 +181,8 @@ export function layoutVariantSig(layout: DeviceLayout | null | undefined): strin
   ].join('|');
   // A firmware-level variant can contain multiple choices for the same page. Amp models can
   // switch between two pages with the same name and control count inside that one variant.
-  const alternatives = layout.pages
-    .filter((pg) => pg.selectorParamName != null && pg.value != null)
+  const alternatives = (layout.pages ?? [])
+    .filter((pg) => pg && pg.selectorParamName != null && pg.value != null)
     .map(({ name, selectorParamName, value }) => [name, selectorParamName, value]);
   return alternatives.length ? `${base}${SELECTED_PAGES_MARKER}${JSON.stringify(alternatives)}` : base;
 }
@@ -181,4 +203,33 @@ export function isLayoutPageSelector(layout: DeviceLayout | null, paramId: numbe
     ...(pg.pageControls ?? []), ...pg.rows.flatMap((r) => r.controls)
   ].some((ctl) => ctl.paramId === paramId && ctl.paramName != null && selectors.has(ctl.paramName)
     && !isForeignControl(ctl, { family: layout.family, effectId })));
+}
+
+/** Whether changing a served parameter re-picks the block's layout: a variant selector the server tagged
+ *  (DELAY Type, MULTITAP / PLEX Base Type) or a page selector. */
+export function isLayoutSelector(layout: DeviceLayout | null, paramId: number, effectId: number): boolean {
+  return layout?.variantSelector?.paramId === paramId || isLayoutPageSelector(layout, paramId, effectId);
+}
+
+/** A control key the caption map may hold: a live param (knob `k<id>` or enum `e<id>`). */
+const CAPTION_KEY = /^[ke]\d+$/;
+
+/** The device editor's captions for the open block's live controls, by catalog key: the served
+ *  `LayoutControl.label` with its line break flattened and its whitespace collapsed. The first control that
+ *  resolves to a key wins. Captions are derived at render time and never stored on a board. */
+export function layoutCaptions(layout: DeviceLayout | null | undefined, byKey: ReadonlyMap<string, BoardCtl>, owner: LayoutOwner = {}): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!layout) return out;
+  for (const pg of layout.pages ?? []) {
+    if (!pg) continue;
+    const controls = [...(pg.rows ?? []).flatMap((row) => row?.controls ?? []), ...(pg.pageControls ?? [])];
+    for (const ctl of controls) {
+      if (!ctl || typeof ctl !== 'object') continue;
+      const r = resolveControl(ctl, byKey, owner);
+      if (r === 'gap' || out.has(r.key) || !CAPTION_KEY.test(r.key)) continue;
+      const caption = typeof ctl.label === 'string' ? ctl.label.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim() : '';
+      if (caption) out.set(r.key, caption);
+    }
+  }
+  return out;
 }

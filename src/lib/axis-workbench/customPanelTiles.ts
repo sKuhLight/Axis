@@ -1,6 +1,6 @@
 // Custom-panel tiles: what a widget contributes to the panel's board.
 //
-// A panel's body is a cell grid (workbench/core/customPanelBoard) whose tiles are Block Editor controls. This
+// A panel's transport widgets are read into tile info before the board takes them over (M11 B2). This
 // module only reads the generic widget record — the block a bound parameter belongs to (the group), the
 // parameter's label and the panel's own options. Pure, so it is unit-tested in node.
 
@@ -20,6 +20,11 @@ export interface CustomPanelTileInfo {
   color?: string;
   /** Not a parameter control (a tuner widget, a user divider, …). */
   foreign: boolean;
+  /** A board control, or a user divider widget (drawn as a labelled band, not a tile). */
+  kind: 'control' | 'divider';
+  /** A user divider's persisted sort anchor (the control it was added for) and whether it trails it. */
+  headId?: string;
+  dividerAfter?: boolean;
 }
 
 function readString(source: JsonObject | undefined, key: string): string | undefined {
@@ -35,16 +40,6 @@ function readNumber(source: JsonObject | undefined, ...keys: string[]): number |
   return undefined;
 }
 
-/** The panel's grouping option: on unless it was switched off (the default for a fresh panel). */
-export function customPanelGrouping(state: JsonObject | undefined): boolean {
-  return state?.groupByBlock !== false;
-}
-
-/** The panel's auto-sort option (re-sort by block whenever grouping is on): on by default. */
-export function customPanelAutoSort(state: JsonObject | undefined): boolean {
-  return state?.autoSort !== false;
-}
-
 export const PANEL_FOREIGN_BLOCK_KEY = 'widgets';
 
 /** Read one widget as a board tile. */
@@ -55,6 +50,18 @@ export function customPanelTileInfo(widget: WidgetInstance): CustomPanelTileInfo
   const isParam = widget.type === 'axis.paramControl';
   const blockLabel = readString(target, 'block') ?? readString(target, 'blockLabel') ?? readString(target, 'family') ?? readString(widget.state, 'block') ?? '';
   const label = readString(target, 'param') ?? readString(target, 'label') ?? readString(target, 'paramLabel') ?? readString(widget.state, 'label') ?? '';
+  if (widget.type === 'axis.divider') {
+    return {
+      widgetId: widget.id,
+      label: readString(widget.state, 'label') ?? '',
+      blockLabel: 'Widgets',
+      blockKey: PANEL_FOREIGN_BLOCK_KEY,
+      foreign: true,
+      kind: 'divider',
+      ...(readString(widget.state, 'headId') ? { headId: readString(widget.state, 'headId') } : {}),
+      ...(widget.state?.after === true ? { dividerAfter: true } : {})
+    };
+  }
   if (!isParam) {
     return {
       widgetId: widget.id,
@@ -62,7 +69,8 @@ export function customPanelTileInfo(widget: WidgetInstance): CustomPanelTileInfo
       blockLabel: 'Widgets',
       blockKey: PANEL_FOREIGN_BLOCK_KEY,
       color: readString(widget.state, 'color'),
-      foreign: true
+      foreign: true,
+      kind: 'control'
     };
   }
   const block = blockLabel || 'Block';
@@ -74,11 +82,9 @@ export function customPanelTileInfo(widget: WidgetInstance): CustomPanelTileInfo
     blockLabel: block,
     blockKey: block.toLowerCase(),
     color: readString(widget.state, 'color') ?? readString(target, 'color'),
-    foreign: false
+    foreign: false,
+    kind: 'control'
   };
 }
 
 /** Every visible widget of a panel zone, in zone order. */
-export function customPanelTiles(widgets: readonly WidgetInstance[]): CustomPanelTileInfo[] {
-  return widgets.map(customPanelTileInfo);
-}

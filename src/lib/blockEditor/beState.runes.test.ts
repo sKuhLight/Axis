@@ -1,7 +1,7 @@
 // BeState is a rune module (`$state`), so it runs in the `runes` project (client-mode compile).
 import { describe, expect, it } from 'vitest';
 import { BeState, emptyBoard, type BeSource, type BeStorage } from './beState.svelte';
-import { boardDiffersFromSeed, boardKey, legacyBoardKey, legacyMetaKey, legacySingleKey, metaKey, seedKey, type KeyValueStore } from './boardPersistence';
+import { boardDiffersFromSeed, boardKey, BLANK_PROFILE, DEFAULT_PROFILE, legacyBoardKey, legacyMetaKey, legacySingleKey, metaKey, seedKey, type KeyValueStore } from './boardPersistence';
 import { buildCatalog, type BeCtl } from './catalog';
 import { addControl, FIXED_PAGE, moveItem, moveToPage, setFixedCols, type BeBoard } from './boardModel';
 import { UNDO_CAP } from './arrangeHistory';
@@ -62,6 +62,21 @@ describe('BeState loading', () => {
     expect(st.sync(src())).toBe(true);
     expect(st.sync(src())).toBe(false);
     expect(m.writes).toEqual([]);
+  });
+
+  it('a one-entry synthetic catalog loads with the ready option (the Quick Controls panel)', () => {
+    const cat = catalog(0); // bypass only: the block editor needs >1, a synthetic panel catalog does not
+    const stored: BeBoard = { v: 2, pageOrder: ['Page 1'], page: 'Page 1', variantSig: 'panel', boards: { 'Page 1': [{ id: 'b', key: 'bypass', view: 'action', x: 0, y: 0, w: 2, h: 1 }] } };
+    const panelSrc = { slug: 'panel:qc1', deviceClass: 'desktop' as const, catalog: cat, variantSig: 'panel', deviceSeed: () => emptyBoard(), rev: 0 };
+    const m = memStore();
+    m.store.set(boardKey('panel:qc1', 'Default', 'desktop'), JSON.stringify(stored));
+    const panel = new BeState(m.store, undefined, { ready: () => true });
+    expect(panel.sync(panelSrc)).toBe(true);
+    expect(panel.board?.boards['Page 1']).toHaveLength(1);
+    // the same catalog never loads without the option (the block editor's default)
+    const strict = new BeState(memStore().store, undefined);
+    expect(strict.sync(panelSrc)).toBe(false);
+    expect(strict.board).toBeNull();
   });
 
   it('a user change saves under the own device-class key and marks the family migrated', () => {
@@ -667,5 +682,342 @@ describe('BeState: the fixed area', () => {
     expect(st.board!.fixed).toBeUndefined();
     expect(st.sync(src(over))).toBe(false);
     expect(m.writes).toEqual([]);
+  });
+});
+
+// ── WP10 6b: device-scoped persistence (`be2`) ───────────────────────────────────────────────────
+import { boardKeyV2, hasUserSeedV2, legacySelectionId, metaKeyV2, seedKeyV2 } from './boardStoreV2';
+import { parseStoredEntry } from './boardSchema';
+
+describe('v2 persistence (device-scoped)', () => {
+  const SEL = legacySelectionId('SIG');
+  const key = (profile: string, cls: 'desktop' | 'tablet' | 'phone' = 'desktop', sel = SEL) => boardKeyV2('fm3', 'Amp', profile, cls, sel);
+  /** The same catalog keys and count, another cell position: a generated board that changes with the seed. */
+  const shifted = (cat: readonly BeCtl[], y: number): BeBoard => {
+    const b = seedFrom(cat);
+    return { ...b, boards: { ...b.boards, One: b.boards.One!.map((i) => ({ ...i, y })) } };
+  };
+  const v2 = (over: Partial<BeSource> = {}): BeSource => src({ device: 'fm3', compileKey: 'A', ...over });
+  const entryAt = (m: ReturnType<typeof memStore>, k: string) => parseStoredEntry(m.data.get(k) ?? null);
+  const boardKeys = (m: ReturnType<typeof memStore>) => m.writes.map((k) => k.replace(/^-/, '')).filter((k) => k.startsWith('axs.be2.') && !k.startsWith('axs.be2meta.') && !k.startsWith('axs.be2seed.'));
+
+  it('a fresh device family shows the seed and writes nothing', () => {
+    const m = memStore();
+    const st = new BeState(m.store);
+    expect(st.sync(v2())).toBe(true);
+    expect(st.source).toBe('seed');
+    expect(m.writes).toEqual([]);
+  });
+
+  it('brief test 8: a compile-key / device-seed change with the same keys and count rebuilds the board', () => {
+    const m = memStore();
+    const cat = catalog();
+    const st = new BeState(m.store);
+    expect(st.sync(v2({ deviceSeed: () => shifted(cat, 0) }))).toBe(true);
+    expect(find(st.board, 'One', 'w0.k0')).toMatchObject({ y: 0 });
+    expect(st.sync(v2({ compileKey: 'B', deviceSeed: () => shifted(cat, 4) }))).toBe(true);
+    expect(find(st.board, 'One', 'w0.k0')).toMatchObject({ y: 4 });
+    expect(m.writes).toEqual([]);
+    // a new state on the same storage shows the new one
+    const again = new BeState(m.store);
+    again.sync(v2({ compileKey: 'B', deviceSeed: () => shifted(cat, 4) }));
+    expect(find(again.board, 'One', 'w0.k0')).toMatchObject({ y: 4 });
+  });
+
+  it('brief test 9: a revision change rebuilds a generated board, never a custom one', () => {
+    const m = memStore();
+    const cat = catalog();
+    const st = new BeState(m.store);
+    st.sync(v2({ deviceSeed: () => shifted(cat, 0), revision: 'r1' }));
+    st.sync(v2({ compileKey: 'B', deviceSeed: () => shifted(cat, 6), revision: 'r2' }));
+    expect(find(st.board, 'One', 'w0.k0')).toMatchObject({ y: 6 });
+
+    st.commit(moveItem(st.board!, 'w0.k0', 'One', 0, 8).board);
+    st.sync(v2({ compileKey: 'C', deviceSeed: () => shifted(cat, 2), revision: 'r3' }));
+    expect(st.source).toBe('desktop');
+    expect(find(st.board, 'One', 'w0.k0')).toMatchObject({ y: 8 });
+  });
+
+  it('brief test 10: reset to device writes a tombstone, follows the live seed, and reset all restores the user seed', () => {
+    const m = memStore();
+    const cat = catalog();
+    const st = new BeState(m.store);
+    st.sync(v2({ deviceSeed: () => shifted(cat, 0) }));
+    st.commit(moveItem(st.board!, 'w0.k0', 'One', 0, 4).board);
+    st.saveAsDefault();
+    const seed = m.data.get(seedKeyV2('fm3', 'Amp'))!;
+    expect(seed).toBeTruthy();
+
+    st.resetToDevice();
+    expect(st.source).toBe('tombstone-device');
+    expect(find(st.board, 'One', 'w0.k0')).toMatchObject({ y: 0 });
+    expect(entryAt(m, key('Default'))).toEqual({ v: 3, inherit: 'device' });
+
+    // the device seed changes: the tombstone follows it
+    st.sync(v2({ compileKey: 'B', deviceSeed: () => shifted(cat, 6) }));
+    expect(find(st.board, 'One', 'w0.k0')).toMatchObject({ y: 6 });
+    expect(m.data.get(seedKeyV2('fm3', 'Amp'))).toBe(seed);
+    expect(hasUserSeedV2(m.store, 'fm3', 'Amp')).toBe(true);
+
+    // the family seed is still selectable: "Reset all pages" picks it
+    st.resetAll();
+    expect(st.source).toBe('tombstone-family');
+    expect(find(st.board, 'One', 'w0.k0')).toMatchObject({ y: 4 });
+    expect(entryAt(m, key('Default'))).toEqual({ v: 3, inherit: 'family' });
+  });
+
+  it('brief test 11: custom, named and the user seed survive a revision; another device sees none of them', () => {
+    const m = memStore();
+    const cat = catalog();
+    const st = new BeState(m.store);
+    st.sync(v2({ deviceSeed: () => shifted(cat, 0) }));
+    st.commit(moveItem(st.board!, 'w0.k0', 'One', 0, 4).board);
+    const named = st.addProfile(); // Layout 1, a copy of the custom Default
+    expect(named).toBe('Layout 1');
+    st.saveAsDefault();
+    expect(st.userSeed).toBe(true);
+
+    st.sync(v2({ compileKey: 'B', revision: 'r9', deviceSeed: () => shifted(cat, 6) }));
+    expect(st.profile).toBe('Layout 1');
+    expect(find(st.board, 'One', 'w0.k0')).toMatchObject({ y: 4 });
+    st.setProfile('Default');
+    expect(st.source).toBe('desktop');
+    expect(find(st.board, 'One', 'w0.k0')).toMatchObject({ y: 4 });
+    expect(st.userSeed).toBe(true);
+
+    // another device: none of the boards exist there
+    st.sync(v2({ device: 'fm9', compileKey: 'B', revision: 'r9', deviceSeed: () => shifted(cat, 6) }));
+    expect(st.source).toBe('seed');
+    expect(find(st.board, 'One', 'w0.k0')).toMatchObject({ y: 6 });
+
+    // back on the fm3 everything is still there
+    st.sync(v2({ compileKey: 'B', revision: 'r9', deviceSeed: () => shifted(cat, 6) }));
+    st.setProfile('Default');
+    expect(find(st.board, 'One', 'w0.k0')).toMatchObject({ y: 4 });
+    st.setProfile('Layout 1');
+    expect(find(st.board, 'One', 'w0.k0')).toMatchObject({ y: 4 });
+    expect(st.userSeed).toBe(true);
+  });
+
+  it('brief test 11: an ambiguous be1 Default is shown, copied as unknown on the first write, and left untouched', () => {
+    const cat = catalog();
+    const legacy = { ...seedFrom(cat), boards: { ...seedFrom(cat).boards, One: seedFrom(cat).boards.One!.map((i) => (i.id === 'w0.k2' ? { ...i, y: 6 } : i)) } };
+    const m = memStore();
+    m.data.set(boardKey('Amp', 'Default', 'desktop'), JSON.stringify(legacy));
+    const st = new BeState(m.store);
+    st.sync(v2());
+    expect(st.source).toBe('be1');
+    expect(find(st.board, 'One', 'w0.k2')).toMatchObject({ y: 6 });
+    // a meta write is the family's first write
+    st.setPrefs({ nav: 'top' });
+    expect(entryAt(m, key('Default'))).toMatchObject({ origin: { kind: 'unknown' } });
+    expect(m.data.get(boardKey('Amp', 'Default', 'desktop'))).toBe(JSON.stringify(legacy));
+  });
+
+  it('S5: no served id and a served id find the same Default key', () => {
+    const m = memStore();
+    const legacy = new BeState(m.store);
+    legacy.sync(v2()); // the legacy path: no served selection
+    legacy.commit(moveItem(legacy.board!, 'w0.k0', 'One', 0, 4).board);
+    expect(m.data.has(key('Default'))).toBe(true);
+    // the served id is only provenance: no served id → the legacy digest itself
+    expect(entryAt(m, key('Default'))).toMatchObject({ origin: { kind: 'custom', base: { selection: SEL } } });
+
+    const served = new BeState(m.store);
+    served.sync(v2({ selectionId: 'served', compileKey: 'B' }));
+    expect(served.source).toBe('desktop');
+    expect(find(served.board, 'One', 'w0.k0')).toMatchObject({ y: 4 });
+    // writes still go to the one legacy key
+    served.setPrefs({ nav: 'top' });
+    served.commit(moveItem(served.board!, 'w0.k0', 'One', 0, 6).board);
+    expect([...m.data.keys()].some((k) => k.includes('served'))).toBe(false);
+    expect(entryAt(m, key('Default'))).toMatchObject({ origin: { kind: 'custom', base: { selection: 'served' } } });
+  });
+
+  it('S5: a Default customised under served selection A survives the served id moving to B (firmware)', () => {
+    const m = memStore();
+    const st = new BeState(m.store);
+    st.sync(v2({ selectionId: 'A', revision: 'r1' }));
+    st.commit(moveItem(st.board!, 'w0.k0', 'One', 0, 4).board);
+    expect(entryAt(m, key('Default'))).toMatchObject({ origin: { kind: 'custom', base: { selection: 'A' } } });
+
+    // a firmware update crosses a page-id threshold: same family / variant / alternatives, a new served id
+    // (and a new compile key, so the board is re-loaded from storage)
+    const next = new BeState(m.store);
+    next.sync(v2({ selectionId: 'B', compileKey: 'B', revision: 'r2' }));
+    expect(next.source).toBe('desktop');
+    expect(find(next.board, 'One', 'w0.k0')).toMatchObject({ y: 4 });
+    expect(next.userSeed).toBe(false);
+    next.commit(moveItem(next.board!, 'w0.k0', 'One', 0, 6).board);
+    expect(entryAt(m, key('Default'))).toMatchObject({ origin: { kind: 'custom', base: { selection: 'B' } } });
+  });
+
+  it('D5: a full session writes and removes only be2 keys', () => {
+    const m = memStore();
+    const cat = catalog();
+    const st = new BeState(m.store);
+    st.sync(v2({ deviceSeed: () => shifted(cat, 0) }));
+    st.commit(moveItem(st.board!, 'w0.k0', 'One', 0, 2).board);
+    st.setPrefs({ nav: 'top' });
+    st.setAutoPack(true);
+    const name = st.addProfile()!;
+    st.deleteProfile(name);
+    st.commit(moveItem(st.board!, 'w0.k0', 'One', 0, 4).board);
+    st.saveAsDefault();
+    st.forgetDefault();
+    st.resetToDevice();
+    st.resetAll();
+    st.setEditMode(true, 40);
+    st.commit(moveItem(st.board!, 'w0.k0', 'One', 0, 6).board);
+    expect(st.undo()).toBe(true);
+    for (const w of m.writes) expect(w.replace(/^-/, '')).toMatch(/^axs\.be2(\.|meta\.|seed\.)/);
+    // and no be1 key was created (`data` is a Map: `Object.keys(map)` is always empty)
+    expect([...m.data.keys()].filter((k) => k.startsWith('axs.be1'))).toEqual([]);
+  });
+
+  it('D6: forgetDefault hides a be1seed for good (a be2seed tombstone suppresses it)', () => {
+    const cat = catalog();
+    const m = memStore();
+    m.data.set(seedKey('Amp'), JSON.stringify({ ...seedFrom(cat), boards: { ...seedFrom(cat).boards, One: seedFrom(cat).boards.One!.map((i) => ({ ...i, y: 4 })) } }));
+    const st = new BeState(m.store);
+    st.sync(v2());
+    expect(st.source).toBe('user-seed');
+    expect(st.userSeed).toBe(true);
+    st.forgetDefault();
+    expect(st.userSeed).toBe(false);
+    expect(find(st.board, 'One', 'w0.k0')).toMatchObject({ y: 0 });
+    expect(entryAt(m, seedKeyV2('fm3', 'Amp'))).toEqual({ v: 3, inherit: 'device' });
+    const again = new BeState(m.store);
+    again.sync(v2());
+    expect(again.source).toBe('seed');
+    expect(again.userSeed).toBe(false);
+    expect(find(again.board, 'One', 'w0.k0')).toMatchObject({ y: 0 });
+  });
+
+  it('brief test 16: navigation, prefs, arrange and preview write no board key', () => {
+    const m = memStore();
+    const st = new BeState(m.store);
+    st.sync(v2({ deviceClass: 'phone' })); // the phone re-wrap is a render concern (boardGeometry)
+    st.setPage('Two');
+    st.setPrefs({ nav: 'top' });
+    st.setAutoPack(true);
+    st.setEditMode(true, 40);
+    st.refreeze(32);
+    st.preview(moveItem(st.board!, 'w0.k0', 'One', 0, 4).board);
+    expect(boardKeys(m)).toEqual([]);
+    expect(m.writes.every((k) => !k.startsWith('axs.be2.fm3'))).toBe(true);
+    // only the meta key was allowed to change (the first write also carries the be1 marker)
+    expect(m.writes.every((k) => k === metaKeyV2('fm3', 'Amp'))).toBe(true);
+  });
+
+  it('resetPage: a result equal to the seed writes a tombstone, an unequal one the board', () => {
+    const m = memStore();
+    const st = new BeState(m.store);
+    st.sync(v2());
+    st.commit(moveItem(st.board!, 'w0.k0', 'One', 0, 4).board);
+    st.resetPage();
+    expect(entryAt(m, key('Default'))).toEqual({ v: 3, inherit: 'device' });
+    expect(find(st.board, 'One', 'w0.k0')).toMatchObject({ y: 0 });
+
+    // another page still differs: the reset commits a board
+    st.commit(moveItem(st.board!, 'w0.k0', 'One', 0, 4).board);
+    st.setPage('Two');
+    st.commit(addControl(st.board!, 'Two', { key: 'k1', view: 'knob' }).board);
+    st.resetPage();
+    expect(entryAt(m, key('Default'))).toMatchObject({ v: 2 });
+    expect(find(st.board, 'One', 'w0.k0')).toMatchObject({ y: 4 });
+  });
+
+  it('resetFixed: a result equal to the seed writes a tombstone', () => {
+    const cat = catalog(10);
+    const seed = (): BeBoard => ({ ...seedFrom(cat), fixed: { cols: 4, items: [{ id: 'wf.k9', key: 'k9', view: 'knob', x: 0, y: 0, w: 2, h: 2 }] } });
+    const m = memStore();
+    const st = new BeState(m.store);
+    st.sync(v2({ catalog: cat, deviceSeed: seed }));
+    st.commit(setFixedCols(st.board!, 6).board);
+    expect(st.resetFixed()).toBe(true);
+    expect(entryAt(m, key('Default'))).toEqual({ v: 3, inherit: 'device' });
+    expect(st.board!.fixed!.cols).toBe(4);
+  });
+
+  it('D7/D8: a reset while arranging is one undo step; undo saves the restored board as a custom one', () => {
+    const m = memStore();
+    const st = new BeState(m.store);
+    st.sync(v2({ revision: 'r7', engine: 'source' }));
+    st.setEditMode(true, 40);
+    st.commit(moveItem(st.board!, 'w0.k0', 'One', 0, 4).board);
+    expect(st.undoStack).toHaveLength(1);
+    st.resetToDevice();
+    expect(st.undoStack).toHaveLength(2);
+    expect(st.undo()).toBe(true);
+    expect(find(st.board, 'One', 'w0.k0')).toMatchObject({ y: 4 });
+    expect(entryAt(m, key('Default'))).toMatchObject({
+      v: 2,
+      origin: { kind: 'custom', base: { selection: SEL, revision: 'r7', engine: 'source' } }
+    });
+  });
+
+  it('the Quick Controls path (no device) still writes be1 keys', () => {
+    const m = memStore();
+    const st = new BeState(m.store, undefined, { ready: () => true });
+    const cat = catalog(0);
+    st.sync({ slug: 'panel:qc1', deviceClass: 'desktop', catalog: cat, variantSig: 'panel', deviceSeed: () => emptyBoard(), rev: 0 });
+    st.commit({ ...emptyBoard(), boards: { 'Page 1': [{ id: 'w', key: 'bypass', view: 'action', x: 0, y: 0, w: 2, h: 1 }] } });
+    expect(m.data.has(boardKey('panel:qc1', 'Default', 'desktop'))).toBe(true);
+    expect([...m.data.keys()].some((k) => k.startsWith('axs.be2'))).toBe(false);
+  });
+
+  it('S6: the first write imports, and no later write rebuilds the device seed', () => {
+    const cat = catalog();
+    const m = memStore();
+    // a be1 board of a named profile: the first write has to carry it over
+    m.data.set(metaKey('Amp'), JSON.stringify({ active: DEFAULT_PROFILE, names: [DEFAULT_PROFILE, BLANK_PROFILE, 'Layout 1'], prefs: {}, migrated: true }));
+    m.data.set(boardKey('Amp', 'Layout 1', 'desktop'), JSON.stringify(seedFrom(cat)));
+    let built = 0;
+    const seed = () => {
+      built++;
+      return seedFrom(cat);
+    };
+    const st = new BeState(m.store);
+    st.sync(v2({ catalog: cat, deviceSeed: seed }));
+    st.commit(moveItem(st.board!, 'w0.k0', 'One', 0, 2).board);
+    // the first write ran the carry-over: the marker and the be1 copy exist
+    expect(m.data.has(metaKeyV2('fm3', 'Amp'))).toBe(true);
+    expect(m.data.has(boardKeyV2('fm3', 'Amp', 'Layout 1', 'desktop', SEL))).toBe(true);
+    const after = built;
+    expect(after).toBeGreaterThan(0);
+
+    st.commit(moveItem(st.board!, 'w0.k0', 'One', 0, 4).board);
+    st.setPrefs({ nav: 'top' });
+    st.setAutoPack(true);
+    st.flush();
+    expect(built).toBe(after); // the migration context is a thunk: no device seed per write
+  });
+
+  it('S7: a deleted profile does not come back from be1 through a reused name', () => {
+    const cat = catalog();
+    const legacy = seedFrom(cat);
+    const m = memStore();
+    m.data.set(metaKey('Amp'), JSON.stringify({ active: DEFAULT_PROFILE, names: [DEFAULT_PROFILE, BLANK_PROFILE, 'Layout 1'], prefs: {}, migrated: true }));
+    // the deleted profile's be1 desktop board, moved away from the built-in seed
+    m.data.set(boardKey('Amp', 'Layout 1', 'desktop'), JSON.stringify({ ...legacy, boards: { ...legacy.boards, One: legacy.boards.One!.map((i) => ({ ...i, y: 4 })) } }));
+    const st = new BeState(m.store);
+    st.sync(v2({ catalog: cat, deviceClass: 'phone' }));
+    expect(st.profileNames).toContain('Layout 1');
+    st.deleteProfile('Layout 1');
+    // the be1 board keeps the name readable: a tombstone, not a removal
+    expect(entryAt(m, key('Layout 1', 'desktop'))).toEqual({ v: 3, inherit: 'device' });
+
+    // a new profile reuses the name on the phone class
+    const again = st.addProfile();
+    expect(again).toBe('Layout 1');
+    expect(entryAt(m, key('Layout 1', 'phone'))).toMatchObject({ v: 2 });
+
+    // on desktop the name must not show the deleted board
+    const desktop = new BeState(m.store);
+    desktop.sync(v2({ catalog: cat, deviceClass: 'desktop' }));
+    expect(desktop.profile).toBe('Layout 1'); // addProfile made it active
+    expect(desktop.source).toBe('tombstone-device');
+    expect(find(desktop.board, 'One', 'w0.k0')).toMatchObject({ y: 0 });
   });
 });

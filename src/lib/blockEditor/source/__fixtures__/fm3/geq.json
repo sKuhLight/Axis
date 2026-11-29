@@ -1,0 +1,848 @@
+{
+  "_meta": {
+    "codecVersion": "0.4.3",
+    "familyRevision": "f595064645c5c549",
+    "schema": 1,
+    "resolver": 1,
+    "case": "fm3/geq",
+    "firmware": {
+      "major": 12,
+      "minor": 0
+    }
+  },
+  "block": "Graphic EQ",
+  "blockState": {
+    "bypassMode": {
+      "options": [
+        {
+          "label": "THRU",
+          "muting": false,
+          "value": 0
+        },
+        {
+          "label": "MUTE",
+          "muting": true,
+          "value": 1
+        }
+      ],
+      "paramId": 13,
+      "value": 0
+    },
+    "sceneIgnore": {
+      "paramId": 19,
+      "supported": true,
+      "value": 0
+    }
+  },
+  "enums": [
+    {
+      "id": 13,
+      "name": "Bypass Mode",
+      "options": [
+        {
+          "label": "THRU",
+          "value": 0
+        },
+        {
+          "label": "MUTE",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 19,
+      "name": "Scene Ignore",
+      "options": [
+        {
+          "label": "OFF",
+          "value": 0
+        },
+        {
+          "label": "ON",
+          "value": 1
+        }
+      ],
+      "value": 0
+    }
+  ],
+  "layout": {
+    "editorName": "GraphicEQ",
+    "family": "GEQ",
+    "pages": [
+      {
+        "fixed": {
+          "bypass": "1188,360",
+          "sceneIgnore": "1104,360"
+        },
+        "geometry": {
+          "canvas": {
+            "h": 378,
+            "w": 972,
+            "x": 300,
+            "y": 18
+          },
+          "issues": [],
+          "mixer": {
+            "cols": 2,
+            "divider": {
+              "h": 333,
+              "w": 6,
+              "x": 1082,
+              "y": 42
+            },
+            "dx": 85,
+            "dy": 180,
+            "rows": 2,
+            "x": 1094,
+            "y": 50
+          },
+          "parameters": {
+            "cols": 10,
+            "dx": 77,
+            "dy": 180,
+            "rows": 1,
+            "x": 305,
+            "y": 50
+          },
+          "schema": 1,
+          "side": {
+            "h": 175,
+            "w": 83,
+            "x": 196,
+            "y": 128
+          },
+          "status": "complete"
+        },
+        "id": "GEQ:0-4:x-graphic-eq",
+        "layoutName": "LAYOUT_GEQ",
+        "name": "Graphic EQ",
+        "pageControls": [
+          {
+            "geo": {
+              "compact": false,
+              "how": "exact",
+              "kind": "knob",
+              "rect": {
+                "h": 136,
+                "w": 83,
+                "x": 196,
+                "y": 128
+              },
+              "region": "side"
+            },
+            "label": "Master Q",
+            "oid": "GEQ:0-4:x-graphic-eq/pc.0.0",
+            "ord": 0,
+            "paramId": 16,
+            "paramName": "GEQ_MASTERQ",
+            "placement": {
+              "positionExact": "196,128"
+            },
+            "rawWidget": "knob",
+            "widget": "knob"
+          },
+          {
+            "geo": {
+              "compact": true,
+              "how": "exact",
+              "kind": "button",
+              "orientation": "horizontal",
+              "rect": {
+                "h": 28,
+                "w": 74,
+                "x": 202,
+                "y": 275
+              },
+              "region": "side"
+            },
+            "label": "Zero All",
+            "oid": "GEQ:0-4:x-graphic-eq/pc.0.1",
+            "ord": 1,
+            "paramId": 65520,
+            "paramName": "GEQ_ZEROEQ",
+            "placement": {
+              "positionExact": "202,275"
+            },
+            "rawWidget": "btnRectangle",
+            "widget": "button"
+          }
+        ],
+        "rows": [
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "slider",
+                  "orientation": "vertical",
+                  "rect": {
+                    "h": 320,
+                    "w": 73,
+                    "x": 305,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "31",
+                "oid": "GEQ:0-4:x-graphic-eq/p.0.0",
+                "ord": 0,
+                "paramId": 0,
+                "paramName": "GEQ_GAIN1",
+                "rawWidget": "slider",
+                "size": {
+                  "h": 2,
+                  "w": 1
+                },
+                "widget": "slider"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "slider",
+                  "orientation": "vertical",
+                  "rect": {
+                    "h": 320,
+                    "w": 73,
+                    "x": 382,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "63",
+                "oid": "GEQ:0-4:x-graphic-eq/p.0.1",
+                "ord": 1,
+                "paramId": 1,
+                "paramName": "GEQ_GAIN2",
+                "rawWidget": "slider",
+                "size": {
+                  "h": 2,
+                  "w": 1
+                },
+                "widget": "slider"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "slider",
+                  "orientation": "vertical",
+                  "rect": {
+                    "h": 320,
+                    "w": 73,
+                    "x": 459,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "125",
+                "oid": "GEQ:0-4:x-graphic-eq/p.0.2",
+                "ord": 2,
+                "paramId": 2,
+                "paramName": "GEQ_GAIN3",
+                "rawWidget": "slider",
+                "size": {
+                  "h": 2,
+                  "w": 1
+                },
+                "widget": "slider"
+              },
+              {
+                "geo": {
+                  "col": 3,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "slider",
+                  "orientation": "vertical",
+                  "rect": {
+                    "h": 320,
+                    "w": 73,
+                    "x": 536,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "250",
+                "oid": "GEQ:0-4:x-graphic-eq/p.0.3",
+                "ord": 3,
+                "paramId": 3,
+                "paramName": "GEQ_GAIN4",
+                "rawWidget": "slider",
+                "size": {
+                  "h": 2,
+                  "w": 1
+                },
+                "widget": "slider"
+              },
+              {
+                "geo": {
+                  "col": 4,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "slider",
+                  "orientation": "vertical",
+                  "rect": {
+                    "h": 320,
+                    "w": 73,
+                    "x": 613,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "500",
+                "oid": "GEQ:0-4:x-graphic-eq/p.0.4",
+                "ord": 4,
+                "paramId": 4,
+                "paramName": "GEQ_GAIN5",
+                "rawWidget": "slider",
+                "size": {
+                  "h": 2,
+                  "w": 1
+                },
+                "widget": "slider"
+              },
+              {
+                "geo": {
+                  "col": 5,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "slider",
+                  "orientation": "vertical",
+                  "rect": {
+                    "h": 320,
+                    "w": 73,
+                    "x": 690,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "1k",
+                "oid": "GEQ:0-4:x-graphic-eq/p.0.5",
+                "ord": 5,
+                "paramId": 5,
+                "paramName": "GEQ_GAIN6",
+                "rawWidget": "slider",
+                "size": {
+                  "h": 2,
+                  "w": 1
+                },
+                "widget": "slider"
+              },
+              {
+                "geo": {
+                  "col": 6,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "slider",
+                  "orientation": "vertical",
+                  "rect": {
+                    "h": 320,
+                    "w": 73,
+                    "x": 767,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "2k",
+                "oid": "GEQ:0-4:x-graphic-eq/p.0.6",
+                "ord": 6,
+                "paramId": 6,
+                "paramName": "GEQ_GAIN7",
+                "rawWidget": "slider",
+                "size": {
+                  "h": 2,
+                  "w": 1
+                },
+                "widget": "slider"
+              },
+              {
+                "geo": {
+                  "col": 7,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "slider",
+                  "orientation": "vertical",
+                  "rect": {
+                    "h": 320,
+                    "w": 73,
+                    "x": 844,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "4k",
+                "oid": "GEQ:0-4:x-graphic-eq/p.0.7",
+                "ord": 7,
+                "paramId": 7,
+                "paramName": "GEQ_GAIN8",
+                "rawWidget": "slider",
+                "size": {
+                  "h": 2,
+                  "w": 1
+                },
+                "widget": "slider"
+              },
+              {
+                "geo": {
+                  "col": 8,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "slider",
+                  "orientation": "vertical",
+                  "rect": {
+                    "h": 320,
+                    "w": 73,
+                    "x": 921,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "8k",
+                "oid": "GEQ:0-4:x-graphic-eq/p.0.8",
+                "ord": 8,
+                "paramId": 8,
+                "paramName": "GEQ_GAIN9",
+                "rawWidget": "slider",
+                "size": {
+                  "h": 2,
+                  "w": 1
+                },
+                "widget": "slider"
+              },
+              {
+                "geo": {
+                  "col": 9,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "slider",
+                  "orientation": "vertical",
+                  "rect": {
+                    "h": 320,
+                    "w": 73,
+                    "x": 998,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "16k",
+                "oid": "GEQ:0-4:x-graphic-eq/p.0.9",
+                "ord": 9,
+                "paramId": 9,
+                "paramName": "GEQ_GAIN10",
+                "rawWidget": "slider",
+                "size": {
+                  "h": 2,
+                  "w": 1
+                },
+                "widget": "slider"
+              }
+            ],
+            "index": 0,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 1094,
+                    "y": 50
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Balance",
+                "oid": "GEQ:0-4:x-graphic-eq/m.0.0",
+                "ord": 0,
+                "paramId": 12,
+                "paramName": "GEQ_PAN",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 1179,
+                    "y": 50
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Level",
+                "oid": "GEQ:0-4:x-graphic-eq/m.0.1",
+                "ord": 1,
+                "paramId": 11,
+                "paramName": "GEQ_LEVEL",
+                "rawWidget": "knob",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "spacer",
+                  "rect": null,
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "",
+                "oid": "GEQ:0-4:x-graphic-eq/m.1.0",
+                "ord": 0,
+                "paramId": null,
+                "paramName": null,
+                "rawWidget": "spacer",
+                "widget": "spacer"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": true,
+                  "how": "cursor",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 85,
+                    "w": 83,
+                    "x": 1179,
+                    "y": 230
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Bypass\nMode",
+                "oid": "GEQ:0-4:x-graphic-eq/m.1.1",
+                "ord": 1,
+                "paramId": 13,
+                "paramName": "GEQ_BYPASSMODE",
+                "rawWidget": "dropdown1Tight",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1188,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Bypass",
+                "oid": "GEQ:0-4:x-graphic-eq/m.1.2",
+                "ord": 2,
+                "paramId": 18,
+                "paramName": "GEQ_BYPASS",
+                "rawWidget": "btnBypass",
+                "widget": "button"
+              },
+              {
+                "fw": {
+                  "gtet": "5,3"
+                },
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1104,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Scene\nIgnore",
+                "oid": "GEQ:0-4:x-graphic-eq/m.1.3",
+                "ord": 3,
+                "paramId": 19,
+                "paramName": "GEQ_SCENEIGNORE",
+                "rawWidget": "btnIgnoreScene",
+                "widget": "button"
+              }
+            ],
+            "index": 1,
+            "section": "mixer"
+          }
+        ],
+        "template": {
+          "mixer": {
+            "dx": 85,
+            "dy": 180,
+            "x": 1094,
+            "y": 50
+          },
+          "name": "LAYOUT_GEQ",
+          "parameters": {
+            "dx": 77,
+            "dy": 180,
+            "x": 305,
+            "y": 50
+          }
+        }
+      }
+    ],
+    "revision": "f859f5541e7a6cca",
+    "selection": {
+      "firmware": {
+        "major": 12,
+        "minor": 0
+      },
+      "firmwareSource": "running",
+      "id": "8d42f63504cbd93e",
+      "selectors": {
+        "GEQ_TYPE": 0
+      },
+      "variantName": "10 Band",
+      "variantValue": "0,4"
+    },
+    "source": {
+      "codecVersion": "0.4.3",
+      "device": "fm3",
+      "editor": "FM3-Edit",
+      "editorVersion": "1.07.15",
+      "revision": "f595064645c5c549",
+      "schema": 1
+    },
+    "variantName": "10 Band",
+    "variantValue": "0,4"
+  },
+  "named": [
+    {
+      "id": 0,
+      "max": 12,
+      "min": -12,
+      "name": "100",
+      "norm": 0,
+      "value": -12
+    },
+    {
+      "id": 1,
+      "max": 12,
+      "min": -12,
+      "name": "160",
+      "norm": 0,
+      "value": -12
+    },
+    {
+      "id": 2,
+      "max": 12,
+      "min": -12,
+      "name": "250",
+      "norm": 0,
+      "value": -12
+    },
+    {
+      "id": 3,
+      "max": 12,
+      "min": -12,
+      "name": "800",
+      "norm": 0,
+      "value": -12
+    },
+    {
+      "id": 4,
+      "max": 12,
+      "min": -12,
+      "name": "1.6K",
+      "norm": 0,
+      "value": -12
+    },
+    {
+      "id": 5,
+      "max": 12,
+      "min": -12,
+      "name": "1000",
+      "norm": 0,
+      "value": -12
+    },
+    {
+      "id": 6,
+      "max": 12,
+      "min": -12,
+      "name": "1600",
+      "norm": 0,
+      "value": -12
+    },
+    {
+      "id": 7,
+      "max": 12,
+      "min": -12,
+      "name": "10k",
+      "norm": 0,
+      "value": -12
+    },
+    {
+      "id": 8,
+      "max": 12,
+      "min": -12,
+      "name": "4000",
+      "norm": 0,
+      "value": -12
+    },
+    {
+      "id": 9,
+      "max": 12,
+      "min": -12,
+      "name": "16k",
+      "norm": 0,
+      "value": -12
+    },
+    {
+      "id": 11,
+      "max": 20,
+      "min": -80,
+      "name": "Level",
+      "norm": 0,
+      "unit": "dB",
+      "value": -80
+    },
+    {
+      "id": 12,
+      "max": 100,
+      "min": -100,
+      "name": "Balance",
+      "norm": 0,
+      "unit": "%",
+      "value": -100
+    },
+    {
+      "id": 16,
+      "log": true,
+      "max": 10,
+      "min": 0.1,
+      "name": "Master Q",
+      "norm": 0,
+      "value": 0.1
+    }
+  ],
+  "page": 50,
+  "paramScope": {
+    "extra": [],
+    "inactive": []
+  },
+  "slug": "geq",
+  "type": {
+    "name": "10 Band Constant Q",
+    "value": 0
+  },
+  "visuals": [
+    {
+      "bands": [
+        {
+          "centerHz": 31,
+          "gain": 0,
+          "key": "band1",
+          "label": "31",
+          "shape": "bell"
+        },
+        {
+          "centerHz": 63,
+          "gain": 1,
+          "key": "band2",
+          "label": "63",
+          "shape": "bell"
+        },
+        {
+          "centerHz": 125,
+          "gain": 2,
+          "key": "band3",
+          "label": "125",
+          "shape": "bell"
+        },
+        {
+          "centerHz": 250,
+          "gain": 3,
+          "key": "band4",
+          "label": "250",
+          "shape": "bell"
+        },
+        {
+          "centerHz": 500,
+          "gain": 4,
+          "key": "band5",
+          "label": "500",
+          "shape": "bell"
+        },
+        {
+          "centerHz": 1000,
+          "gain": 5,
+          "key": "band6",
+          "label": "1k",
+          "shape": "bell"
+        },
+        {
+          "centerHz": 2000,
+          "gain": 6,
+          "key": "band7",
+          "label": "2k",
+          "shape": "bell"
+        },
+        {
+          "centerHz": 4000,
+          "gain": 7,
+          "key": "band8",
+          "label": "4k",
+          "shape": "bell"
+        },
+        {
+          "centerHz": 8000,
+          "gain": 8,
+          "key": "band9",
+          "label": "8k",
+          "shape": "bell"
+        },
+        {
+          "centerHz": 16000,
+          "gain": 9,
+          "key": "band10",
+          "label": "16k",
+          "shape": "bell"
+        }
+      ],
+      "key": "eq",
+      "kind": "eq",
+      "mode": "graphic",
+      "qScale": 16,
+      "roles": {},
+      "title": "EQ"
+    }
+  ]
+}

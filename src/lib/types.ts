@@ -29,6 +29,10 @@ export interface NamedParam {
   max?: number;
   /** Log10 taper (e.g. frequency cuts) — interpolate geometrically, not linearly. */
   log?: boolean;
+  /** Set by the server on an entry its F-17/F-18 classification fixes ADD (a float-row selector / a layout
+   *  meter). The board persists an untouched Default exactly as it was built, so recognising an old default
+   *  ignores these entries (boardSeeds `previousSeeds`). */
+  admitted?: 'floatRow' | 'meter';
 }
 
 /** A discrete (enum) parameter read back from the device — rendered as a dropdown/switch. */
@@ -37,6 +41,8 @@ export interface EnumParam {
   name: string;
   value: number;
   options: { value: number; label: string }[];
+  /** See NamedParam's `admitted`. */
+  admitted?: 'floatRow' | 'meter';
 }
 
 /** Editor widget kind for a layout control (from the official editor's per-control renderer).
@@ -65,10 +71,12 @@ export type LayoutWidget =
 export interface LayoutCrossBlock {
   /** The device editor's token for the owning effect (e.g. `ID_GLOBAL`, `ID_MODIFIER1`). */
   effect: string;
-  /** Effect id of the owning block, when the server resolves it (not sent yet). Must be in the same id
-   *  space as the `:eid` the client reads the block with (`/preset/blocks/:eid/params`, i.e. the open
-   *  cell's `effectId`): the guard compares the two directly. */
-  effectId?: number;
+  /** Effect id of the owning block, when the server resolves it (`crossBlockEffectId`: the device's own
+   *  effect-id table, bounded by its instance count, or the applied profile's confirmed block map). Must be
+   *  in the same id space as the `:eid` the client reads the block with (`/preset/blocks/:eid/params`, i.e.
+   *  the open cell's `effectId`): the guard compares the two directly. Null where there is no block to
+   *  address (modifier slots, preset-level data). */
+  effectId?: number | null;
   /** Catalog family of the referenced parameter, or null. */
   family: string | null;
   paramName: string | null;
@@ -90,6 +98,124 @@ export interface LayoutPlacement {
   positionExact?: string;
 }
 
+/** A widget's geometry in DEVICE SLOTS (from the served layout). Absent = one slot. */
+export interface LayoutWidgetSize {
+  w: number;
+  h: number;
+}
+
+/** A control the editor only shows for some values of another parameter (M4a `visibleIf`). */
+export interface LayoutVisibility {
+  /** The controlling parameter's wire id, in the page's OWN family. */
+  paramId: number;
+  /** Ordinal values that show the control. */
+  anyValue?: number[];
+  /** String value/pattern that shows the control. */
+  pattern?: string;
+}
+
+/** One axis of the editor's page grid, in px (the served `PageLayout`: origin + pitch). */
+export interface LayoutPageGrid {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+}
+
+/** The editor's page grid for this page (M4a `template`). */
+export interface LayoutPageTemplate {
+  name: string;
+  parameters: LayoutPageGrid;
+  mixer?: LayoutPageGrid;
+}
+
+/** Page-wide button anchors the editor's PageLayout fixes, as absolute `"x,y"` px strings. */
+export interface LayoutPageFixed {
+  bypass?: string;
+  sceneIgnore?: string;
+  killDry?: string;
+}
+
+// ── WP10 source geometry (mirrors the codec's `editorGeometry.ts`; the server resolves it, Axis only
+//    projects it — see blockEditor/source/sourceGeometry.ts and sourceProjection.ts) ──
+
+/** A px rectangle in the editor's page coordinates. */
+export interface EditorRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A source footprint kind: a normalised widget kind plus the editor's non-widget decorations. */
+export type EditorFootprintKind = LayoutWidget | 'sectionLabel' | 'separator' | 'fixedButton';
+
+/** A diagnostic the codec's page resolver attaches to one occurrence. */
+export type EditorGeometryIssue =
+  | 'unknown-widget'
+  | 'no-template'
+  | 'no-mixer-region'
+  | 'no-anchor'
+  | 'cursor-after-conditional'
+  | 'outside-canvas'
+  | 'zero-extent'
+  | 'synthetic';
+
+/** The data-driven extent of a section label / separator (the editor sizes it by its span, not its stub). */
+export interface LayoutControlSpan {
+  cols?: number;
+  px?: number;
+  height?: number;
+}
+
+/** One control occurrence's resolved source geometry (stamped by the server's page resolver). */
+export interface EditorOccurrenceGeometry {
+  /** The resolved px rect, or null when the occurrence has no anchor (spacer / unresolved widget). */
+  rect: EditorRect | null;
+  /** `parameters` / `mixer` are the page's two grids; `page` is page-level chrome; `side` sits left of the
+   *  parameter field (never an error). */
+  region: 'parameters' | 'mixer' | 'page' | 'side';
+  how: 'exact' | 'col' | 'cursor' | 'fixed-anchor' | 'none';
+  col?: number;
+  row?: number;
+  kind: EditorFootprintKind;
+  compact: boolean;
+  orientation?: 'vertical' | 'horizontal';
+  issue?: EditorGeometryIssue;
+}
+
+/** One page's resolved source geometry. */
+export interface EditorPageGeometry {
+  schema: 1;
+  status: 'complete' | 'partial' | 'none';
+  canvas: EditorRect;
+  parameters: LayoutPageGrid & { cols: number; rows: number };
+  mixer?: LayoutPageGrid & { cols: number; rows: number; divider?: EditorRect };
+  /** Union of the rects that resolved left of the parameter field (region `side`). */
+  side?: EditorRect;
+  issues: { oid: string; issue: EditorGeometryIssue }[];
+}
+
+/** Where a served layout's source geometry came from (WP10; served only with `?geometry=1`). */
+export interface DeviceLayoutSource {
+  device: 'fm3' | 'fm9' | 'axe-fx-iii' | 'am4';
+  editor: string;
+  editorVersion: string | null;
+  schema: number;
+  revision: string;
+  codecVersion: string;
+}
+
+/** Content-derived identity of the served layout selection, plus the firmware it was resolved on. */
+export interface DeviceLayoutSelection {
+  id: string;
+  firmware: { major: number; minor: number } | null;
+  firmwareSource: 'running' | 'last-known' | 'newest';
+  variantName: string;
+  variantValue: string | null;
+  selectors: Record<string, number | null>;
+}
+
 /** One control on a device-authentic editor page: a display label + widget kind bound to a paramId. */
 export interface LayoutControl {
   label: string;
@@ -104,12 +230,37 @@ export interface LayoutControl {
   /** Graph slots only: the key of the served visual this slot is for (cap `blockVisuals`). A key whose
    *  visual the block does not serve (its current type lacks the params, or `eq`) is a gap. */
   graphKey?: string;
+  /** The widget's geometry in device slots (M4a `size`). Absent = one slot. */
+  size?: LayoutWidgetSize;
+  /** The control is only shown for some values of another parameter (M4a `visibleIf`). Absent = always. */
+  visibleIf?: LayoutVisibility;
+  /** An editor pseudo-button's `paramId` is not a parameter: this is the id of the parameter the button
+   *  presses (`CABINET_BTN_MUTE1` → `CABINET_MUTE1`). Absent when the button has no catalog target. */
+  boundParamId?: number;
+  /** The control's catalog name sits at another pid on this device (it followed its row): `paramId` is that
+   *  pid, `movedFrom` the catalog pid it came from. Informational — the server already rewrites `paramId`. */
+  movedFrom?: number;
+  /** The device no longer serves the control's param (its row moved away and the name could not follow it):
+   *  `paramId` may now hold an unrelated param, so the control must never bind or write. */
+  unbound?: true;
+  /** Stable occurrence id stamped by the server's page resolver (WP10). */
+  oid?: string;
+  /** Resolved source geometry stamped by the page resolver (WP10). */
+  geo?: EditorOccurrenceGeometry;
+  /** Document ordinal in its row or in `pageControls`, spacers and gated controls included. */
+  ord?: number;
+  /** Data-driven extent of a section label / separator. */
+  span?: LayoutControlSpan;
+  /** A graph slot the server added (no source control behind it). */
+  synthetic?: true;
 }
 /** One row of a layout page: controls flow left→right; rows flow top→bottom within the page. */
 export interface LayoutRow {
   /** Editor section tag (e.g. `parameters`, `mixer`); a change between rows starts a labelled divider on
    *  the default board. */
   section?: string;
+  /** Zero-based source `<Row>` index within its section; empty rows still count. */
+  index?: number;
   controls: LayoutControl[];
 }
 /** One editor page (rendered as a tab): a title + its rows. */
@@ -125,6 +276,16 @@ export interface LayoutPage {
    *  for row controls). Absent on servers that do not serve them. Entries without a param (section titles,
    *  separators) are not used. */
   pageControls?: LayoutControl[];
+  /** The editor's page grid for this page (M4a). Absent on servers that do not serve it. */
+  template?: LayoutPageTemplate;
+  /** Page-wide button anchors the editor fixes for this layout (M4a). */
+  fixed?: LayoutPageFixed;
+  /** Stable page id stamped by the server (`family:variant:page`), used by occurrence ids. */
+  id?: string;
+  /** The editor's `PageLayout` name, even when the template is unknown. */
+  layoutName?: string;
+  /** Resolved page geometry (served only with `?geometry=1`; absent in older payloads). */
+  geometry?: EditorPageGeometry;
 }
 /** Device-authentic UI layout for a block/virtual effect. The server has ALREADY selected the variant
  *  matching the block's current type, so `pages` are the arrangement to render as-is. */
@@ -135,7 +296,25 @@ export interface DeviceLayout {
   variantValue?: string | null;
   fw?: unknown;
   pinned?: unknown;
+  /** A variant selector other than the block type whose change re-picks the layout (DELAY Type,
+   *  MULTITAP / PLEX Base Type): the server only serves it for families with more than one keyed variant. */
+  variantSelector?: { paramName: string; paramId: number };
+  /** WP10 provenance of the served source geometry (`?geometry=1` + cap `layoutGeometry` only). */
+  source?: DeviceLayoutSource;
+  /** WP10 content-derived identity of the served selection (geometry requests only). */
+  selection?: DeviceLayoutSelection;
+  /** WP10 compile-relevant served revision (geometry requests only). */
+  revision?: string;
   pages: LayoutPage[];
+}
+
+/** Additive `paramScope` (capability `paramScope`): which served parameters the block's current
+ *  type / variant / firmware does not show on the served pages. */
+export interface ParamScope {
+  /** Served ids the editor shows on another variant / selector page / firmware. */
+  inactive: number[];
+  /** Served ids no page of any variant shows. */
+  extra: number[];
 }
 
 export interface BlockParams {
@@ -153,6 +332,9 @@ export interface BlockParams {
   /** Read-only displays ("graphs") the block can show, served by the server (cap `blockVisuals`) and
    *  already narrowed to the block's current type/variant. Absent on servers / devices without them. */
   visuals?: BlockVisual[];
+  /** Which served params the block's current type/variant does not show (cap `paramScope`). Absent on
+   *  older servers, virtual screens and an unsettled read → the default board keeps today's shape. */
+  paramScope?: ParamScope;
 }
 
 /** One served read-only display of a block (GET /preset/blocks/:eid/params `visuals`). `roles` maps a role
@@ -160,10 +342,35 @@ export interface BlockParams {
  *  response (a served knob or selector) or of a read-only monitor; the client draws from the values it
  *  holds for those ids and never needs a catalog symbol. Role semantics per kind: forgefx-midi
  *  `src/visuals.ts`. */
+/** GET /preset/blocks/:eid/curve?slot=N — one device-rendered block-graph trace (128 values), addressable
+ *  by trace/slot index. The server answers `null` when the device serves no trace for that slot (an
+ *  unplaced block, a job off, or a device without the telemetry cap). */
+export interface BlockCurve {
+  eid: number;
+  slot: number;
+  values: number[];
+}
 export interface VisualEqBand {
   key: string; gain?: number; freq?: number; q?: number; type?: number; centerHz?: number;
   label?: string;
-  shape?: 'bell' | 'lowshelf' | 'highshelf' | 'lowcut' | 'highcut';
+  /** The shape a band's curve takes (see `EqShape`). */
+  shape?: EqShape;
+  /** Shape per TYPE ordinal (the band's TYPE enum), null = a label the codec does not map. */
+  shapes?: (EqShape | null)[];
+  /** The side a side-less TYPE label ("Shelving", "Blocking") resolves to. */
+  side?: 'low' | 'high';
+  /** The cut SLOPE enum's paramId and its dB/oct per ordinal. */
+  slope?: number;
+  slopeDbPerOct?: (number | null)[];
+  /** True when the label names no frequency and `centerHz` is an even (log-spaced) estimate. */
+  centerEstimated?: true;
+}
+/** The curve shape of an EQ band: a bell, a shelf, a cut or a tilt. */
+export type EqShape = 'bell' | 'lowshelf' | 'highshelf' | 'lowcut' | 'highcut' | 'tilt';
+/** An EQ on/off enum: the ordinals whose label means "off" (the curve is dimmed). */
+export interface VisualEqEnable {
+  param: number;
+  off: number[];
 }
 export interface BlockVisual {
   /** Stable key, unique per block (`dynamics`, `lfo`, `lfo1`, `response`, `echo`, `adsr1`, `cabAlign`, …). */
@@ -175,6 +382,10 @@ export interface BlockVisual {
   mode?: string;
   roles: Record<string, number>;
   bands?: VisualEqBand[];
+  /** The EQ on/off enum, when the block has one. */
+  enable?: VisualEqEnable;
+  /** Master Q (a paramId): scales a graphic band's nominal Q. */
+  qScale?: number;
 }
 export type BlockVisualKind = 'dynamics' | 'lfo' | 'response' | 'decay' | 'echo' | 'adsr' | 'cabAlign' | 'eq' | 'dynaCab';
 
@@ -581,7 +792,8 @@ export interface CabSlot {
 }
 /** Cab block state for the IR picker (GET /preset/blocks/:eid/cab). */
 export interface CabState {
-  modeParam: number;
+  /** Null when the server did not serve a valid id (a partial read must not write parameter 0). */
+  modeParam: number | null;
   mode: { value: number; label: string };
   modeOptions: { value: number; label: string }[];
   bankOptions: string[];
@@ -744,11 +956,43 @@ export interface DeviceCaps {
    *  `graphCurves`): EQ/PEQ/filter/comp/LFO/ADSR/modifier/cab/RTA curves straight from the unit. FM3 only
    *  by design; absent on older servers (the tiles then keep computing locally). */
   graphCurves?: boolean;
+  /** The classic block-params response carries `paramScope` (which served params the current type does
+   *  not show), and the served layout carries `variantSelector`. Absent on older servers → the default
+   *  board keeps its whole catalog on More pages. */
+  paramScope?: boolean;
+  /** The server resolves the editor's page geometry for the served layout (`?geometry=1`): page ids,
+   *  the per-page pixel grid and every control's occurrence geometry. Absent on older servers or a device
+   *  without editor metrics (AM4) → the legacy per-page placer builds the Default board. */
+  layoutGeometry?: boolean;
   /** The server can poll the open Looper's waveform and playhead. */
   looperTelemetry?: boolean;
+  /** GLOBAL metronome read/write (GET/PUT /metronome): true on the gen-3 III/FM3/FM9. Absent on older
+   *  servers or a device without the GLOBAL metronome rows -> the metronome widget is hidden. */
+  metronome?: { read: boolean; write: boolean };
 }
 
 /** GET /device — identity + firmware + capabilities. */
+/** One GLOBAL metronome output level (GET /metronome): display dB + the device-true param id. */
+export interface MetronomeLevel { paramId: number; label: string; value: number; min?: number; max?: number }
+/** The composed metronome state; `null` on an unresolved GLOBAL read (older firmware / a blanked body). */
+export interface MetronomeValues {
+  enabled: boolean;
+  levels: MetronomeLevel[];
+  tempo: number;
+  /** Served BPM range (older servers omit it; the widget falls back to 24..250). */
+  tempoMin?: number;
+  tempoMax?: number;
+  tempoToUse: number;
+}
+export interface MetronomeState { supported: boolean; values: MetronomeValues | null }
+/** PUT /metronome body: any subset. Level values are display dB, tempo is BPM, tempoToUse an ordinal. */
+export interface MetronomePatch {
+  enabled?: boolean;
+  levels?: { paramId: number; value: number }[];
+  tempo?: number;
+  tempoToUse?: number;
+}
+
 export interface DeviceInfo {
   model: string;
   modelByte: string;
@@ -878,6 +1122,14 @@ export interface BlockSummary {
   page: number;
   paramCount: number;
   typeCount: number;
+  /** ADDITIVE (Quick Build): the editor block label (falls back to `name` on older servers). */
+  label?: string;
+  /** ADDITIVE: 'in' | 'out' | 'loop' | 'block'. */
+  group?: 'in' | 'out' | 'loop' | 'block';
+  /** ADDITIVE: locale-independent sort key. */
+  sortKey?: string;
+  /** ADDITIVE: where the label came from. */
+  labelSource?: 'editor' | 'roster';
 }
 
 /** GET /blocks/:slug/types — one selectable type/model for a block family. */

@@ -32,6 +32,10 @@
   import { resolveParamWidgetState } from './paramWidgetState';
   import { isSaveDirty } from './saveDirtyState';
   import { axisConnectionLabel, axisPresetDisplayName } from './statusLabels';
+  import { cancelRename, commitRename, createRenameState, startRename, targetUnchanged, type InlineRenameState } from './inlineRename';
+  import { metronome } from '../../metronome.svelte';
+  import { quickBuild, QUICK_BUILD_DRAG_MIME } from '../../quickBuild.svelte';
+  import { favoriteState } from '../quickBuild/favorites';
   import { computeTrafficRates, formatRate, type TrafficRates } from './telemetryTraffic';
   import type { TelemetryMode, TrafficSnapshot } from '../../types';
 
@@ -59,6 +63,63 @@
   const pnumRaw = $derived(editor.preset && editor.preset.number >= 0 ? editor.preset.number : -1);
   const pnum = $derived(pnumRaw >= 0 ? String(pnumRaw).padStart(3, '0') : '---');
   const pname = $derived(axisPresetDisplayName(editor.preset?.name, editor.conn.state));
+
+  // ── inline rename of the preset / active scene name ─────────────────────────────────────────────
+  let presetRename = $state<InlineRenameState>(createRenameState());
+  let sceneRename = $state<InlineRenameState>(createRenameState());
+  /** The scene the open rename started on: the active scene can move under the input (footswitch, poll). */
+  let renamedScene = $state<number | null>(null);
+  function focusSelect(el: HTMLInputElement): void {
+    el.focus();
+    el.select();
+  }
+  function startPresetRename(): void {
+    presetRename = startRename(editor.preset?.name);
+  }
+  function commitPresetRename(): void {
+    const result = commitRename(presetRename, presetRename.draft);
+    presetRename = result.state;
+    if (result.name) void editor.renamePreset(result.name);
+  }
+  function presetRenameKey(event: KeyboardEvent): void {
+    if (event.key === 'Enter') (event.currentTarget as HTMLInputElement).blur(); // blur commits
+    else if (event.key === 'Escape') {
+      event.preventDefault(); // not the app's Escape chain (maximized panel restore)
+      presetRename = cancelRename(presetRename); // the blur then writes nothing
+    }
+  }
+  function startSceneRename(): void {
+    renamedScene = editor.scene;
+    sceneRename = startRename(editor.sceneNames[editor.scene - 1]);
+  }
+  function commitSceneRename(): void {
+    const scene = renamedScene;
+    const result = commitRename(sceneRename, sceneRename.draft);
+    sceneRename = result.state;
+    renamedScene = null;
+    // An empty draft is refused here (widgets cannot clear a name); the monolith TopBar keeps its
+    // scene-clearing behaviour on purpose — see the inlineRename.ts header.
+    if (scene != null && result.name && targetUnchanged(scene, editor.scene)) void editor.renameScene(scene, result.name);
+  }
+  function sceneRenameKey(event: KeyboardEvent): void {
+    if (event.key === 'Enter') (event.currentTarget as HTMLInputElement).blur();
+    else if (event.key === 'Escape') {
+      event.preventDefault();
+      sceneRename = cancelRename(sceneRename);
+      renamedScene = null;
+    }
+  }
+
+  // ── GLOBAL metronome (capability metronome; hidden without it): the compact trigger opens the modal ──
+  const hasMetronome = $derived(metronome.hasCaps);
+  $effect(() => {
+    if (kind !== 'metronome' || !hasMetronome) return;
+    // Reads conn.state/modelId so a connect/reconnect/device swap re-latches the shared state.
+    void metronome.ensure();
+  });
+
+  // A favourite card: its persisted state (an empty slug = the "drop a card here" placeholder).
+  const favorite = $derived(favoriteState(widget.state));
   const cpu = $derived(Math.max(0, Math.min(100, editor.cpu ?? 0)));
   const cpuText = $derived(editor.cpu != null ? `${editor.cpu.toFixed(0)}%` : '--');
   const cpuColor = $derived(cpu > 75 ? 'var(--danger)' : cpu > 55 ? 'var(--amber)' : 'var(--accent)');
@@ -377,12 +438,37 @@ function openWidget() {
         onpointerleave={presetPrevHold.stop}
       >‹</button>
     {/if}
-    <button class="preset-main" type="button" onclick={openWidget}>
-      <span class="mono token">PRE</span>
-      <span class="mono preset-num">{pnum}</span>
-      {#if expanded}<span class="preset-name">{pname}</span>{/if}
-      {#if !mini}<span class="chev">▾</span>{/if}
-    </button>
+    {#if presetRename.editing}
+      <div class="preset-main editing">
+        <span class="mono token">PRE</span>
+        <span class="mono preset-num">{pnum}</span>
+        <input
+          class="preset-name-in mono"
+          bind:value={presetRename.draft}
+          maxlength="32"
+          placeholder="Preset name"
+          aria-label="Preset name"
+          use:focusSelect
+          onkeydown={presetRenameKey}
+          onblur={commitPresetRename}
+        />
+      </div>
+    {:else}
+      <button class="preset-main" type="button" onclick={openWidget}>
+        <span class="mono token">PRE</span>
+        <span class="mono preset-num">{pnum}</span>
+        {#if expanded}<span class="preset-name">{pname}</span>{/if}
+      </button>
+      {#if editor.canRenamePresets && editor.preset && !mini}
+        <button
+          class="preset-rename"
+          type="button"
+          data-rename="preset"
+          title="Rename preset"
+          aria-label="Rename preset"
+          onclick={startPresetRename}>✎</button>
+      {/if}
+    {/if}
     {#if !mini}
       <button
         class="preset-arrow"
@@ -421,23 +507,100 @@ function openWidget() {
           <span class="scn-name">{editor.sceneName(editor.scene)}</span>
         </div>
       {:else}
-        <button
-          class="preset-main"
-          type="button"
-          data-scn-toggle
-          title="Scene {editor.scene} - {editor.sceneName(editor.scene)}"
-          aria-haspopup="listbox"
-          aria-expanded={scnOpen}
-          onclick={() => (scnOpen = true)}
-        >
-          <span class="mono token">SCN</span>
-          <span class="mono preset-num">{editor.scene}</span>
-          {#if expanded}<span class="preset-name">{editor.sceneName(editor.scene)}</span>{/if}
-          {#if !mini}<span class="chev">▾</span>{/if}
-        </button>
+        {#if sceneRename.editing}
+          <div class="preset-main editing">
+            <span class="mono token">SCN</span>
+            <span class="mono preset-num">{editor.scene}</span>
+            <input
+              class="preset-name-in mono"
+              bind:value={sceneRename.draft}
+              maxlength="32"
+              placeholder="Scene {editor.scene} name"
+              aria-label="Scene {editor.scene} name"
+              use:focusSelect
+              onkeydown={sceneRenameKey}
+              onblur={commitSceneRename}
+            />
+          </div>
+        {:else}
+          <button
+            class="preset-main"
+            type="button"
+            data-scn-toggle
+            title="Scene {editor.scene} - {editor.sceneName(editor.scene)}"
+            aria-haspopup="listbox"
+            aria-expanded={scnOpen}
+            onclick={() => (scnOpen = true)}
+          >
+            <span class="mono token">SCN</span>
+            <span class="mono preset-num">{editor.scene}</span>
+            {#if expanded}<span class="preset-name">{editor.sceneName(editor.scene)}</span>{/if}
+              </button>
+          {#if editor.canRenameScenes && !mini}
+            <button
+              class="preset-rename"
+              type="button"
+              data-rename="scene"
+              title="Rename scene {editor.scene}"
+              aria-label="Rename scene {editor.scene}"
+              onclick={startSceneRename}>✎</button>
+          {/if}
+        {/if}
       {/if}
     </div>
   {/if}
+{:else if kind === 'metronome'}
+  {#if hasMetronome}
+    <button
+      class="axis-widget metronome-trigger"
+      type="button"
+      data-size={size}
+      data-metronome
+      title="Metronome"
+      onclick={() => metronome.openOverlay()}
+    >
+      <span class="mtr-dot" class:on={metronome.state?.enabled === true}></span>
+      <span class="mono mtr-bpm">{metronome.state ? Math.round(metronome.state.tempo) : '---'}</span>
+      <span class="mtr-state">{metronome.state?.enabled ? 'ON' : 'OFF'}</span>
+      {#if !metronome.online}<span class="mtr-badge">offline</span>{/if}
+    </button>
+  {/if}
+{:else if kind === 'quickBuild'}
+  <button
+    class="axis-widget qb-trigger"
+    type="button"
+    data-size={size}
+    title="Quick Build: place a block from the block catalogue"
+    onclick={() => void quickBuild.openFlyout()}
+  >
+    <span class="mono token">QB</span>
+    {#if !mini}<span class="qb-trigger-label">Quick Build</span>{/if}
+  </button>
+{:else if kind === 'blockFavorite'}
+  <button
+    class="axis-widget block-fav"
+    class:empty={!favorite.slug}
+    type="button"
+    data-size={size}
+    data-block-favorite={favorite.slug ? `${favorite.slug}.${favorite.instance}` : ''}
+    disabled={!favorite.slug}
+    draggable={!!favorite.slug}
+    title={favorite.slug ? `Place ${favorite.label}` : 'Drop a Quick Build card here to keep it'}
+    ondragstart={(event) => {
+      if (!favorite.slug) return;
+      event.dataTransfer?.setData(QUICK_BUILD_DRAG_MIME, JSON.stringify(favorite));
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+      quickBuild.startFavoriteDrag(favorite);
+    }}
+    ondragend={() => quickBuild.endDrag()}
+    onclick={(event) => {
+      if (!favorite.slug) return;
+      void quickBuild.armBlock(favorite, { x: event.clientX, y: event.clientY });
+    }}
+  >
+    {#if favorite.slug}<span class="mono token">{favorite.instance}</span>{/if}
+    <span class="fav-label">{favorite.slug ? favorite.label : 'No block'}</span>
+  </button>
 {:else if kind === 'view'}
   <div class="axis-widget chips" data-size={size}>
     {#if expanded}<span class="mono token">VIEW</span>{/if}
@@ -504,6 +667,17 @@ function openWidget() {
         onpointerleave={sizeMoreHold.stop}
       >+</button>
     {/if}
+  </div>
+{:else if kind === 'divider'}
+  <div class="axis-divider" data-axis-divider="divider">
+    {#if editMode && !widget.locked}
+      <div class="divider-settings">
+        <input aria-label="Divider label" value={dividerLabel} maxlength="100" placeholder="Label" onchange={(e) => setDividerLabel(e.currentTarget.value)} onkeydown={(e) => e.stopPropagation()} />
+      </div>
+    {/if}
+    <div class="divider-rule" role="separator" aria-orientation="horizontal" aria-label={dividerLabel || undefined}>
+      {#if dividerLabel}<span>{dividerLabel}</span>{/if}<i></i>
+    </div>
   </div>
 {:else if kind === 'horizontalDivider' || kind === 'verticalDivider'}
   <div class="axis-divider" class:vertical={kind === 'verticalDivider'} data-axis-divider={kind}>
@@ -896,6 +1070,88 @@ function openWidget() {
     font-size: 13px;
     font-weight: 600;
   }
+  .preset-rename {
+    flex: none;
+    width: 22px;
+    height: 100%;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--textdim);
+    font: 600 12px/1 var(--font-ui);
+    cursor: pointer;
+  }
+  .preset-rename:hover {
+    color: var(--text);
+  }
+  .preset-main.editing {
+    cursor: default;
+    color: var(--text);
+  }
+  .preset-name-in {
+    width: 140px;
+    min-width: 0;
+    padding: 3px 6px;
+    border: 1px solid var(--accent);
+    border-radius: 5px;
+    background: var(--input);
+    color: var(--text);
+    font: 600 12px/1.2 var(--font-ui);
+  }
+  .qb-trigger {
+    gap: 6px;
+    padding: 0 10px;
+  }
+  .block-fav {
+    gap: 6px;
+    padding: 0 10px;
+    color: var(--text2);
+  }
+  .block-fav:hover:not(.empty) {
+    border-color: var(--accent);
+  }
+  .block-fav.empty {
+    color: var(--textdim);
+    border-style: dashed;
+    cursor: default;
+  }
+  .fav-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .qb-trigger-label {
+    color: var(--text2);
+  }
+  /* GLOBAL metronome: a compact trigger (the modal carries the controls) */
+  .metronome-trigger {
+    gap: 6px;
+    padding: 0 10px;
+  }
+  .mtr-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1px solid var(--border2);
+    background: transparent;
+  }
+  .mtr-dot.on {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+  .mtr-bpm {
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .mtr-state {
+    color: var(--textdim);
+    font: 700 9px/1 var(--font-ui);
+  }
+  .mtr-badge {
+    color: var(--textdim);
+    font: 600 9px/1 var(--font-ui);
+  }
   /* scenes: the preset shape without arrows; opening it unfolds the stage in place (channel-selector pattern) */
   .axis-widget.scn {
     position: relative;
@@ -941,10 +1197,6 @@ function openWidget() {
     color: var(--text);
     font-size: 13px;
     font-weight: 600;
-  }
-  .chev {
-    color: var(--textmuted);
-    font-size: 10px;
   }
   .mono {
     font-family: var(--font-mono);

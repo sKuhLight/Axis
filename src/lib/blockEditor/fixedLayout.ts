@@ -145,7 +145,7 @@ export function layoutEditor(pages: readonly BoardPage[], fixed: { cols: number;
   const area = availableArea(mainW || 800, input.bodyH, input.nav);
   const c = input.editMode && input.frozenCell
     ? input.frozenCell
-    : fitBoardCell(input.density, widthCell(mainW, input.nav, g, dockGutter, fixed?.cols), referenceHeightCell(area.Ha, g));
+    : fitBoardCell(input.density, widthCell(mainW, input.nav, g, dockGutter, fixed?.cols), referenceHeightCell(area.Ha, g, input.referenceRows));
   const pageInput = { ...base, sharedCell: c };
   if (!fixed) return { layouts: layoutBoardPages(pages, pageInput), fixed: null };
   const place = (input.editMode && arrangePlace) || fixedPlace({ mainW, nav: input.nav, density: input.density, phone: !!input.phone, cols: fixed.cols, dockGutter });

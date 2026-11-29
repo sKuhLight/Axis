@@ -87,6 +87,30 @@ describe('Workbench invariants', () => {
     }
   });
 
+  it('backfills missing default widget zones once and idempotently', () => {
+    const next = doc();
+    const l = layout(next);
+    // Simulate a layout saved before the footer split existed.
+    delete l.zones['bottom.center'];
+    delete l.zones['bottom.right'];
+    expect(l.zones['bottom.center']).toBeUndefined();
+    expect(l.zones['bottom.right']).toBeUndefined();
+
+    const once = repairWorkbenchDocument(next);
+    expect(layout(once).zones['bottom.center']).toMatchObject({
+      id: 'bottom.center',
+      orientation: 'horizontal',
+      acceptsGroups: true
+    });
+    expect(layout(once).zones['bottom.right']).toMatchObject({ id: 'bottom.right', orientation: 'horizontal' });
+    // Everything already present survives untouched.
+    expect(layout(once).zones.bottom).toMatchObject({ id: 'bottom' });
+    expect(layout(once).zones['top.left']).toMatchObject({ id: 'top.left' });
+
+    const twice = repairWorkbenchDocument(once);
+    expect(twice).toEqual(once);
+  });
+
   it('preserves unknown panel and widget instances', () => {
     const next = doc();
     layout(next).panels.unknown = { id: 'unknown', type: 'plugin.panel', state: { hello: 'panel' } };

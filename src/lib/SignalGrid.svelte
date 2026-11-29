@@ -1,10 +1,12 @@
 <script lang="ts">
   import BlockGlyph from './BlockGlyph.svelte';
+  import BlockDragGhost from './BlockDragGhost.svelte';
   import { onMount } from 'svelte';
   import { baseName } from './editor.svelte';
   import { getEditorSurface } from './editorSurface';
   const editor = getEditorSurface();
   import { catFor, shade } from './catalog';
+import { gridTileBackground, gridTileInk, gridTileInkDim } from './gridTiles';
   import { fmtNumber, paramUnit } from './format';
   import type { Cell } from './grid';
   import { planConnect } from './gridRouting';
@@ -26,18 +28,53 @@
   let {
     view = null,
     cellDecorations = null,
-    externalDropPreview = null
+    externalDropPreview = null,
+    onExternalHover = null,
+    onExternalDrop = null
   }: {
     view?: AxisGridView | null;
     cellDecorations?: Map<string, { icon?: string; sevVar?: string; outlineVar?: string; tick?: boolean }> | null;
     externalDropPreview?: { row: number; col: number; valid: boolean } | null;
+    /** Quick Build drag-out: report the cell under the card drag (null = left the grid). */
+    onExternalHover?: ((cell: { row: number; col: number } | null) => void) | null;
+    /** Quick Build drag-out: drop the card on (row, col). */
+    onExternalDrop?: ((row: number, col: number) => void) | null;
   } = $props();
+
+  import { QUICK_BUILD_DRAG_MIME as QUICK_BUILD_MIME } from './axis-workbench/quickBuild/favorites';
+  function externalCellFrom(event: DragEvent): { row: number; col: number } | null {
+    if (!event.dataTransfer?.types.includes(QUICK_BUILD_MIME)) return null;
+    const el = (event.target as Element | null)?.closest?.('[data-idx]') as HTMLElement | null;
+    const [row = '', col = ''] = (el?.dataset.idx ?? '').split(',');
+    const r = Number(row);
+    const c = Number(col);
+    return Number.isInteger(r) && Number.isInteger(c) ? { row: r, col: c } : null;
+  }
+  function externalDragOver(event: DragEvent): void {
+    if (!onExternalHover && !onExternalDrop) return;
+    const cell = externalCellFrom(event);
+    onExternalHover?.(cell);
+    if (cell) event.preventDefault();
+  }
+  function externalDragLeave(event: DragEvent): void {
+    if (!onExternalHover) return;
+    const next = event.relatedTarget as Node | null;
+    if (next && (event.currentTarget as Element).contains(next)) return;
+    onExternalHover(null);
+  }
+  function externalDrop(event: DragEvent): void {
+    if (!onExternalDrop) return;
+    const cell = externalCellFrom(event);
+    if (!cell) return;
+    event.preventDefault();
+    onExternalDrop(cell.row, cell.col);
+  }
 
   // Block tiles are tinted chips of the block-family color that adapt to the theme: darkened (dark ink) in
   // dark mode, softly lightened (dark family-tint ink) in light mode.
   const light = $derived(theme.cfg.base === 'light');
-  const tileInk = (accent: string) => (light ? shade(accent, -0.52) : 'rgba(255,255,255,0.94)');
-  const tileInkDim = (accent: string) => (light ? shade(accent, -0.3) : 'rgba(255,255,255,0.6)');
+  const tileInk = (accent: string) => gridTileInk(accent, light);
+  const tileInkDim = (accent: string) => gridTileInkDim(accent, light);
 
   // ── block help on hover → shown in the bottom status bar (editor.hint), like control hovers ──
   let helpToken = 0;
@@ -608,11 +645,7 @@
   }
 
   // tile visual helpers
-  function tileBg(accent: string) {
-    return light
-      ? `linear-gradient(180deg, ${shade(accent, 0.66)}, ${shade(accent, 0.5)})`
-      : `linear-gradient(180deg, ${shade(accent, -0.42)}, ${shade(accent, -0.62)})`;
-  }
+  const tileBg = (accent: string) => gridTileBackground(accent, light);
 
   // ── mobile: pinch to change column density, swipe the background to page ──
   let pinch: { dist: number; cols: number } | null = null;
@@ -682,6 +715,9 @@
   ontouchend={touchEnd}
   onpointerdown={bgDown}
   onpointerup={bgUp}
+  ondragover={externalDragOver}
+  ondragleave={externalDragLeave}
+  ondrop={externalDrop}
 >
   {#if paged && editor.status === 'ready' && pageCount > 1}
     <!-- svelte-ignore a11y_consider_explicit_label -->
@@ -840,6 +876,7 @@
               </div>
             {:else if cell?.kind === 'shunt'}
               {@const sel = editor.selKey === `${r},${c}`}
+              {@const edp = externalDropPreview && externalDropPreview.row === r && externalDropPreview.col === c ? externalDropPreview : null}
               <div
                 class="cell shunt"
                 class:sel
@@ -849,6 +886,7 @@
                 onpointerdown={(e) => onBlockDown(cell, e)}
               >
                 <span class="sh-bar"></span>
+                {#if edp}<span class="deco-ring" style="box-shadow: inset 0 0 0 2px {edp.valid ? 'var(--accent)' : 'var(--danger)'};"></span>{/if}
                 {#if c < cols - 1}
                   <button class="port" aria-label="Connect output" onpointerdown={(e) => onPortDown(cell, e)}></button>
                 {/if}
@@ -907,12 +945,14 @@
 <!-- move ghost + delete bin -->
 {#if moveMode && moveCell}
   {@const cat = catFor(moveCell.pack, baseName(moveCell.display))}
-  <div
-    class="ghost"
-    style="left:{movePos.x}px; top:{movePos.y}px; background:{tileBg(cat.accent)}; border-color:{shade(cat.accent, light ? 0.2 : -0.3)}; color:{tileInk(cat.accent)};"
-  >
-    {moveCell.kind === 'shunt' ? 'Shunt' : cat.short}
-  </div>
+  <BlockDragGhost
+    x={movePos.x}
+    y={movePos.y}
+    accent={cat.accent}
+    glyph={cat.glyph}
+    label={moveCell.kind === 'shunt' ? 'Shunt' : cat.short}
+    {light}
+  />
   <div class="bin" class:over={overBin} data-bin="1">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
       <path d="M4 7 H20" /><path d="M9 7 V5 H15 V7" /><rect x="6" y="7" width="12" height="13" rx="2" /><path d="M10 11 V16 M14 11 V16" />
@@ -1497,19 +1537,6 @@
     cursor: pointer;
   }
 
-  .ghost {
-    position: fixed;
-    transform: translate(-50%, -50%) rotate(-3deg);
-    z-index: 160;
-    pointer-events: none;
-    padding: 12px 18px;
-    border-radius: 12px;
-    border: 1px solid;
-    color: var(--text);
-    font-weight: 700;
-    font-size: 14px;
-    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
-  }
   .bin {
     position: fixed;
     bottom: 26px;

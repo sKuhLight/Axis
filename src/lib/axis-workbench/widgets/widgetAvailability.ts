@@ -10,6 +10,7 @@ export interface AxisWidgetCaps {
   sceneCount: number;
   hasTuner: boolean;
   hasTempo: boolean;
+  hasMetronome: boolean;
   hasTelemetryControl: boolean;
 }
 
@@ -25,6 +26,8 @@ export function axisWidgetUnavailableReason(type: string, caps: AxisWidgetCaps):
       return caps.hasTuner ? null : 'Needs a device with a tuner';
     case 'axis.tempo':
       return caps.hasTempo ? null : 'Needs a device with tempo';
+    case 'axis.metronome':
+      return caps.hasMetronome ? null : 'Needs a device with a GLOBAL metronome (FM3/FM9/Axe-Fx III)';
     case 'axis.telemetry':
       return caps.hasTelemetryControl ? null : 'Needs telemetry control (newer server)';
     default:

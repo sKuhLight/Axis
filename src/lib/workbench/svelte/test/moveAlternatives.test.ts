@@ -13,9 +13,18 @@ describe('workbench move alternatives', () => {
       'top.right',
       'rail',
       'bottom',
+      'bottom.center',
+      'bottom.right',
       'floating',
       'hidden'
     ]);
+  });
+
+  it('labels the three footer zones as left, center and right', () => {
+    const labels = Object.fromEntries(WIDGET_ZONE_MOVE_OPTIONS.map((option) => [option.id, option.label]));
+    expect(labels.bottom).toBe('Move To Bottom Left');
+    expect(labels['bottom.center']).toBe('Move To Bottom Center');
+    expect(labels['bottom.right']).toBe('Move To Bottom Right');
   });
 
   it('clamps adjacent ordered movement', () => {

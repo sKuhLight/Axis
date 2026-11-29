@@ -136,18 +136,20 @@ describe('layoutDockWorkspace (edit-mode mirror of DockWorkspace/DockRegion)', (
     expect(laid.emptyRegions.map((entry) => entry.region)).toEqual(['left', 'top', 'bottom']);
   });
 
-  it('draws a user-collapsed region as the 32px strip and an all-strips region at its strip extent', () => {
+  it('draws a user-collapsed region as a full-length strip and an all-strips region at its strip extent', () => {
     const dock = createEmptyDockLayout();
     dock.root.main = { kind: 'split', id: 's', axis: 'vertical', ratio: [0.5, 0.5], children: [tabs('m', ['grid']), tabs('c', ['editor'])] };
     dock.root.left = tabs('l', ['side']);
     dock.regions.left.collapsed = true;
     dock.root.bottom = tabs('b', ['history']);
     const laid = layoutDockWorkspace(dock, { history: { collapsed: true }, editor: { collapsed: true } }, WS);
-    expect(laid.regionRects.left).toEqual({ left: 100, top: 50, width: 32, height: 32 });
-    expect(laid.collapsedRegions).toEqual([{ region: 'left', rect: { left: 100, top: 50, width: 32, height: 32 } }]);
+    // A collapsed side region is a strip as wide as a collapsed stack (36px) that
+    // runs the FULL workspace height — not a 32×32 button.
+    expect(laid.regionRects.left).toEqual({ left: 100, top: 50, width: 36, height: 800 });
+    expect(laid.collapsedRegions).toEqual([{ region: 'left', rect: { left: 100, top: 50, width: 36, height: 800 } }]);
     expect(laid.stacks.has('l')).toBe(false);
-    expect(laid.regionRects.bottom).toEqual({ left: 132, top: 814, width: 1124, height: 36 });
-    expect(laid.stacks.get('b')).toEqual({ rect: { left: 132, top: 815, width: 1124, height: 35 }, region: 'bottom', collapsed: true });
+    expect(laid.regionRects.bottom).toEqual({ left: 136, top: 814, width: 1120, height: 36 });
+    expect(laid.stacks.get('b')).toEqual({ rect: { left: 136, top: 815, width: 1120, height: 35 }, region: 'bottom', collapsed: true });
     // main: the collapsed editor keeps a 36px strip at the bottom of the split
     expect(laid.stacks.get('c')?.rect.height).toBe(36);
     expect(laid.stacks.get('c')?.collapsed).toBe(true);

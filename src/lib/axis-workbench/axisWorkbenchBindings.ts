@@ -1,7 +1,14 @@
 import type { BindingRef, JsonObject, WorkbenchBindingRegistry } from '../workbench';
 import type { EnumParam, NamedParam } from '../types';
+import { AXIS_METRONOME_BINDING } from './widgets/metronomeWidget';
+import { createAxisMetronomeHost, type AxisMetronomeHost } from './widgets/metronomeHost';
 
 export const AXIS_PARAM_CONTROL_BINDING = 'axis.paramControl';
+/** Binding kind of the metronome widget's host factory (HTTP read/write seam). */
+export interface AxisMetronomeBindingValue {
+  kind: typeof AXIS_METRONOME_BINDING;
+  host: AxisMetronomeHost;
+}
 
 export interface AxisParamControlValue {
   kind: typeof AXIS_PARAM_CONTROL_BINDING;
@@ -133,9 +140,20 @@ async function resolveAxisParamControl(binding: BindingRef, options: AxisWorkben
 }
 
 export function registerAxisWorkbenchBindings(registry: WorkbenchBindingRegistry, options: AxisWorkbenchBindingOptions = {}): () => void {
-  return registry.register<AxisParamControlValue>({
+  const unregisterParam = registry.register<AxisParamControlValue>({
     kind: AXIS_PARAM_CONTROL_BINDING,
     version: 1,
     resolve: (binding) => resolveAxisParamControl(binding, options)
   });
+  // The metronome widget resolves its host once and calls load()/apply() on it; the transport logic lives in
+  // the host factory, never in the widget.
+  const unregisterMetronome = registry.register<AxisMetronomeBindingValue>({
+    kind: AXIS_METRONOME_BINDING,
+    version: 1,
+    resolve: () => ({ kind: AXIS_METRONOME_BINDING, host: createAxisMetronomeHost() })
+  });
+  return () => {
+    unregisterParam();
+    unregisterMetronome();
+  };
 }

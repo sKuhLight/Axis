@@ -66,6 +66,8 @@ const ZONE: Record<string, string> = {
   tr: 'top.right',
   rail: 'rail',
   bottom: 'bottom',
+  bc: 'bottom.center',
+  br: 'bottom.right',
   gridbar: 'gridbar',
   right: 'right',
   left: 'left',
@@ -93,7 +95,9 @@ const WIDGET_TYPE: Record<string, string> = {
   blocksize: 'axis.blockSize',
   hint: 'axis.hint',
   legal: 'axis.legal',
-  telemetry: 'axis.telemetry'
+  telemetry: 'axis.telemetry',
+  metronome: 'axis.metronome',
+  quickbuild: 'axis.quickBuild'
 };
 
 type Density = 'expanded' | 'compact' | 'mini';
@@ -141,6 +145,7 @@ const PRESET_SPECS: Record<AxisLayoutPresetKind, AxisPresetSpec> = {
       tempo: W('tr', 3, 'expanded', 'status'),
       cpu: W('tr', 4, 'expanded', 'status'),
       save: W('tr', 5),
+      quickbuild: W('tr', 6),
       gridmode: W('gridbar', 0),
       blocksize: W('gridbar', 1),
       // Telemetry monitor (META-17) — capability-gated in the widget; only the default preset seeds it
@@ -165,6 +170,7 @@ const PRESET_SPECS: Record<AxisLayoutPresetKind, AxisPresetSpec> = {
       scenes: W('tc', 0),
       tempo: W('tr', 0),
       save: W('tr', 1),
+      quickbuild: W('tr', 2),
       view: W('hidden', 0),
       add: W('hidden', 0),
       cpu: W('hidden', 0),
@@ -189,11 +195,14 @@ const PRESET_SPECS: Record<AxisLayoutPresetKind, AxisPresetSpec> = {
       add: W('tr', 1),
       cpu: W('tr', 2),
       save: W('tr', 3),
+      quickbuild: W('tr', 4),
       gridmode: W('gridbar', 0),
       blocksize: W('gridbar', 1),
-      tuner: W('right', 0),
-      tempo: W('right', 1),
-      map: W('right', 2),
+      // The studio used to park these in the `right` zone, which is never
+      // rendered as a widget bar; they belong in the top-right group.
+      tuner: W('tr', 5),
+      tempo: W('tr', 6),
+      map: W('tr', 7),
       history: W('rail', 0, 'compact'),
       account: W('rail', 1, 'compact'),
       undo: W('hidden', 0)
@@ -210,6 +219,7 @@ const PRESET_SPECS: Record<AxisLayoutPresetKind, AxisPresetSpec> = {
       scenes: W('tl', 1, 'compact'),
       add: W('tr', 0, 'compact'),
       save: W('tr', 1, 'compact'),
+      quickbuild: W('tr', 2, 'compact'),
       view: W('hidden', 0),
       tuner: W('hidden', 0),
       tempo: W('hidden', 0),
@@ -233,6 +243,7 @@ const PRESET_SPECS: Record<AxisLayoutPresetKind, AxisPresetSpec> = {
       tuner: W('tr', 0),
       save: W('tr', 1),
       add: W('bottom', 0, 'compact'),
+      quickbuild: W('bottom', 1, 'mini'),
       view: W('hidden', 0),
       tempo: W('hidden', 0),
       cpu: W('hidden', 0),
@@ -256,6 +267,7 @@ const PRESET_SPECS: Record<AxisLayoutPresetKind, AxisPresetSpec> = {
       save: W('tr', 0, 'mini'),
       scenes: W('bottom', 0, 'compact'),
       add: W('bottom', 1, 'mini'),
+      quickbuild: W('bottom', 2, 'mini'),
       view: W('hidden', 0),
       tuner: W('hidden', 0),
       tempo: W('hidden', 0),
@@ -294,7 +306,9 @@ const WIDGET_INSTANCE_ID: Record<string, string> = {
   blocksize: 'axis.widget.blockSize',
   hint: 'axis.widget.hint',
   legal: 'axis.widget.legal',
-  telemetry: 'axis.widget.telemetry'
+  telemetry: 'axis.widget.telemetry',
+  metronome: 'axis.widget.metronome',
+  quickbuild: 'axis.widget.quickBuild'
 };
 
 /** Widgets that carry a fixed rail-footer slot / lock in every preset. */
@@ -302,7 +316,7 @@ const RAIL_FOOTER_KINDS = new Set(['account']);
 
 /**
  * Persistent zones on top of the default set: the legacy `right`/`left` dock
- * zones (studio places tuner/tempo/map into `right`) and the custom-panel zone.
+ * zones (kept addressable for saved layouts) and the custom-panel zone.
  */
 function createAxisPresetZones(): WidgetZoneLayout {
   const zones = createDefaultWidgetZoneLayout();

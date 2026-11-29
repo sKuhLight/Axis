@@ -622,8 +622,8 @@ describe('wiring (source pins)', () => {
     expect(panel).toContain('{d.bundle.id}');
     expect(panel).toContain('d.uploaded.deduped');
     // the client's ceiling sits above the engine's worst case (~570 s: reserve + upload with retries + finalize + one re-upload)
-    const m = forgefxSrc.match(/uploadDiagnosticCapture:[\s\S]*?AbortSignal\.timeout\((\d+)\)/);
-    expect(Number(m?.[1])).toBeGreaterThanOrEqual(600_000);
+    const m = forgefxSrc.match(/uploadDiagnosticCapture:[\s\S]*?(?:AbortSignal\.timeout\((\d+)\)|timeoutMs: (\d+))/);
+    expect(Number(m?.[1] ?? m?.[2])).toBeGreaterThanOrEqual(600_000);
   });
   it('accessibility: every aria-describedby id exists, and only one live region announces', () => {
     const refs = [...panel.matchAll(/aria-describedby=(?:"([^"]+)"|\{([^}]+)\})/g)].flatMap((m) => (m[1] ?? m[2] ?? '').match(/diag-[\w-]+/g) ?? []);

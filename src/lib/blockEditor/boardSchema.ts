@@ -47,7 +47,13 @@ export const beControlSchema = z.object({
   y: num,
   w: num,
   h: num,
-  row: optNum
+  row: optNum,
+  // M10 H: the eq tile's render style. Any string is accepted here; normalizeBoard drops an unknown value
+  // (a board written by a future version still loads, minus the style).
+  eqStyle: optStr,
+  effectId: optNum,
+  paramId: optNum,
+  slug: optStr
 });
 export const beDividerSchema = z.object({
   id: z.string(),
@@ -56,7 +62,10 @@ export const beDividerSchema = z.object({
   y: num,
   w: num,
   h: num,
-  label: optStr
+  label: optStr,
+  // M16: the Quick Controls panel's auto group divider marker (a block key). Any string is accepted; it only
+  // means something to the panel, and a plain divider never has one.
+  group: optStr
 });
 // control first: an item with a `key` is a control even if it carries a stray `kind`
 export const beItemSchema = z.union([beControlSchema, beDividerSchema]);
@@ -106,14 +115,37 @@ const fixedSchema = z
   .catch(undefined)
   .transform((v) => v ?? undefined);
 
+/** Provenance of a device-scoped board: where it came from and the selection it was edited against.
+ *  Forgiving like the other optional fields: a broken one counts as absent and the board still loads. */
+const originBaseSchema = z
+  .object({ selection: z.string(), revision: z.string(), engine: z.enum(['source', 'legacy']) })
+  .nullish()
+  .catch(undefined)
+  .transform((v) => v ?? undefined);
+const boardOriginSchema = z
+  .object({ kind: z.enum(['custom', 'unknown']), base: originBaseSchema })
+  .nullish()
+  .catch(undefined)
+  .transform((v) => v ?? undefined);
+
 export const beBoardV2Schema = z.object({
   v: z.literal(2),
   pageOrder: pageOrderSchema,
   page: pageSchema,
   boards: pagesOf(beItemSchema),
   fixed: fixedSchema,
-  variantSig: optStr
+  variantSig: optStr,
+  origin: boardOriginSchema
 });
+
+/** A device-scoped "inherit" marker (`v: 3`). Old clients reject it and fall through to their own keys. */
+export const beTombstoneSchema = z.object({
+  v: z.literal(3),
+  inherit: z.enum(['device', 'family'])
+});
+export type BeTombstone = z.infer<typeof beTombstoneSchema>;
+/** What a `be2` key holds: a board, or a tombstone that says which seed to show instead. */
+export type StoredBoardEntry = BeBoard | BeTombstone;
 
 // ── meta (per block family) ──
 export const bePrefsSchema = z.object({
@@ -165,6 +197,7 @@ export function parseStoredBoard(json: unknown): BeBoard | null {
     const out: BeBoard = { v: 2, pageOrder: r.data.pageOrder, page: r.data.page, boards: r.data.boards as Record<string, BeItem[]> };
     if (r.data.fixed) out.fixed = { cols: r.data.fixed.cols, items: r.data.fixed.items as BeItem[] };
     if (r.data.variantSig != null) out.variantSig = r.data.variantSig;
+    if (r.data.origin) out.origin = r.data.origin;
     return out;
   }
   if (v !== undefined) return null; // an unknown future/foreign version
@@ -173,6 +206,18 @@ export function parseStoredBoard(json: unknown): BeBoard | null {
   const v1: BeBoardV1 = { pageOrder: r.data.pageOrder, page: r.data.page, boards: r.data.boards as Record<string, SurfaceWidget[]> };
   if (r.data.variantSig != null) v1.variantSig = r.data.variantSig;
   return migrateV1(v1);
+}
+
+/** Parse a device-scoped (`be2`) entry: a v2 board or a v3 tombstone. Null for anything else — including a
+ *  v3 entry a later version writes with an unknown `inherit`. The result still needs `normalizeBoard`. */
+export function parseStoredEntry(json: unknown): StoredBoardEntry | null {
+  const raw = parseJson(json);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if ((raw as { v?: unknown }).v === 3) {
+    const r = beTombstoneSchema.safeParse(raw);
+    return r.success ? r.data : null;
+  }
+  return parseStoredBoard(raw);
 }
 
 /** Parse stored meta (JSON text or a parsed value); null when it does not match. */

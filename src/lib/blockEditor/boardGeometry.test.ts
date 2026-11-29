@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { availableArea, CMIN, DENSITY, effectiveNav, layoutForPage, minimumBoardHeight, PAD_X, PAD_Y, PHONE_PAD_X, phoneCell, SEC_HEAD, visiblePages, type PageLayoutInput } from './boardGeometry';
+import { availableArea, CMIN, DENSITY, effectiveNav, layoutForPage, minimumBoardHeight, minimumPanelHeight, PAD_X, PAD_Y, PAGE_REFERENCE_ROWS, PHONE_PAD_X, phoneCell, referenceHeightCell, SEC_HEAD, visiblePages, type PageLayoutInput } from './boardGeometry';
 import { PHONE_COLS, type BeControl, type BeItem } from './boardModel';
 
 const knobs = (cols: number, rows: number): BeItem[] => {
@@ -151,8 +151,64 @@ describe('layoutForPage across viewports', () => {
   });
 });
 
-describe('beside a fixed area', () => {
-  const list = [{ id: 'a', key: 'k1', view: 'knob' as const, x: 0, y: 0, w: 2, h: 2 }];
+describe('the reference height in rows (WP10 source pages)', () => {
+  it('defaults to the standard two-row page (4 rows)', () => {
+    expect(referenceHeightCell(300, 10)).toBe((300 - (PAGE_REFERENCE_ROWS - 1) * 10) / PAGE_REFERENCE_ROWS);
+    expect(referenceHeightCell(300, 10, 4)).toBe(referenceHeightCell(300, 10));
+    expect(minimumBoardHeight('m', 'top')).toBe(minimumBoardHeight('m', 'top', 4));
+  });
+
+  it('a six-row reference gives every page the same cell, smaller than the 4-row default', () => {
+    const cell = (referenceRows?: number, sharedCell?: number) =>
+      layoutForPage(input(1920, 280, { ...(referenceRows != null ? { referenceRows } : {}), ...(sharedCell != null ? { sharedCell } : {}) }), smallPage).c;
+    const sixRows = cell(6);
+    // Ha = 248: (248 − 5·14) / 6 = 29.7 → ×0.9 = 26.7 → 26 (the width alone would allow 42)
+    expect(sixRows).toBe(26);
+    expect(cell()).toBe(DENSITY.m.cmax);
+    // every page of the board keeps that one cell (the editor passes it as the shared cell)
+    for (const size of [fullPage, smallPage, knobs(2, 6)]) {
+      expect(layoutForPage(input(1920, 280, { referenceRows: 6, sharedCell: sixRows }), size).c).toBe(26);
+    }
+  });
+
+  it('the column budget is parameterised too (defaults to 24 columns)', () => {
+    // Width-limited: 24 columns → (972 − 23·14)/24 = 27.1 × 0.9 = 24.4 → 24; 23 columns → 28.9 × 0.9 = 26 → 25.
+    expect(layoutForPage(input(1000, 900), fullPage).c).toBe(24);
+    expect(layoutForPage(input(1000, 900, { referenceCols: 23 }), fullPage).c).toBe(25);
+  });
+});
+
+describe('the panel minimum (WP10 F2)', () => {
+  it('counts the legacy reference rows on the legacy and the source path alike', () => {
+    for (const density of ['s', 'm', 'l'] as const) {
+      for (const nav of ['top', 'side'] as const) {
+        // the floor is the legacy one plus the editor's chrome and its container's overhead
+        const floor = minimumPanelHeight(density, nav, 120, 40);
+        expect(floor).toBe(minimumBoardHeight(density, nav, PAGE_REFERENCE_ROWS) + 160);
+        // a floor counted from the source board's tallest page (≈ 10 rows) would be about 2.5× the legacy
+        // one — that is what made the editor impossible to drag smaller, and it is never the floor now
+        expect(minimumBoardHeight(density, nav, 10)).toBeGreaterThan(floor - 160);
+        expect(minimumPanelHeight(density, nav)).toBe(minimumBoardHeight(density, nav));
+      }
+    }
+  });
+
+  it('a taller body gives a larger cell at referenceRows 10, until the width limits it', () => {
+    const cell = (w: number, h: number) => layoutForPage(input(w, h, { referenceRows: 10 }), fullPage).c;
+    // height-fitted: (400 − 32 − 9·14)/10 = 24.2 × 0.9 → 21 → the minimum cell; (600 − 158)/10 = 44.2 × 0.9 → 39
+    expect(cell(1920, 400)).toBe(DENSITY.m.cmin);
+    expect(cell(1920, 600)).toBe(39);
+    expect(cell(1920, 600)).toBeGreaterThan(cell(1920, 400));
+    // from there the control size caps it: a much taller body gives the same cell
+    expect(cell(1920, 900)).toBe(DENSITY.m.cmax);
+    expect(cell(1920, 1200)).toBe(DENSITY.m.cmax);
+    // a narrow board is limited by its width: taller does not make its knobs bigger
+    expect(cell(1100, 900)).toBe(28);
+    expect(cell(1100, 1600)).toBe(28);
+  });
+});
+
+describe('beside a fixed area', () => {  const list = [{ id: 'a', key: 'k1', view: 'knob' as const, x: 0, y: 0, w: 2, h: 2 }];
   const inp = { bodyW: 628, bodyH: 900, nav: 'side' as const, density: 'l' as const, editMode: false };
   it('uses the cell fitted to the combined width', () => {
     expect(layoutForPage(inp, list).c).toBe(DENSITY.l.cmin);

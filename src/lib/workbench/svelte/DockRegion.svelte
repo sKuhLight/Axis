@@ -1,7 +1,9 @@
 <script lang="ts">
   import DockNodeView from './DockNode.svelte';
+  import CollapsedStrip from './CollapsedStrip.svelte';
   import { getWorkbenchContext } from './context';
   import { collapsedNodeExtent, isDockNodeCollapsed, stackCollapsedIn } from './dockLayout';
+  import { regionStripLabel } from './regionChrome';
   import type { DockRegionId } from '../core';
 
   let {
@@ -58,6 +60,12 @@
     });
   }
 
+  // A collapsed region is a full-length strip labelled like a collapsed stack:
+  // `+ <titles of the panels it hides>` (falling back to the region's name).
+  const stripLabel = $derived(
+    regionStripLabel({ region, node, panels: $controller.activeLayout?.panels ?? {} })
+  );
+
   function toggleCollapse() {
     controller.dispatch({ type: 'region.collapse', region, collapsed: !state?.collapsed });
   }
@@ -100,7 +108,9 @@
     style={regionStyle}
   >
     {#if state?.collapsed}
-      <button class="aw-region-strip" type="button" onclick={toggleCollapse}>{region}</button>
+      <!-- User-collapsed region: the same full-length strip a collapsed stack
+           renders (`CollapsedStrip`), vertical in a side region. -->
+      <CollapsedStrip variant="region" vertical={sideRegion} {region} label={stripLabel} onclick={toggleCollapse} />
     {:else if node}
       <div class="aw-region-body" style={bodyStyle}>
         <DockNodeView {node} {region} stripVertical={sideRegion} {overlay} />
@@ -174,24 +184,28 @@
     border-top: 1px solid color-mix(in srgb, var(--aw-border) 64%, transparent);
   }
   .aw-region.collapsed {
-    width: 32px;
-    height: 32px;
     flex: none;
   }
-  .aw-region-strip,
+  /* A user-collapsed region is a FULL-LENGTH strip, not a 32px button: a side
+     region is a full-height vertical strip as wide as a collapsed stack strip;
+     a top/bottom region a full-width bar of the same height. */
+  .aw-region.collapsed.aw-region-left,
+  .aw-region.collapsed.aw-region-right {
+    width: 36px;
+    height: auto;
+    align-self: stretch;
+  }
+  .aw-region.collapsed.aw-region-top,
+  .aw-region.collapsed.aw-region-bottom {
+    width: auto;
+    height: 36px;
+    align-self: stretch;
+  }
   .aw-region-collapse {
     border: 1px solid var(--aw-border);
     background: var(--aw-surface);
     color: var(--aw-text-muted);
     cursor: pointer;
-  }
-  .aw-region-strip {
-    position: absolute;
-    inset: 0;
-    border-radius: 8px;
-    font: 700 9px/1 var(--aw-font-mono);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
   .aw-region-collapse {
     position: absolute;

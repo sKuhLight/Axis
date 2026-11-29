@@ -12,6 +12,7 @@ export const AXIS_WORKBENCH_BASE_PANEL_TYPES = [
   'axis.account',
   'axis.deviceTools',
   'axis.customPanel',
+  'axis.quickBuildPanel',
   'axis.virtualScreen',
   'axis.placeholder',
   // Cross-device preset converter page panels (M4 · META-24). Each sets the OFFLINE editor surface
@@ -35,6 +36,9 @@ export const AXIS_WORKBENCH_WIDGET_TYPES = [
   'axis.addBlock',
   'axis.tuner',
   'axis.tempo',
+  'axis.metronome',
+  'axis.quickBuild',
+  'axis.blockFavorite',
   'axis.cpu',
   'axis.meterToggle',
   'axis.save',
@@ -54,7 +58,9 @@ export const AXIS_WORKBENCH_WIDGET_TYPES = [
   'axis.legal',
   'axis.telemetry',
   'axis.horizontalDivider',
-  'axis.verticalDivider'
+  'axis.verticalDivider',
+  /** A user divider on a Quick Controls panel (document widget: label + orientation). */
+  'axis.divider'
 ] as const;
 
 export const AXIS_WORKBENCH_NAVIGATION_IDS = [

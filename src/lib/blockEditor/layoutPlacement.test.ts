@@ -16,10 +16,15 @@ import {
   preferFinerSlot,
   readPlacement,
   recurringDistance,
+  seedLargeHeight,
   seedLargeWidth,
   slotSpanCells,
+  slotSpanHeight,
+  slotSpanHeightAnyLine,
+  templateEntries,
   verticalSlot,
   wrapAnchors,
+  declaredCells,
   type LayoutEntry
 } from './layoutPlacement';
 import { buildCatalog } from './catalog';
@@ -132,7 +137,8 @@ describe('pitch detection', () => {
     const knobs = [0, 1, 2].map((k) => ({ p: { x: kx(k), y: 50 }, view: 'knob' as const }));
     const buttons = [0, 34, 68].map((d) => ({ p: { x: 800 + d, y: 300 }, view: 'button' as const }));
     expect(measurePitch([...knobs, ...buttons])).toMatchObject({ x: 92 });
-    expect(measurePitch(buttons)).toMatchObject({ x: 34 });
+    // F-11: with no knob backing, a sub-MIN_SLOT_PX spacing is not a device slot (not even the fallback)
+    expect(measurePitch(buttons)).toMatchObject({ x: null, xLoose: null });
   });
   it('knobs on every second slot between dropdowns: the finer all-controls slot', () => {
     // knob, dropdown, knob, dropdown … 83 px apart; the knobs alone recur at 166 px
@@ -700,5 +706,91 @@ describe('page-level controls', () => {
     expect(pos(items, 'k3')).toEqual({ x: 0, y: 2 });
     expect(ctlOf(items, 'k4').y).toBeGreaterThan(2);
     expect(noOverlaps(items)).toBeNull();
+  });
+});
+
+// ── M4b: the page template, declared sizes and conditions ────────────────────────────────────────
+
+const TPL = { x: 305, y: 50, dx: 85, dy: 180 };
+
+describe('page template (M4b)', () => {
+  it('the template pitch wins over the measured grid', () => {
+    // 119 px apart: the measurement would place them 2 cells apart; the page's 85 px grid gives 3
+    const rows = [row([knob(0, at(305, 50)), knob(1, at(424, 50)), knob(2, at(543, 50)), knob(3, at(662, 50))])];
+    const entries = pageEntries(rows, byKey);
+    expect([0, 1, 2, 3].map((k) => pos(placeLayoutPage(entries, { pageIndex: 0 }), `k${k}`).x)).toEqual([0, 2, 4, 6]);
+    const items = placeLayoutPage(entries, { pageIndex: 0, template: TPL });
+    expect([0, 1, 2, 3].map((k) => pos(items, `k${k}`))).toEqual([{ x: 0, y: 0 }, { x: 3, y: 0 }, { x: 6, y: 0 }, { x: 8, y: 0 }]);
+    expect(noOverlaps(items)).toBeNull();
+  });
+
+  it('a mixed exact + col page is positioned; the cols land on their row line', () => {
+    const rows = [row([knob(0, at(305, 50)), knob(1, at(390, 50)), knob(2, col(2)), knob(3, col(3))])];
+    const entries = templateEntries(pageEntries(rows, byKey), TPL);
+    expect(isPositionedPage(entries, TPL)).toBe(true);
+    const items = placeLayoutPage(entries, { pageIndex: 0, template: TPL });
+    expect([0, 1, 2, 3].map((k) => pos(items, `k${k}`))).toEqual([{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 4, y: 0 }, { x: 6, y: 0 }]);
+    expect(noOverlaps(items)).toBeNull();
+  });
+
+  it('a col-only page stays rows: its columns are not device lines (Controllers > Tempo/Pitch)', () => {
+    const entries = templateEntries(pageEntries([row([knob(0, col(0)), knob(1, col(1))])], byKey), TPL);
+    expect(isPositionedPage(entries, TPL)).toBe(false);
+    // rows flow: the col is used as an x, not as a position
+    expect([0, 1].map((k) => pos(placeLayoutPage(entries, { pageIndex: 0, template: TPL }), `k${k}`).x)).toEqual([0, 2]);
+  });
+
+  it('a page-level control left of the grid origin opens a leading gutter (F-13)', () => {
+    const rows = [row([knob(0, at(196, 50)), knob(1, at(305, 50)), knob(2, at(390, 50))])];
+    const items = placeLayoutPage(pageEntries(rows, byKey), { pageIndex: 0, template: TPL });
+    // (196 − 305) / 85 × 2 = −3 cells: three cells of gutter, the grid itself keeps its columns
+    expect([0, 1, 2].map((k) => pos(items, `k${k}`))).toEqual([{ x: 0, y: 0 }, { x: 3, y: 0 }, { x: 5, y: 0 }]);
+    expect(insidePage(items)).toBe(true);
+  });
+
+  it("the vertical seed is the slot's own run, never under the view minimum (F-12)", () => {
+    const line = (x: number, y: number) => ({ x, w: 2, y });
+    // only lines whose x range overlaps the slot cap its height (WP9)
+    expect(slotSpanHeight(18, [line(300, 18), line(300, 223), line(900, 253)], 90, 180, 2, 300, 8)).toBe(2);
+    expect(slotSpanHeight(18, [line(300, 18)], 90, 180, 2, 300, 8)).toBe(Infinity);
+    // a line far to the right no longer flattens the slot …
+    expect(slotSpanHeight(18, [line(900, 223)], 90, 180, 2, 300, 8)).toBe(Infinity);
+    // … one that reaches into it still does
+    expect(slotSpanHeight(18, [line(650, 223)], 90, 180, 2, 300, 8)).toBe(2);
+    // the pre-WP9 rule counted any line below (recognition only)
+    expect(slotSpanHeightAnyLine(18, [18, 223, 253], 180, 2)).toBe(2);
+    expect(seedLargeHeight(4, 2, 2)).toBe(2);
+    expect(seedLargeHeight(4, 3, 1)).toBe(3);
+    expect(seedLargeHeight(2, 2, 9)).toBe(2);
+  });
+});
+
+describe('declared sizes (M4b, F-04)', () => {
+  it('converts slots to cells and clamps to the view', () => {
+    expect(declaredCells({ size: { w: 3, h: 1 } }, 'knob')).toEqual({ w: 6, h: 2 });
+    expect(declaredCells({ size: { w: 9, h: 9 } }, 'knob')).toEqual({ w: 6, h: 6 });
+    expect(declaredCells({ size: { w: 1, h: 2 } }, 'slider')).toEqual({ w: 3, h: 2 });
+    expect(declaredCells({ size: { w: 10, h: 1 } }, 'graph')).toEqual({ w: 20, h: 4 }); // frozen pre-WP10 graph floor
+    expect(declaredCells({ size: { w: 1, h: 1 } }, 'meter')).toEqual({ w: 2, h: 2 });
+    expect(declaredCells({ size: { w: 0, h: 1 } }, 'knob')).toBeUndefined();
+    expect(declaredCells({}, 'knob')).toBeUndefined();
+  });
+
+  it('the items take the declared size, the rows path too', () => {
+    const wide = { ...knob(0), size: { w: 3, h: 1 } };
+    const items = placeLayoutPage(pageEntries([row([wide, knob(1)])], byKey), { pageIndex: 0 });
+    expect(ctlOf(items, 'k0')).toMatchObject({ x: 0, y: 0, w: 6, h: 2 });
+    expect(ctlOf(items, 'k1')).toMatchObject({ x: 6, y: 0, w: 2, h: 2 });
+  });
+});
+
+describe('conditional controls (M4b, F-03)', () => {
+  it('a hidden control leaves no gap', () => {
+    const rows = [row([knob(0), knob(1), knob(2)])];
+    const entries = pageEntries(rows, byKey, {}, new Set(), (ctl) => ctl.paramId === 1);
+    expect(entries.map((e) => e.kind)).toEqual(['tile', 'gone', 'tile']);
+    const items = placeLayoutPage(entries, { pageIndex: 0 });
+    expect(pos(items, 'k0')).toEqual({ x: 0, y: 0 });
+    expect(pos(items, 'k2')).toEqual({ x: 2, y: 0 }); // no hole where k1 was
   });
 });

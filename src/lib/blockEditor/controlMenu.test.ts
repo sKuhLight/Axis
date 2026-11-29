@@ -21,6 +21,7 @@ const actions = (): ControlMenuActions & Record<string, ReturnType<typeof vi.fn>
     pinNewTab: vi.fn(),
     modifier: vi.fn(),
     view: vi.fn(),
+    eqStyle: vi.fn(),
     size: vi.fn(),
     move: vi.fn(),
     swipe: vi.fn(),
@@ -114,8 +115,34 @@ describe('buildControlMenu', () => {
     expect(ids(sel)).toContain('size');
   });
 
-  it('modifier and swipe only for continuous controls', () => {
-    const tog = buildControlMenu(knob({ ctl: { key: 'e10', kind: 'toggle', label: 'Bright', views: TOG_VIEWS }, canSwipe: false }), actions());
+  it('an eq tile adds the four render styles to the View menu; a knob has none', () => {
+    const a = actions();
+    const eq = buildControlMenu(
+      knob({
+        ctl: { key: 'eq', kind: 'eq', label: 'EQ', views: ['eq'] },
+        item: { id: 'i4', view: 'eq', w: 8, h: 4 },
+        eqStyle: 'faders'
+      }),
+      a
+    );
+    const view = row(eq, 'view');
+    expect(view.kind).toBe('submenu');
+    expect(view.items!.filter((r) => r.id.startsWith('view.style')).map((r) => [r.id, r.checked])).toEqual([
+      ['view.style', undefined],
+      ['view.style.curve', false],
+      ['view.style.curve+faders', false],
+      ['view.style.faders', true],
+      ['view.style.knobs', false]
+    ]);
+    view.items!.find((r) => r.id === 'view.style.knobs')!.run();
+    expect(a.eqStyle).toHaveBeenCalledWith('knobs');
+    // the view radios stay in front of the style section
+    expect(view.items!.slice(0, 1).map((r) => r.id)).toEqual(['view.eq']);
+    const knobView = row(buildControlMenu(knob(), actions()), 'view');
+    expect(knobView.items!.some((r) => r.id.startsWith('view.style'))).toBe(false);
+  });
+
+  it('modifier and swipe only for continuous controls', () => {    const tog = buildControlMenu(knob({ ctl: { key: 'e10', kind: 'toggle', label: 'Bright', views: TOG_VIEWS }, canSwipe: false }), actions());
     expect(ids(tog)).not.toContain('modifier');
     expect(ids(tog)).not.toContain('swipe');
     const a = actions();

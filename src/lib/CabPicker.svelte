@@ -3,6 +3,7 @@
   import { getEditorSurface } from './editorSurface';
   import { catFor } from './catalog';
   import { loadCabIrsCachedFirst } from './cabIrsCache';
+  import { cabPickWrites } from './cabPick';
   import type { CabState } from './types';
 
   const editor = getEditorSurface();
@@ -20,7 +21,7 @@
   const cat = catFor('Cab', 'Cab'); // cab accent for chips
   const mob = $derived(editor.isMobile);
 
-  const curSlot = $derived(cs?.slots[slot]);
+  const curSlot = $derived(cs?.slots?.[slot]);
 
   // favorites + recents (persisted), keyed by `${mode}:${bank}:${name}`
   let favs = $state<string[]>([]);
@@ -65,9 +66,13 @@
       .then(([state, banks]) => {
         cs = state;
         irs = banks;
-        slot = 0;
-        mode = state.mode.label.toUpperCase().includes('DYNA') ? 'dyna' : 'legacy';
-        bank = state.slots[0]?.bank.label ?? state.bankOptions[0] ?? 'FACTORY 1';
+        // Open on the column that asked for the picker (the Cab page's two picker tiles).
+        const want = editor.cabPickerSlot ?? 0;
+        // a partial / failed read never has slots: fall back to the first column and the default bank
+        const slots = state?.slots ?? [];
+        slot = slots.length > want ? want : 0;
+        mode = (state?.mode?.label ?? '').toUpperCase().includes('DYNA') ? 'dyna' : 'legacy';
+        bank = slots[slot]?.bank?.label ?? state?.bankOptions?.[0] ?? 'FACTORY 1';
       })
       .catch(() => (cs = null))
       .finally(() => (loading = false));
@@ -119,28 +124,18 @@
   // is a row the live selection?
   function isCurrent(r: Row): boolean {
     if (!curSlot) return false;
-    if (mode === 'dyna') return cs?.mode.value === 1 && curSlot.dyna.value === r.value;
-    return cs?.mode.value === 0 && curSlot.bank.label === bank && curSlot.irIndex === r.index;
+    if (mode === 'dyna') return cs?.mode?.value === 1 && curSlot?.dyna?.value === r.value;
+    return cs?.mode?.value === 0 && curSlot?.bank?.label === bank && curSlot?.irIndex === r.index;
   }
 
   async function pick(r: Row | undefined) {
     if (!r || !cs || !curSlot) return;
     pushRecent(r.id);
-    if (mode === 'dyna') {
-      await editor.applyCab([
-        { paramId: cs.modeParam, value: 1 },
-        { paramId: curSlot.dynaParam, value: r.value }
-      ]);
-      editor.showToast(`Slot ${slot + 1}: ${r.name}`, '#35c9d6');
-    } else {
-      const bankOrd = cs.bankOptions.indexOf(bank);
-      await editor.applyCab([
-        { paramId: cs.modeParam, value: 0 },
-        { paramId: curSlot.bankParam, value: bankOrd < 0 ? 0 : bankOrd },
-        { paramId: curSlot.irParam, value: r.index }
-      ]);
-      editor.showToast(`Slot ${slot + 1}: ${r.name}`, '#35c9d6');
-    }
+    const bankOrd = (cs?.bankOptions ?? []).indexOf(bank);
+    await editor.applyCab(
+      cabPickWrites(cs.modeParam, curSlot, mode === 'dyna' ? { mode: 'dyna', dynaValue: r.value } : { mode: 'legacy', bankOrdinal: bankOrd, irIndex: r.index })
+    );
+    editor.showToast(`Slot ${slot + 1}: ${r.name}`, '#35c9d6');
     // refresh so the highlight + header follow the device
     editor
       .cabState(editor.selected!.effectId)
@@ -180,15 +175,15 @@
           <button class:on={mode === 'legacy'} onclick={() => { mode = 'legacy'; hi = 0; }}>Legacy</button>
           <button class:on={mode === 'dyna'} onclick={() => { mode = 'dyna'; hi = 0; }}>DynaCab</button>
         </div>
-        {#if cs && cs.slots.length > 1}
+        {#if cs && (cs.slots?.length ?? 0) > 1}
           <div class="seg slots">
-            {#each cs.slots as s, i (s.slot)}
+            {#each cs.slots ?? [] as s, i (s.slot)}
               <button class:on={slot === i} onclick={() => selectSlot(i)}>Slot {s.slot}</button>
             {/each}
           </div>
         {/if}
         {#if curSlot}
-          <span class="cur" title="Current selection">{mode === 'dyna' ? curSlot.dyna.label : curSlot.irName}</span>
+          <span class="cur" title="Current selection">{mode === 'dyna' ? curSlot?.dyna?.label ?? '' : curSlot?.irName ?? ''}</span>
         {/if}
       </div>
 

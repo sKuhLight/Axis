@@ -45,6 +45,7 @@ import {
   setDividerLabel,
   setFixedCols,
   setView,
+  setEqStyle,
   sizeItem,
   tidy,
   wrapWidePage,
@@ -144,8 +145,8 @@ describe('resizeItem / setView / rotateDivider', () => {
     expect(r.ok).toBe(true);
     expect(locate(r.board, 'a')!.item).toMatchObject({ w: 4, h: 4 });
     expect(resizeItem(b, 'a', 6, 6)).toMatchObject({ ok: false, reason: 'collision' });
-    // clamped to knob limits (max 6): asking for 99 becomes 6 → collides with b
-    expect(resizeItem(b, 'a', 1, 1).board).toBe(b); // clamped up to 2×2 = unchanged
+    // clamped to knob limits: asking for 1×1 becomes the compact 2×1 knob (WP10 P10: knob minH 1)
+    expect(resizeItem(b, 'a', 1, 1).board.boards.A![0]).toMatchObject({ w: 2, h: 1 });
   });
   it('takes the new view size in place when it fits', () => {
     const b = board({ A: [knob('a', 'k1', 0, 0)] });
@@ -163,8 +164,40 @@ describe('resizeItem / setView / rotateDivider', () => {
     expect(a).toMatchObject({ view: 'slider', w: 6, h: 1, x: 4, y: 0 });
     expect(overlapFree(r.board.boards.A!)).toBe(true);
   });
-  it('rotates dividers, swapping width and height', () => {
-    const b = board({ A: [hdiv('d', 0, 0, 6, 'Tone')] });
+  it('switching between the EQ style views keeps the tile footprint (they share one size spec)', () => {
+    const b = board({ A: [{ ...knob('e', 'eq', 0, 0), view: 'eqOut', w: 24, h: 4 }] });
+    const r = setView(b, 'e', 'eqIn');
+    expect(r).toMatchObject({ ok: true });
+    expect(r.moved).toBeUndefined();
+    expect(locate(r.board, 'e')!.item).toMatchObject({ view: 'eqIn', x: 0, y: 0, w: 24, h: 4 });
+  });
+  it('sets an eq tile style in place (no move, no resize) and clears it back to the curve', () => {
+    const b = board({ A: [{ ...knob('e', 'eq', 0, 0), view: 'eq', w: 8, h: 4 }] });
+    const r = setEqStyle(b, 'e', 'faders');
+    expect(r.ok).toBe(true);
+    expect(r.moved).toBeUndefined();
+    expect(locate(r.board, 'e')!.item).toMatchObject({ view: 'eq', x: 0, y: 0, w: 8, h: 4, eqStyle: 'faders' });
+    const knobs = setEqStyle(r.board, 'e', 'knobs');
+    expect(locate(knobs.board, 'e')!.item).toMatchObject({ eqStyle: 'knobs' });
+    const curve = setEqStyle(knobs.board, 'e', 'curve');
+    expect((locate(curve.board, 'e')!.item as BeControl).eqStyle).toBeUndefined();
+    expect(setEqStyle(curve.board, 'e', 'curve').board).toBe(curve.board); // already the curve: same board
+  });
+  it('refuses an unknown style and a missing item', () => {
+    const b = board({ A: [knob('a', 'k1', 0, 0)] });
+    expect(setEqStyle(b, 'missing', 'faders')).toMatchObject({ ok: false, reason: 'missing' });
+    expect(setEqStyle(b, 'a', 'bars' as never)).toMatchObject({ ok: false, reason: 'invalid' });
+  });
+  it('normalizeBoard keeps a valid eq style, drops the curve and an unknown value', () => {
+    const keys = ['eq'];
+    const eqItem = (extra: object) => ({ ...knob('e', 'eq', 0, 0), view: 'eq' as const, w: 8, h: 4, ...extra });
+    const kept = normalizeBoard(board({ P: [eqItem({ eqStyle: 'knobs' })] }), keys).boards.P![0]! as BeControl;
+    expect(kept).toMatchObject({ eqStyle: 'knobs' });
+    expect((normalizeBoard(board({ P: [eqItem({ eqStyle: 'curve' })] }), keys).boards.P![0]! as BeControl).eqStyle).toBeUndefined();
+    expect((normalizeBoard(board({ P: [eqItem({ eqStyle: 'bars' })] }), keys).boards.P![0]! as BeControl).eqStyle).toBeUndefined();
+    expect((normalizeBoard(board({ P: [eqItem({ eqStyle: 7 })] }), keys).boards.P![0]! as BeControl).eqStyle).toBeUndefined();
+  });
+  it('rotates dividers, swapping width and height', () => {    const b = board({ A: [hdiv('d', 0, 0, 6, 'Tone')] });
     const r = rotateDivider(b, 'd');
     expect(r.ok).toBe(true);
     expect(locate(r.board, 'd')!.item).toMatchObject({ kind: 'vdiv', w: 1, h: 6, label: 'Tone' });
@@ -595,8 +628,8 @@ describe('normalizeBoard', () => {
     const n = normalizeBoard(raw, keys);
     const A = n.boards.A!;
     expect(A.map((i) => i.id)).toEqual(['a', 'big', 'e']);
-    expect(A.find((i) => i.id === 'big')).toMatchObject({ x: 18, y: 0, w: 6, h: 2 }); // knob max 6, min 2
-    expect(A.find((i) => i.id === 'e')).toMatchObject({ x: 0, y: 4, w: 24, h: 3 }); // eq max 24 / min 3
+    expect(A.find((i) => i.id === 'big')).toMatchObject({ x: 18, y: 0, w: 6, h: 1 }); // knob max 6 / min 1 (WP10)
+    expect(A.find((i) => i.id === 'e')).toMatchObject({ x: 0, y: 4, w: 24, h: 2 }); // eq max 24 / min 2 (WP10)
   });
   it('resolves overlaps by moving the later item to a free spot', () => {
     const n = normalizeBoard(board({ A: [knob('a', 'k1', 0, 0), knob('b', 'k2', 1, 1)] }), keys);
@@ -639,6 +672,18 @@ describe('normalizeBoard', () => {
     const twice = normalizeBoard(once, keys);
     expect(twice).toEqual(once);
     for (const pg of once.pageOrder) expect(overlapFree(once.boards[pg]!)).toBe(true);
+  });
+  it('a real eq tile wins over a retired eq graph wherever it sits in the stored list', () => {
+    const retired = { id: 'g', key: 'graph:inputEq', view: 'graph', x: 0, y: 0, w: 8, h: 4 } as unknown as BeItem;
+    const real = { id: 'r', key: 'eq', view: 'eq', x: 10, y: 0, w: 8, h: 4, eqStyle: 'faders' } as unknown as BeItem;
+    for (const list of [[retired, real], [real, retired]]) {
+      const n = normalizeBoard(board({ A: list }), keys);
+      expect(n.boards.A!).toHaveLength(1);
+      expect(n.boards.A![0]).toMatchObject({ key: 'eq', view: 'eq', w: 8, h: 4, eqStyle: 'faders' });
+    }
+    // without a real tile the retired graph still migrates onto the eq tile (the previous behaviour)
+    const migrated = normalizeBoard(board({ A: [retired] }), keys).boards.A![0]!;
+    expect(migrated).toMatchObject({ key: 'eq', view: 'eqIn' });
   });
 });
 

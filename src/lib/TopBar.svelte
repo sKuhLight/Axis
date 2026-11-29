@@ -1,41 +1,55 @@
 <script lang="ts">
   import { editor } from './editor.svelte';
+  import {
+    cancelRename,
+    commitRename,
+    createRenameState,
+    startRename,
+    targetUnchanged,
+    type InlineRenameState
+  } from './axis-workbench/widgets/inlineRename';
 
   // ── inline scene rename (active scene) ──
-  let editingScene = $state(false);
-  let draftName = $state('');
-  const startRename = () => {
-    draftName = editor.sceneNames[editor.scene - 1]?.trim() ?? '';
-    editingScene = true;
+  let sceneRename = $state<InlineRenameState>(createRenameState());
+  /** The scene the open rename started on: the active scene can move under the input (footswitch, poll). */
+  let renamedScene = $state<number | null>(null);
+  const startRenameScene = () => {
+    renamedScene = editor.scene;
+    sceneRename = startRename(editor.sceneNames[editor.scene - 1]);
   };
   const commitName = () => {
-    if (!editingScene) return; // Escape already cancelled
-    editingScene = false;
-    const v = draftName.trim();
-    if (v !== (editor.sceneNames[editor.scene - 1]?.trim() ?? '')) editor.renameScene(editor.scene, v);
+    const scene = renamedScene;
+    const result = commitRename(sceneRename, sceneRename.draft);
+    // The monolith can also CLEAR a scene name (an empty draft over a named scene); the shared module
+    // treats an empty draft as "no write", so keep that one case here.
+    const clear = !sceneRename.draft.trim() && !!sceneRename.original;
+    const name = result.name ?? (clear ? '' : null);
+    sceneRename = result.state;
+    renamedScene = null;
+    if (scene != null && name !== null && targetUnchanged(scene, editor.scene)) void editor.renameScene(scene, name);
   };
   const onNameKey = (e: KeyboardEvent) => {
     if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); // blur → commit
-    else if (e.key === 'Escape') editingScene = false; // cancel (blur fires but commit is guarded)
+    else if (e.key === 'Escape') {
+      sceneRename = cancelRename(sceneRename); // cancel (blur fires but commits nothing)
+      renamedScene = null;
+    }
   };
   const focusSel = (el: HTMLInputElement) => { el.focus(); el.select(); };
 
   // ── inline preset rename ──
-  let editingPreset = $state(false);
-  let draftPreset = $state('');
+  let presetRename = $state<InlineRenameState>(createRenameState());
   const startRenamePreset = () => {
-    draftPreset = editor.preset?.name ?? '';
-    editingPreset = true;
+    presetRename = startRename(editor.preset?.name);
   };
   const commitPreset = () => {
-    if (!editingPreset) return;
-    editingPreset = false;
-    const v = draftPreset.trim();
-    if (v && v !== (editor.preset?.name ?? '')) editor.renamePreset(v);
+    const result = commitRename(presetRename, presetRename.draft);
+    presetRename = result.state;
+    if (result.name) void editor.renamePreset(result.name);
   };
   const onPresetKey = (e: KeyboardEvent) => {
     if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
-    else if (e.key === 'Escape') editingPreset = false;
+    else if (e.key === 'Escape') presetRename = cancelRename(presetRename);
   };
 
   const pnum = $derived(editor.preset && editor.preset.number >= 0 ? String(editor.preset.number).padStart(3, '0') : '—');
@@ -70,11 +84,11 @@
 
     <div class="preset">
       <button class="pbtn l" title="Previous preset" onclick={() => editor.stepPreset(-1)}>‹</button>
-      {#if editingPreset}
+      {#if presetRename.editing}
         <div class="pset editing">
           <span class="mono tag">PRE</span>
           <span class="mono num">{pnum}</span>
-          <input class="pname-in mono" bind:value={draftPreset} maxlength="32" placeholder="Preset name" use:focusSel onkeydown={onPresetKey} onblur={commitPreset} />
+          <input class="pname-in mono" bind:value={presetRename.draft} maxlength="32" placeholder="Preset name" use:focusSel onkeydown={onPresetKey} onblur={commitPreset} />
         </div>
       {:else}
         <button class="pset" onclick={() => (editor.presetOpen = true)}>
@@ -84,7 +98,7 @@
           <span class="caret">▾</span>
         </button>
       {/if}
-      {#if editor.canRenamePresets && editor.preset && !editingPreset}
+      {#if editor.canRenamePresets && editor.preset && !presetRename.editing}
         <button class="prename" title="Rename preset" aria-label="Rename preset" onclick={startRenamePreset}>✎</button>
       {/if}
       <button class="pbtn r" title="Next preset" onclick={() => editor.stepPreset(1)}>›</button>
@@ -100,10 +114,10 @@
           {/each}
         </div>
         {#if editor.canRenameScenes}
-          {#if editingScene}
+          {#if sceneRename.editing}
             <input
               class="scn-name-in mono"
-              bind:value={draftName}
+              bind:value={sceneRename.draft}
               maxlength="32"
               placeholder="Scene {editor.scene} name"
               use:focusSel
@@ -115,7 +129,7 @@
               class="scn-name"
               class:empty={!editor.sceneNames[editor.scene - 1]?.trim()}
               title="Rename scene {editor.scene}"
-              onclick={startRename}
+              onclick={startRenameScene}
             >{editor.sceneNames[editor.scene - 1]?.trim() || 'name…'}</button>
           {/if}
         {/if}

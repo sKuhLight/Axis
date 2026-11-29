@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FIXED_PAGE, type BeBoard } from './boardModel';
 import { buildCatalog } from './catalog';
-import { findGroups, firstRow, flatMatches, itemIdOn, jumpPage, matchesQuery, pagesOf } from './findControls';
+import { findGroups, firstRow, flatMatches, itemIdOn, jumpPage, matchesQuery, pagesOf, scopeTag, SCOPE_NOTE } from './findControls';
 
 const catalog = buildCatalog({
   params: [
@@ -87,8 +87,7 @@ describe('flatMatches', () => {
   });
 });
 
-describe('controls in the fixed area', () => {
-  const withArea: BeBoard = { ...board, fixed: { cols: 4, items: [{ id: 'f', key: 'k2', view: 'knob', x: 0, y: 0, w: 2, h: 2 }, { id: 'f1', key: 'k1', view: 'knob', x: 2, y: 0, w: 2, h: 2 }] } };
+describe('controls in the fixed area', () => {  const withArea: BeBoard = { ...board, fixed: { cols: 4, items: [{ id: 'f', key: 'k2', view: 'knob', x: 0, y: 0, w: 2, h: 2 }, { id: 'f1', key: 'k1', view: 'knob', x: 2, y: 0, w: 2, h: 2 }] } };
   it('are on a "page" of their own, listed last; they are not unused', () => {
     expect(pagesOf(withArea, 'k2')).toEqual([FIXED_PAGE]);
     expect(pagesOf(withArea, 'k1')).toEqual(['Main', 'Tone', FIXED_PAGE]);
@@ -106,5 +105,30 @@ describe('controls in the fixed area', () => {
     const here = (current?: string) => findGroups(catalog, withArea, 'master', 'all', current)[0]!.rows[0]!.onCurrent;
     expect(here()).toBe(false);
     expect(here(FIXED_PAGE)).toBe(true);
+  });
+});
+
+describe('a scoped catalog (WP8)', () => {
+  // catalog order on purpose: extra, active, inactive
+  const scoped = buildCatalog({ params: [{ id: 21, name: 'Extra' }, { id: 0, name: 'Drive' }, { id: 20, name: 'Inactive' }], enums: [] });
+  const scope = { inactive: new Set([20]), extra: new Set([21]) };
+  const empty: BeBoard = { v: 2, pageOrder: ['P'], page: 'P', boards: { P: [] } };
+
+  it('tags the rows and lists active, then inactive, then extra', () => {
+    const rows = findGroups(scoped, empty, '', 'all', '', scope)[0]!.rows;
+    expect(rows.map((r) => [r.key, r.scope])).toEqual([['k0', undefined], ['k20', 'inactive'], ['k21', 'extra']]);
+    expect(SCOPE_NOTE.inactive).toBe('Not used by this type');
+    expect(SCOPE_NOTE.extra).toBe('Not in the device editor');
+  });
+
+  it('flatMatches keeps the same order', () => {
+    expect(flatMatches(scoped, '', 'all', empty, scope).map((c) => c.key)).toEqual(['k0', 'bypass', 'k20', 'k21']);
+  });
+
+  it('without a scope nothing is tagged or reordered', () => {
+    expect(findGroups(scoped, empty, '', 'all', '', null)[0]!.rows.map((r) => r.key)).toEqual(['k21', 'k0', 'k20']);
+    expect(flatMatches(scoped, '', 'all', empty, null).map((c) => c.key)).toEqual(['k21', 'k0', 'k20', 'bypass']);
+    expect(scopeTag('k20', null)).toBeUndefined();
+    expect(scopeTag('meter', scope)).toBeUndefined();
   });
 });

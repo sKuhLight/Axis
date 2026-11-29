@@ -32,6 +32,7 @@
       <div
         class="aw-place-spot {spot.kind}"
         class:active
+        class:invalid={spot.invalid}
         data-place-spot={spot.id}
         data-active={active ? 'true' : undefined}
         style={box(spot.rect)}
@@ -61,6 +62,13 @@
   .aw-place-spot.stack {
     border-radius: 9px;
     box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--aw-bg) 40%, transparent);
+  }
+  .aw-place-spot.cell {
+    border-radius: 9px;
+  }
+  .aw-place-spot.cell.invalid {
+    border-color: var(--aw-danger);
+    background: color-mix(in srgb, var(--aw-danger) 8%, transparent);
   }
   .aw-place-spot.active {
     border-style: solid;

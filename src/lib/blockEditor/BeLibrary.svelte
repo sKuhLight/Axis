@@ -12,7 +12,7 @@
   // focus when it opens, never again while it stays open.
   import { effectiveZoom } from '../workbench';
   import type { FindFilter, FindGroup } from './findControls';
-  import { KIND_ICON, KIND_NAME } from './findControls';
+  import { KIND_ICON, KIND_NAME, SCOPE_NOTE } from './findControls';
   import { FIXED_PAGE, pageInText, pageLabel } from './boardModel';
   import { libraryPlacement, type LibraryPlacement } from './arrangeModel';
 
@@ -171,17 +171,19 @@
           <button
             class="be-lrow"
             class:here={r.onCurrent}
+            class:scoped={!!r.scope}
             type="button"
             title={r.onCurrent ? `${r.label} is already ${fixed ? 'in' : 'on'} ${pageInText(page)}` : `Add ${r.label} to ${pageInText(page)} — or drag it to a spot`}
             data-be-lib-row={r.key}
             data-on-page={r.onCurrent ? 'true' : 'false'}
+            data-scope={r.scope}
             onpointerdown={(e) => onPress(e, r.key)}
             onclick={() => onAdd(r.key)}
           >
             <span class="be-lic" aria-hidden="true">{KIND_ICON[r.kind]}</span>
             <span class="be-ltxt">
               <span class="be-lname">{r.label}</span>
-              <span class="be-lmeta">{KIND_NAME[r.kind]} · {meta(r.key)}</span>
+              <span class="be-lmeta">{KIND_NAME[r.kind]} · {meta(r.key)}{r.scope ? ` · ${SCOPE_NOTE[r.scope]}` : ''}</span>
             </span>
             {#if r.onCurrent}
               <span class="be-lmark here">{fixed ? 'in this area' : 'on this page'}</span>
@@ -381,6 +383,9 @@
   }
   .be-lrow.here .be-lname {
     color: var(--textdim);
+  }
+  .be-lrow.scoped .be-lname {
+    opacity: 0.6;
   }
   .be-lmeta {
     font: 500 9.5px/1.3 var(--font-mono);

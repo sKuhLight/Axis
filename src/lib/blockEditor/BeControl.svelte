@@ -3,11 +3,14 @@
   // eq, action, meter, wave) or a divider. Sized from its cells; everything it does goes through the
   // BeHost the surface provides (values, gestures, pin, arrange selection).
   import EQGraph from '../EQGraph.svelte';
+  import Knob from '../Knob.svelte';
   import BeGraph from './BeGraph.svelte';
-  import BeEqGraph from './BeEqGraph.svelte';
+  import { fmtCompact } from '../format';
+  import { eqBandCaption, eqStyleOf } from './eqTileStyle';
+  import type { NamedParam } from '../types';
   import { longPress } from '../axis-workbench/longPress';
   import { getBeHost } from './beHost';
-  import { FIXED_PAGE, isDivider, type BeItem, type BeRect, type BeView } from './boardModel';
+  import { FIXED_PAGE, isDivider, type BeControl, type BeItem, type BeRect, type BeView } from './boardModel';
   import type { BeCtl } from './catalog';
   import { controlMeterReadings } from './meterData';
   import {
@@ -91,13 +94,63 @@
   });
   const lf = $derived(labelPx(c));
   const ed = $derived(host.editMode && !standalone);
-  const label = $derived(ctl?.label ?? '');
+  /** The tile's accent: the host's per-tile one (a panel mixing blocks) or the surface's. */
+  const accent = $derived(host.accentFor?.(item) ?? host.accent);
+  /** A host that lets this tile be dragged out as an HTML5 payload (the panel's favourite); null elsewhere. */
+  const dragSpec = $derived(ctl && !div ? (host.tileDrag?.(item, ctl) ?? null) : null);
+  const label = $derived(host.captionFor?.(key) ?? ctl?.label ?? '');
   // The eq tile's style: a view variant draws its own bands / title / range (Input EQ, Output EQ, PEQ);
   // any other view (and every block without style variants) draws the block's own EQ.
   const viewv = $derived(view as BeView);
   const eqBands = $derived(host.eqBandsFor?.(viewv) ?? host.eqBands);
   const eqTitle = $derived(host.eqTitleFor?.(viewv) ?? label);
   const eqRange = $derived(host.eqGainRangeFor?.(viewv) ?? host.eqGainRange);
+  /** False when the served on/off enum says this view's EQ is off: the curve renders dimmed. */
+  const eqOn = $derived(host.eqEnabledFor?.(viewv) ?? true);
+  /** The tile's EQ render style (M10 H): the curve by default; every style draws the same bands. */
+  const eqTile = $derived(eqStyleOf((item as BeControl).eqStyle));
+  /** The bands as compact faders / knobs need them: a gain param and a caption ("62", "1k", a named band's label). */
+  const eqBandControls = $derived.by(() =>
+    eqBands.flatMap((b) =>
+      b.gain
+        ? [{ key: b.key, label: b.centerEstimated && b.label ? b.label : eqBandCaption(b.centerHz ?? b.freq?.value, b.gain.name), gain: b.gain }]
+        : []
+    )
+  );
+  const eqKnob = $derived(eqBandControls.length >= 8 ? 40 : 48); // a real touch target; the row wraps
+  // fader drag: the same normalized write the curve's nodes use (host.eqSet)
+  let eqDrag: { p: NamedParam; el: HTMLElement } | null = null;
+  function eqMove(e: PointerEvent) {
+    if (!eqDrag) return;
+    const r = eqDrag.el.getBoundingClientRect();
+    host.eqSet(eqDrag.p, Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height)));
+  }
+  function eqUp() {
+    eqDrag = null;
+    window.removeEventListener('pointermove', eqMove);
+    window.removeEventListener('pointerup', eqUp);
+    window.removeEventListener('pointercancel', eqUp);
+  }
+  function eqDown(e: PointerEvent, p: NamedParam) {
+    e.preventDefault();
+    e.stopPropagation();
+    eqDrag = { p, el: e.currentTarget as HTMLElement };
+    window.addEventListener('pointermove', eqMove);
+    window.addEventListener('pointerup', eqUp);
+    window.addEventListener('pointercancel', eqUp);
+    eqMove(e);
+  }
+  function eqKey(e: KeyboardEvent, p: NamedParam) {
+    const n = p.norm ?? 0;
+    const step = e.shiftKey ? 0.05 : 0.01;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      host.eqSet(p, Math.min(1, n + step));
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      host.eqSet(p, Math.max(0, n - step));
+    }
+  }
 
   // live values
   const p = $derived(ctl?.kind === 'cont' ? host.knob(ctl.id) : undefined);
@@ -126,10 +179,23 @@
   const numVal = $derived(fitValueText(centre, numWide ? pxW - 2 * Math.max(18, Math.min(28, Math.round(c * 0.55))) - 20 : pxW - 8, numFontMax(pxW, pxH), 9));
   const nf = $derived(numVal.font);
   const showLabel = $derived(pos.h >= 2);
+  /** P10: a knob in a one-cell-high tile reads as a compact horizontal knob (small dial left, label and
+   *  value right) instead of a dial whose label would overflow the tile. */
+  const compactKnob = $derived(ctl?.kind === 'cont' && view === 'knob' && pos.h <= 1 && !standalone);
+  const compactDial = $derived(Math.max(16, Math.min(28, Math.round(pxH - 8))));
+  /** V1: a one-cell-high switch / select keeps its caption INLINE (the source layout's toggle row has no
+   *  second label line, but a bare switch gives no hint what it switches). */
+  const compactSwitch = $derived(ctl?.kind === 'toggle' && view === 'switch' && pos.h <= 1 && !standalone);
+  const compactSelect = $derived(ctl?.kind === 'select' && pos.h <= 1 && !standalone);
   /** On / off pills drop their LED when the tile is narrow. */
   const pillLed = $derived(pxW >= 72);
+  /** A Cab picker tile (a block action that opens the picker on one column), not the bypass pill. */
+  const isPicker = $derived(!!ctl && /^picker[12]$/.test(ctl.key));
+  const pickerSlot = $derived<0 | 1>(ctl?.key === 'picker2' ? 1 : 0);
   /** Text of an on / off pill (switch-less toggle or the block's Engaged / Bypassed action). */
-  const pillText = $derived(ctl?.kind === 'action' ? (host.bypassed ? 'Bypassed' : 'Engaged') : showLabel ? optLabel : label);
+  /** An action tile a host routes elsewhere (the panel's favourite): it shows its own name, not a bypass state. */
+  const hostedAction = $derived(ctl?.kind === 'action' && !!host.actionPress);
+  const pillText = $derived(isPicker ? label : ctl?.kind === 'action' ? (hostedAction ? label : host.bypassed ? 'Bypassed' : 'Engaged') : showLabel ? optLabel : label);
   // tile padding 2×3, border 2×1, pill padding 2×5, LED 7 + gap 6
   const pillFont = $derived(fitFont(pillText, pxW - 18 - (pillLed ? 13 : 0), lf + 0.5));
   /** Select field: the caret gives way on a narrow tile so the option name stays readable. */
@@ -140,12 +206,14 @@
   const swW = $derived(switchPx(c).w);
   const swH = $derived(switchPx(c).h);
   const knob = $derived(swH - 8);
+  /** V1: the one-row switch gives the inline caption room; its invisible touch hit still grows it to 40 px. */
+  const compactSwW = $derived(Math.min(swW, 26));
 
   // touch: the hit margins of the parts smaller than 40 px (a `::before` of the part; boardView.ts keeps
   // each margin on its own side of the neighbouring parts)
   const hitTile = $derived<HitTile>({ pxW, pxH, c, g, lf, showLabel: pos.h >= 2, edge });
   const numHit = $derived(touchUi && ctl?.kind === 'cont' && view === 'number' ? numberHits(hitTile, { st: stepSz, nf, valueW: monoTextPx(numVal.text, nf), wide: numWide }) : null);
-  const switchHit = $derived(touchUi && view === 'switch' ? centredPartHit(hitTile, swW, swH) : null);
+  const switchHit = $derived(touchUi && view === 'switch' ? centredPartHit(hitTile, compactSwitch ? compactSwW : swW, swH) : null);
   const ctlHit = $derived(touchUi ? centredPartHit(hitTile, pxW - 2 * edge, ctlH) : null);
   /** Fader / slider value read-outs: text in the value font plus their 2 × 4 px padding, 2 × 2 px tall. */
   const fvalHit = $derived(touchUi && view === 'fader' ? faderValueHit(hitTile, monoTextPx(centre, lf) + 8, lf + 4) : null);
@@ -209,17 +277,41 @@
   }
 </script>
 
+{#snippet eqFaders()}
+  <div class="be-eqfaders">
+    {#each eqBandControls as band (band.key)}
+      <div class="be-eqfcol">
+        <div
+          class="be-eqftrack"
+          role="slider"
+          aria-label={band.label}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round((band.gain.norm ?? 0) * 100)}
+          tabindex="0"
+          data-eq-fader={band.key}
+          onpointerdown={(e) => eqDown(e, band.gain)}
+          onkeydown={(e) => eqKey(e, band.gain)}
+        >
+          <div class="be-eqffill" style:height="{Math.round((band.gain.norm ?? 0) * 100)}%"></div>
+        </div>
+        <span class="be-eqflbl">{band.label}</span>
+      </div>
+    {/each}
+  </div>
+{/snippet}
+
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   bind:this={tileEl}
   class="be-tile"
   class:edit={ed}
-  class:colored={!!host.accent}
+  class:colored={!!accent}
   class:sel={selected}
   class:div={!!div}
   class:divider={!!div}
-  class:lbl={showLabel}
-  class:eq={view === 'eq'}
+  class:lbl={showLabel && ctl?.kind !== 'eq'}
+  class:eq={ctl?.kind === 'eq'}
   class:graph={view === 'graph'}
   class:standalone
   class:touch={touchUi}
@@ -227,6 +319,13 @@
   class:flash={!standalone && host.flashId === item.id}
   data-be-item={item.id}
   data-be-key={key || null}
+  draggable={!!dragSpec}
+  ondragstart={(event) => {
+    if (!dragSpec) return;
+    event.dataTransfer?.setData(dragSpec.mime, dragSpec.data);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+    dragSpec.start?.();
+  }}
   data-be-view={view}
   data-be-x={pos.x}
   data-be-y={pos.y}
@@ -239,7 +338,7 @@
   style:left={div ? `${divBox!.left}px` : null}
   style:top={div ? `${divBox!.top}px` : null}
   style:touch-action={touchAction}
-  style:--be-accent={host.accent || undefined}
+  style:--be-accent={accent || undefined}
   style:--lf="{lf}px"
   oncontextmenu={(e) => {
     if (ctl && !div && tileEl) host.ctxMenu(e, item, ctl, tileEl);
@@ -274,7 +373,50 @@
       </div>
     {/if}
   {:else if ctl}
-    {#if ctl.kind === 'cont' && view === 'knob'}
+    {#if ctl.kind === 'cont' && view === 'knob' && compactKnob}
+      <!-- P10: a one-cell-high tile: a small dial left, the label and the value right -->
+      <div class="be-ckrow">
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <div
+          class="be-dial compact"
+          role="slider"
+          tabindex="0"
+          aria-label={label}
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow={pct}
+          aria-valuetext={full}
+          style:width="{compactDial}px"
+          style:height="{compactDial}px"
+          onkeydown={(e) => host.valueKey(e, ctl, item.id)}
+          ondblclick={() => host.startType(item.id, ctl)}
+        >
+          <svg width={compactDial} height={compactDial} viewBox="0 0 64 64" aria-hidden="true">
+            <circle class="be-arc-bg" cx="32" cy="32" r="25" fill="none" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="117.8 300" transform="rotate(135 32 32)" />
+            <circle class="be-arc" cx="32" cy="32" r="25" fill="none" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="{((pct / 100) * 117.8).toFixed(1)} 300" transform="rotate(135 32 32)" />
+            <circle class="be-cap" cx="32" cy="32" r="17.5" stroke-width="1" />
+            <g transform="rotate({(-135 + 2.7 * pct).toFixed(1)} 32 32)"><circle class="be-ptr" cx="32" cy="7" r="3.3" stroke-width="1.6" /></g>
+          </svg>
+        </div>
+        <div class="be-cktxt">
+          <span class="be-cklbl" title={label}>{label}</span>
+          {#if editing}
+            <input
+              class="be-ckin"
+              value={host.editBuf}
+              aria-label="Value"
+              use:focusSelect
+              oninput={(e) => (host.editBuf = e.currentTarget.value)}
+              onkeydown={onInputKey}
+              onblur={() => host.commitType(item.id, ctl)}
+              onpointerdown={stop}
+            />
+          {:else}
+            <span class="be-ckval" data-be-value title="{full} · drag or click to type">{centre}</span>
+          {/if}
+        </div>
+      </div>
+    {:else if ctl.kind === 'cont' && view === 'knob'}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
         class="be-dial"
@@ -419,23 +561,34 @@
       {/if}
       {#if showLabel}<div class="be-lbl">{label}</div>{/if}
     {:else if ctl.kind === 'toggle' && view === 'switch'}
-      <button
-        class="be-switch"
-        class:on={togOn}
-        class:be-hit={!!switchHit}
-        type="button"
-        role="switch"
-        aria-checked={togOn}
-        aria-label={label}
-        title="{label}: {optLabel}"
-        style={hitStyle(switchHit)}
-        style:width="{swW}px"
-        style:height="{swH}px"
-        onclick={() => !ed && host.toggle(ctl)}
-      >
-        <span class="be-snob" style:width="{knob}px" style:height="{knob}px" style:left="{togOn ? swW - knob - 5 : 3}px"></span>
-      </button>
-      {#if showLabel}<div class="be-lbl">{label}</div>{/if}
+      {#snippet switchControl(w: number)}
+        <button
+          class="be-switch"
+          class:on={togOn}
+          class:be-hit={!!switchHit}
+          type="button"
+          role="switch"
+          aria-checked={togOn}
+          aria-label={label}
+          title="{label}: {optLabel}"
+          style={hitStyle(switchHit)}
+          style:width="{w}px"
+          style:height="{swH}px"
+          onclick={() => !ed && host.toggle(ctl)}
+        >
+          <span class="be-snob" style:width="{knob}px" style:height="{knob}px" style:left="{togOn ? w - knob - 5 : 3}px"></span>
+        </button>
+      {/snippet}
+      {#if compactSwitch}
+        <!-- V1: the one-row toggle keeps its caption beside the switch (as the device editor draws it) -->
+        <div class="be-cswrow">
+          {@render switchControl(compactSwW)}
+          <span class="be-cswlbl" title={label}>{label}</span>
+        </div>
+      {:else}
+        {@render switchControl(swW)}
+        {#if showLabel}<div class="be-lbl">{label}</div>{/if}
+      {/if}
     {:else if ctl.kind === 'toggle'}
       <button
         class="be-pill"
@@ -456,6 +609,7 @@
     {:else if ctl.kind === 'select'}
       <button
         class="be-field"
+        class:cfield={compactSelect}
         class:open={host.openSelectId === item.id}
         class:narrow={!selCaret}
         class:be-hit={!!ctlHit}
@@ -471,31 +625,69 @@
         style:font-size="{selFont}px"
         onclick={(e) => !ed && host.openSelect(e, item.id, ctl)}
       >
-        <span class="be-fieldtxt">{optLabel}</span>{#if selCaret}<span class="be-caret" aria-hidden="true">▾</span>{/if}
+        {#if compactSelect}
+          <!-- V1: no label line under a one-row select: the caption sits above the value -->
+          <span class="be-cflbl" title={label}>{label}</span>
+          <span class="be-cfrow">
+            <span class="be-fieldtxt">{optLabel}</span>{#if selCaret}<span class="be-caret" aria-hidden="true">▾</span>{/if}
+          </span>
+        {:else}
+          <span class="be-fieldtxt">{optLabel}</span>{#if selCaret}<span class="be-caret" aria-hidden="true">▾</span>{/if}
+        {/if}
       </button>
-      {#if showLabel}<div class="be-lbl">{label}</div>{/if}
+      {#if !compactSelect && showLabel}<div class="be-lbl">{label}</div>{/if}
     {:else if ctl.kind === 'eq'}
       <div class="be-eqtitle" style:left="{ed ? 30 : 12}px">{eqTitle}</div>
-      <div class="be-eqbox" style:pointer-events={ed ? 'none' : 'auto'}>
-        <EQGraph bands={eqBands} gainRange={eqRange} accent={host.accent} onSet={(pp, n) => host.eqSet(pp, n)} />
-      </div>
+      {#if eqTile === 'faders'}
+        <div class="be-eqbox" class:off={!eqOn} style:pointer-events={ed ? 'none' : 'auto'}>
+          {@render eqFaders()}
+        </div>
+      {:else if eqTile === 'knobs'}
+        <div class="be-eqbox be-eqknobs" class:off={!eqOn} style:pointer-events={ed ? 'none' : 'auto'}>
+          {#each eqBandControls as band (band.key)}
+            <div class="be-eqknob" data-eq-knob={band.key}>
+              <Knob
+                value={band.gain.norm ?? 0}
+                label={band.label}
+                valueText={fmtCompact(band.gain)}
+                size={eqKnob}
+                color={accent}
+                onInput={(v) => host.eqSet(band.gain, v)}
+              />
+            </div>
+          {/each}
+        </div>
+      {:else}
+        <div class="be-eqstack" style:pointer-events={ed ? 'none' : 'auto'}>
+          <div class="be-eqbox" class:off={!eqOn}>
+            <EQGraph bands={eqBands} gainRange={eqRange} accent={accent} dim={!eqOn} onSet={(pp, n) => host.eqSet(pp, n)} />
+          </div>
+          {#if eqTile === 'curve+faders'}{@render eqFaders()}{/if}
+        </div>
+      {/if}
     {:else if ctl.kind === 'graph' && ctl.visual}
-      {#if ctl.visual.kind === 'eq'}<BeEqGraph visual={ctl.visual} edit={ed} />{:else}      <BeGraph visual={ctl.visual} itemId={item.id} {pxW} {pxH} edit={ed} />{/if}
+      <BeGraph visual={ctl.visual} itemId={item.id} {pxW} {pxH} cellsW={item.w} edit={ed} />
     {:else if ctl.kind === 'action'}
       <button
         class="be-pill action"
-        class:byp={host.bypassed}
+        class:byp={!isPicker && host.bypassed}
         class:be-hit={!!ctlHit}
         type="button"
-        aria-pressed={!host.bypassed}
+        aria-pressed={isPicker ? undefined : !host.bypassed}
         title={label}
         style={hitStyle(ctlHit)}
         style:height="{ctlH}px"
         style:font-size="{pillFont}px"
-        onclick={() => !ed && host.bypass()}
+        onclick={() => {
+          if (ed) return;
+          if (isPicker) host.cabPicker?.(pickerSlot);
+          else if (host.actionPress) host.actionPress(item, ctl);
+          else host.bypass();
+        }}
       >
-        {#if pillLed}<span class="be-led"></span>{/if}<span class="be-pilltxt">{pillText}</span>
+        {#if pillLed && !isPicker}<span class="be-led"></span>{/if}<span class="be-pilltxt">{pillText}</span>
       </button>
+      {#if hostedAction && showLabel}<div class="be-lbl">{label}</div>{/if}
     {:else if ctl.kind === 'meter'}
       {#if flatMeter}
         <div class="be-mflat" role="meter" aria-label={label} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(meterFill(primaryMeter) * 100)} aria-valuetext={meterText(primaryMeter)} title="Live level ({label})">
@@ -799,9 +991,58 @@
     fill: var(--amber);
     stroke: var(--bg2);
   }
+  /* P10: compact horizontal knob (one-cell-high tile) */
+  .be-ckrow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    padding: 0 1px;
+  }
+  .be-dial.compact {
+    cursor: ns-resize;
+  }
+  .be-cktxt {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .be-cklbl {
+    max-width: 100%;
+    font: 600 var(--lf) / 1.1 var(--font-ui);
+    color: var(--textdim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .be-ckval {
+    max-width: 100%;
+    font: 600 calc(var(--lf) + 1px) / 1.1 var(--font-mono);
+    letter-spacing: -0.02em;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: text;
+  }
+  .be-ckin {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 0 3px;
+    border-radius: 5px;
+    border: 1px solid var(--accent-border);
+    background: var(--input);
+    color: var(--text);
+    font: 600 calc(var(--lf) + 1px) / 1.3 var(--font-mono);
+  }
   .be-kval {
-    position: absolute;
-    inset: 24%;
+    position: absolute;    inset: 24%;
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -1092,6 +1333,48 @@
     font-size: 9px;
     color: var(--textfaint);
   }
+  /* V1: compact (one-cell-high) switch: the caption sits to the right of the switch */
+  .be-cswrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+  }
+  .be-cswrow .be-switch {
+    flex: none;
+  }
+  .be-cswlbl {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 600 max(8.5px, calc(var(--lf, 10px) - 1.5px)) / 1.1 var(--font-ui);
+    color: var(--textdim);
+    text-align: left;
+  }
+  /* V1: compact select: the caption above the value (the value line keeps the caret) */
+  .be-field.cfield {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 1px;
+    padding: 1px 6px;
+  }
+  .be-cflbl {
+    font: 600 max(8px, calc(var(--lf, 10px) - 2px)) / 1.05 var(--font-ui);
+    color: var(--textmuted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .be-cfrow {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
 
   /* ── eq ── */
   .be-eqtitle {
@@ -1106,6 +1389,99 @@
     width: 100%;
     height: 100%;
     display: flex;
+  }
+  /* The served on/off enum says the EQ is off: the tile's bands / curve render dimmed (still readable). */
+  .be-eqbox.off {
+    opacity: 0.55;
+  }
+  /* M10 H: the curve keeps its box; "curve + faders" stacks a compact fader row under it, "faders" uses the
+   * whole box, "knobs" lays the bands out as small rotary knobs. */
+  .be-eqstack {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+  .be-eqstack .be-eqbox {
+    flex: 1;
+    min-height: 0;
+  }
+  .be-eqknobs {
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 18px 4px 4px;
+    min-height: 0;
+    overflow: hidden;
+    align-content: center;
+  }
+  .be-eqknob {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+  .be-eqfaders {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    gap: 2px;
+    flex: 0 0 40%;
+    min-height: 30px;
+    max-height: 58px;
+    padding: 2px 4px 3px;
+    overflow: hidden;
+  }
+  .be-eqbox > .be-eqfaders {
+    flex: 1 1 auto;
+    max-height: none;
+    padding-top: 18px;
+  }
+  .be-eqfcol {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .be-eqftrack {
+    position: relative;
+    width: 12px;
+    flex: 1;
+    min-height: 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--track);
+    cursor: ns-resize;
+    touch-action: none;
+  }
+  /* The visual track stays 12 px, but the pointer target is padded to the whole column (22 px wide, still
+   * inside a ~25 px column so a boundary click cannot hit the neighbouring band) and the full fader height. */
+  .be-eqftrack::before {
+    content: '';
+    position: absolute;
+    inset: -3px -5px;
+  }
+  .be-eqffill {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: 6px;
+    background: var(--accent);
+    opacity: 0.75;
+  }
+  .be-eqflbl {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--textdim);
+    font: 600 8px/1 var(--font-mono);
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   /* ── meter ── */

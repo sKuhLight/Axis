@@ -8,6 +8,7 @@ import AxisConvertGridPanel from './panels/AxisConvertGridPanel.svelte';
 import AxisConvertMinimapPanel from './panels/AxisConvertMinimapPanel.svelte';
 import AxisConvertTrayPanel from './panels/AxisConvertTrayPanel.svelte';
 import AxisCustomPanel from './panels/AxisCustomPanel.svelte';
+import AxisQuickBuildPanel from './panels/AxisQuickBuildPanel.svelte';
 import AxisDockActionPanel from './panels/AxisDockActionPanel.svelte';
 import AxisFcPanel from './panels/AxisFcPanel.svelte';
 import AxisHistoryDockPanel from './panels/AxisHistoryDockPanel.svelte';
@@ -55,6 +56,7 @@ AXIS_WORKBENCH_BASE_PANEL_TYPES.forEach((type) => {
     type === 'axis.fc' ? AxisFcPanel :
     type === 'axis.history' ? AxisHistoryDockPanel :
     type === 'axis.customPanel' ? AxisCustomPanel :
+    type === 'axis.quickBuildPanel' ? AxisQuickBuildPanel :
     type === 'axis.virtualScreen' ? AxisVirtualScreenPanel :
     type === 'axis.placeholder' ? AxisPlaceholderPanel :
     type === 'axis.convertGrid' ? AxisConvertGridPanel :

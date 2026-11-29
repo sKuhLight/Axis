@@ -1,4 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   BYPASS_MODE_PID,
   SCENE_IGNORE_PID,
@@ -508,9 +511,11 @@ test.describe('Block Editor header (slice 3)', () => {
     await pickMore(page, 'reset-all', { confirm: true });
     await expect(page.locator('[data-be-key="k0"]')).toHaveCount(0);
     await expect(dot(page)).toHaveCount(0);
-    // forgetting the default: the device layout is the seed again
+    // forgetting the default: the family tombstone now inherits the device layout (WP10 6b: a reset is
+    // inheritance, not a stored board, so it follows the new seed instead of keeping a stale copy)
     await pickMore(page, 'forget-default');
-    await expect(dot(page)).toBeVisible();
+    await expect(page.locator('section[data-be-page="Authentic"] [data-be-key="k0"]')).toBeVisible();
+    await expect(dot(page)).toHaveCount(0);
   });
 
   test('the type chip (and ⋯ "Change type…") opens the model palette', async ({ page }) => {
@@ -766,7 +771,7 @@ test.describe('Block Editor header (slice 3): review fixes', () => {
     await input.fill('bass');
     await page.locator('[data-be-find-row="k1"] [data-be-find-pin]').click();
     await expect(page.locator('.toast')).toContainText('Pinned Bass');
-    await expect(page.locator('.custom-panel .axis-widget.param').filter({ hasText: 'Bass' })).toHaveCount(1);
+    await expect(page.locator('.custom-panel .be-tile[data-be-view]').filter({ hasText: 'Bass' })).toHaveCount(1);
 
     // Drive leaves every page, then Unused + Show all lists it - beside the header's own three controls, which
     // are on no page of the default board
@@ -784,20 +789,181 @@ test.describe('Block Editor header (slice 3): review fixes', () => {
     await expect(page.locator('[data-be-results] [data-be-key="k0"]')).toBeVisible();
   });
 
-  test('a cab: the chip shows the slot and opens the cab picker', async ({ page }) => {
+  test('a cab: one type chip carrying both slot pickers, each opening the picker on its slot', async ({ page }) => {
     await bootBlockEditorMock(page, { extraBlocks: true });
     await page.locator('[data-idx="0,1"].cell.block').click();
     const chip = page.locator('[data-be-chip]');
-    await expect(chip).toContainText('FACTORY 1 4x12 Green', { ignoreCase: true });
+    await expect(chip).toBeVisible();
     await expect(page.locator('[data-be-board]')).toBeVisible();
-    await chip.locator('[data-be-type]').click();
+
+    // the type chip is the block's identity: no dropdown, no menu (it is inert for a cab)
+    await expect(page.locator('[data-be-cab-menu]')).toHaveCount(0);
+    await expect(chip.locator('[data-be-type]')).toHaveAttribute('aria-disabled', 'true');
+    await expect(chip.locator('[data-be-type]')).toBeDisabled();
+    await expect(page.getByPlaceholder('Search cab IRs…')).toHaveCount(0);
+
+    // ONE element: both slot pickers live inside the chip (no separate slot group) and carry the served
+    // names: the slot number, the bank as a caption and the IR name under it
+    const slots = chip.locator('[data-be-cab-slot]');
+    await expect(slots).toHaveCount(2);
+    await expect(page.locator('[data-be-cab-slot]')).toHaveCount(2); // …and there are no others
+    await expect(slots.nth(0).locator('[data-be-cab-slot-tag]')).toHaveText('1');
+    await expect(slots.nth(1).locator('[data-be-cab-slot-tag]')).toHaveText('2');
+    await expect(slots.nth(0).locator('[data-be-cab-bank]')).toHaveText('FACTORY 1');
+    await expect(slots.nth(0).locator('[data-be-cab-name]')).toHaveText('4x12 Green');
+    await expect(slots.nth(1).locator('[data-be-cab-bank]')).toHaveText('FACTORY 1');
+    await expect(slots.nth(1).locator('[data-be-cab-name]')).toHaveText('2x12 Blue');
+    await expect(page.locator('[data-be-cab-bank]')).toHaveText(['FACTORY 1', 'FACTORY 1']);
+    await expect(page.locator('[data-be-cab-name]')).toHaveText(['4x12 Green', '2x12 Blue']);
+    // the chip is the glyph plus the two compact slots: no "CAB" column and no "CAB IR · DYNACAB" caption
+    await expect(chip.locator('.be-chip-txt')).toHaveCount(0);
+    await expect(chip).not.toContainText('DYNACAB');
+    // the names sit inside the chip too (no duplicated summary line in its type text)
+    await expect(chip).toContainText('4x12 Green');
+
+    // slot 2 opens the picker on SLOT 2 (the picker's slot segment marks the active column)
+    await slots.nth(1).click();
     await expect(page.getByPlaceholder('Search cab IRs…')).toBeVisible();
+    await expect(page.locator('.seg.slots button.on')).toHaveText('Slot 2');
     await page.keyboard.press('Escape');
     await expect(page.getByPlaceholder('Search cab IRs…')).toHaveCount(0);
+
+    // slot 1 opens it on slot 1
+    await slots.nth(0).click();
+    await expect(page.getByPlaceholder('Search cab IRs…')).toBeVisible();
+    await expect(page.locator('.seg.slots button.on')).toHaveText('Slot 1');
+    await page.keyboard.press('Escape');
+    await expect(page.getByPlaceholder('Search cab IRs…')).toHaveCount(0);
+
+    // the ⋯ menu's "Choose cab…" still opens slot 1
     const menu = await openMore(page);
     await expect(menu.locator('.be-mi-change-type')).toHaveText(/Choose cab…/);
     await menu.locator('.be-mi-change-type').click();
     await expect(page.getByPlaceholder('Search cab IRs…')).toBeVisible();
+  });
+  test('phone cab: both SLOT tags stay inside the one chip; the long slot names are hidden', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await bootBlockEditorMock(page, { extraBlocks: true });
+    await page.locator('[data-idx="0,1"].cell.block').click({ position: { x: 6, y: 6 } });
+    await expect(page.locator('[data-be-board]')).toBeVisible();
+    const head = page.locator('[data-be-head]');
+    // no sideways overflow: the two slot buttons are part of the one-row budget
+    expect(await head.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    await expect(head).toHaveAttribute('data-be-head-rows', '2');
+
+    const chip = page.locator('[data-be-chip]');
+    const slots = chip.locator('[data-be-cab-slot]');
+    await expect(slots).toHaveCount(2);
+    await expect(slots.nth(0).locator('[data-be-cab-slot-tag]')).toHaveText('1');
+    await expect(slots.nth(1).locator('[data-be-cab-slot-tag]')).toHaveText('2');
+    // below HEADER_NARROW_W the bank / name text is not rendered (numbers only) — no second line, no overflow
+    await expect(page.locator('[data-be-cab-name]:visible')).toHaveCount(0);
+    await expect(page.locator('[data-be-cab-bank]')).toHaveCount(0);
+
+    // both slot buttons stay inside the chip (one element) and inside the viewport
+    const box = (await chip.boundingBox())!;
+    for (let i = 0; i < 2; i++) {
+      const b = (await slots.nth(i).boundingBox())!;
+      expect(Math.abs(b.y + b.height / 2 - (box.y + box.height / 2)), `slot ${i + 1} row`).toBeLessThan(12);
+      expect(b.x, `slot ${i + 1} left`).toBeGreaterThanOrEqual(box.x - 1);
+      expect(b.x + b.width, `slot ${i + 1} right`).toBeLessThanOrEqual(box.x + box.width + 1);
+      expect(b.x + b.width, `slot ${i + 1} viewport`).toBeLessThanOrEqual(390);
+    }
+    // the identity chip is not merely aria-disabled: it cannot be clicked either
+    await expect(page.locator('[data-be-type]')).toBeDisabled();
+  });
+
+  test('a 700 px editor: the cab header keeps one row, both SLOT tags visible, no overflow', async ({ page }) => {
+    // side navigation has no tabs, so this is the width where a cab used to wrap while a plain block did not
+    await page.setViewportSize({ width: 740, height: 900 });
+    await bootBlockEditorMock(page, { extraBlocks: true, nav: 'side' });
+    await page.locator('[data-idx="0,1"].cell.block').click({ position: { x: 6, y: 6 } });
+    const head = page.locator('[data-be-head]');
+    await expect(head).toBeVisible();
+    // aim the header at 700 px (the workbench width differs by a fixed margin, as in the phone-width cases)
+    const margin = 40 + 700 - (await head.evaluate((el) => el.clientWidth));
+    await page.setViewportSize({ width: 700 + margin, height: 900 });
+    await expect.poll(() => head.evaluate((el) => el.clientWidth)).toBe(700);
+    await expect(head).toHaveAttribute('data-be-head-rows', '1');
+
+    const chip = page.locator('[data-be-chip]');
+    const slots = chip.locator('[data-be-cab-slot]');
+    await expect(slots).toHaveCount(2);
+    await expect(slots.nth(0).locator('[data-be-cab-slot-tag]')).toHaveText('1');
+    await expect(slots.nth(1).locator('[data-be-cab-slot-tag]')).toHaveText('2');
+    // the bank / name text is the elastic part: below the narrow break it is hidden instead of clipped to a letter
+    await expect(page.locator('[data-be-cab-name]:visible')).toHaveCount(0);
+    await expect(page.locator('[data-be-cab-bank]')).toHaveCount(0);
+    expect(await head.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    // a plain 36 px header row (plus its padding), not two wrapped rows
+    expect((await head.boundingBox())!.height).toBeLessThan(60);
+  });
+
+  test('an 806 px editor: the cab chip shrinks so the state row stays level with it', async ({ page }) => {
+    // side navigation has no tabs: 806 px is where a cab chip with both slot names used to push the
+    // Engaged / state group onto a visual second row while the header still reported one row
+    await page.setViewportSize({ width: 880, height: 900 });
+    await bootBlockEditorMock(page, { extraBlocks: true, nav: 'side' });
+    await page.locator('[data-idx="0,1"].cell.block').click({ position: { x: 6, y: 6 } });
+    const head = page.locator('[data-be-head]');
+    await expect(head).toBeVisible();
+    // aim the header at 806 px: the workbench width differs by a fixed margin, measured here
+    const startW = page.viewportSize()!.width;
+    const start = await head.evaluate((el) => el.clientWidth);
+    await page.setViewportSize({ width: startW + 806 - start, height: 900 });
+    await expect.poll(() => head.evaluate((el) => el.clientWidth)).toBe(806);
+    await expect(head).toHaveAttribute('data-be-head-rows', '1');
+
+    // above HEADER_NARROW_W the bank / name text is shown for both slots
+    await expect(page.locator('[data-be-cab-name]:visible')).toHaveCount(2);
+    // one visual row: the state group's top is the chip's top (a wrapped row would sit below it)
+    const chipBox = (await page.locator('[data-be-chip]').boundingBox())!;
+    const stateBox = (await page.locator('[data-be-engaged]').boundingBox())!;
+    expect(Math.abs(stateBox.y - chipBox.y)).toBeLessThanOrEqual(1);
+    expect((await head.boundingBox())!.height).toBeLessThan(70);
+  });
+
+  test('a cab on a wide editor: the chip sizes to its content (CH flush) and carries no MODE select', async ({ page }) => {
+    // WP10 F2b/F2c. The served cab layout names CABINET_MODE as its variant selector (the real FM3
+    // capture); the cab picker sets Legacy / DynaCab, so a second MODE select beside the chip duplicates it.
+    // And the chip is content-sized: the old rule grew it to the free room, leaving an empty stretch after
+    // "CH B" while every other block's chip ends at its own CH segment.
+    const cab = readFileSync(join(fileURLToPath(new URL('../src/lib/blockEditor/source/__fixtures__/', import.meta.url)), 'fm3/cabinet-dynacab-fw12.json'), 'utf8');
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await bootBlockEditorMock(page, { extraBlocks: true, channel: 'A', sourceFixture: 'fm3/distort-amp-ideal-fw12' });
+    // the cab block on channel B with its own served layout (the generic mock's cab serves none)
+    await page.route('**/api/preset/blocks', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          { slug: 'Amp', name: 'Amp 1', effectId: 100, row: 0, col: 0, fromRows: [], bypassed: false, channel: 'A' },
+          { slug: 'Cab', name: 'Cab 1', effectId: 101, row: 0, col: 1, fromRows: [0], bypassed: false, channel: 'B' }
+        ])
+      })
+    );
+    await page.route('**/api/preset/blocks/101/params*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: cab }));
+    await page.reload();
+
+    await page.locator('[data-idx="0,1"].cell.block').click();
+    const chip = page.locator('[data-be-chip]');
+    await expect(chip).toBeVisible();
+    const ch = chip.locator('[data-be-channel-toggle]');
+    await expect(ch).toContainText('B');
+    await expect(chip).toContainText('4x12 Green');
+    // F2b: no MODE select (the served layout's variant selector is the cab's own)
+    await expect(page.locator('[data-be-variant]')).toHaveCount(0);
+    // F2c: the chip ends at its CH segment — no empty stretch inside the rounded box
+    const box = (await chip.boundingBox())!;
+    const chBox = (await ch.boundingBox())!;
+    expect(Math.abs(box.x + box.width - (chBox.x + chBox.width))).toBeLessThanOrEqual(12);
+
+    // …and the CH segment has a plain block's metrics: the amp chip's CH segment is the same width
+    await page.locator('[data-idx="0,0"].cell.block').click();
+    const ampChip = page.locator('[data-be-chip]');
+    await expect(ampChip).toContainText('59 Bassguy Bright');
+    const ampChBox = (await ampChip.locator('[data-be-channel-toggle]').boundingBox())!;
+    expect(Math.abs(ampChBox.width - chBox.width)).toBeLessThanOrEqual(2);
   });
 
   test('no parameter pack / a read error: the message shows in the board area, the header stays usable', async ({ page }) => {

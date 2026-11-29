@@ -13,6 +13,7 @@ const FORBIDDEN_PATTERNS = [
   /history\.svelte/,
   /SignalGrid\.svelte/,
   /BlockEditor\.svelte/,
+  /blockEditor/,
   /PresetBrowser\.svelte/
 ];
 

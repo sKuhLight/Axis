@@ -1,6 +1,7 @@
 <script lang="ts">
   import PanelHost from './PanelHost.svelte';
   import ContextMenu from './ContextMenu.svelte';
+  import CollapsedStrip from './CollapsedStrip.svelte';
   import { getWorkbenchContext } from './context';
   import { onDestroy, tick } from 'svelte';
   import {
@@ -432,24 +433,19 @@
 >
   {#if collapsedStrip && stripPanel}
     <!-- Collapsed: the whole stack is one slim strip labelled with its tabs;
-         clicking it expands the active panel again. -->
-    <button
-      class="aw-pane-strip"
-      class:vertical={stripVertical}
-      class:param-tab-hover={paramTabHover}
-      type="button"
-      data-pane-strip
-      bind:this={stripEl}
-      title={`Expand ${stripLabel}`}
-      aria-label={`Expand ${stripLabel}`}
+         clicking it expands the active panel again. The strip itself is the
+         shared `CollapsedStrip` (the same one a collapsed dock region uses). -->
+    <CollapsedStrip
+      vertical={stripVertical}
+      highlight={paramTabHover}
+      label={stripLabel}
+      onElement={(el) => (stripEl = el)}
       onclick={() => toggleCollapse(stripPanel)}
       oncontextmenu={(e) => openHeaderMenu(stripPanel.id, e)}
       ondragover={onHeaderParameterDragOver}
       ondragleave={onHeaderParameterDragLeave}
       ondrop={onHeaderParameterDrop}
-    >
-      <span class="aw-pane-strip-text"><span class="aw-pane-strip-icon" aria-hidden="true">+</span> {stripLabel}</span>
-    </button>
+    />
   {:else}
   <header
     class="aw-pane-head"
@@ -719,55 +715,8 @@
   .aw-pane-btn.on {
     color: var(--aw-accent);
   }
-  /* Collapsed stack: one slim labelled strip (DockNode sizes it to 36px along
-     its split axis); a vertical strip rotates its label. */
-  .aw-pane-strip {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 0;
-    min-height: 0;
-    padding: 0;
-    border: 0;
-    background: var(--aw-bg-2);
-    color: var(--aw-text-2);
-    cursor: pointer;
-    overflow: hidden;
-    white-space: nowrap;
-    font: 600 11px/1 var(--aw-font-mono);
-    letter-spacing: 0.08em;
-  }
-  .aw-pane-strip:hover {
-    background: color-mix(in srgb, var(--aw-surface) 60%, var(--aw-bg-2));
-    color: var(--aw-text);
-  }
-  .aw-pane-strip:focus-visible {
-    outline: 2px solid var(--aw-accent);
-    outline-offset: -2px;
-  }
-  .aw-pane-strip-text {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    max-width: 100%;
-    max-height: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .aw-pane-strip.vertical .aw-pane-strip-text {
-    writing-mode: vertical-rl;
-    transform: rotate(180deg);
-  }
-  .aw-pane-strip-icon {
-    color: var(--aw-accent);
-  }
-  /* A parameter control over a collapsed strip: the strip is the drop target. */
-  .aw-pane-strip.param-tab-hover {
-    background: color-mix(in srgb, var(--aw-accent) 16%, var(--aw-bg-2));
-    box-shadow: inset 0 0 0 2px var(--aw-accent);
-  }
+  /* Collapsed stacks render the shared `CollapsedStrip` (its look lives with the
+     component, so a collapsed region reads identically). */
   .aw-tabbody-held {
     position: absolute;
     inset: 0;

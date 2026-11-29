@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isForeignControl, isLayoutPageSelector, layoutVariantSig, resolveControl, sameLayoutVariant, withoutCrossBlockRefs, type BoardCtl } from './deviceLayoutBoard';
+import { isForeignControl, isLayoutPageSelector, isLayoutSelector, layoutCaptions, layoutVariantSig, resolveControl, sameLayoutVariant, withoutCrossBlockRefs, type BoardCtl } from './deviceLayoutBoard';
 import type { DeviceLayout, LayoutControl, LayoutWidget } from './types';
 
 // ── catalog builders (the Block Editor's live catalog entries, blockEditor/catalog.ts) ──
@@ -44,6 +44,40 @@ describe('selected layout pages', () => {
     const foreign = { ...select, crossBlock: { effect: 'ID_GLOBAL', family: 'GLOBAL', paramName: 'X_TYPE', paramId: 7, effectId: 1 } };
     expect(isLayoutPageSelector(layout([{ ...a, pageControls: [foreign] }]), 7, 42)).toBe(false);
   });
+
+  it('a served variant selector re-fetches too (DELAY Type, MULTITAP / PLEX Base Type)', () => {
+    const withVariant = layout([a], { variantSelector: { paramName: 'X_TYPE', paramId: 7 } });
+    expect(isLayoutSelector(withVariant, 7, 42)).toBe(true);
+    expect(isLayoutSelector(withVariant, 8, 42)).toBe(false);
+    expect(isLayoutSelector(null, 7, 42)).toBe(false);
+    // a page selector keeps working through the same helper
+    expect(isLayoutSelector(layout([{ ...a, pageControls: [ctl('dropdown', 7, 'Type', { paramName: 'X_TYPE' })] }]), 7, 42)).toBe(true);
+  });
+});
+
+describe('layoutCaptions', () => {
+  const cat = byKey(knob(0), knob(5), select(4));
+  const foreign = ctl('dropdown', 4, 'Type', {
+    crossBlock: { effect: 'ID_GLOBAL', family: 'GLOBAL', paramName: 'X_TYPE', paramId: 4, effectId: 1 }
+  });
+
+  it('reads the served labels: line break flattened, whitespace collapsed, first caption wins', () => {
+    const pages = [
+      { name: 'One', rows: [{ controls: [ctl('knob', 0, 'Low\nCut'), ctl('knob', 5, '  \n '), foreign] }] },
+      { name: 'Two', rows: [{ controls: [ctl('knob', 0, 'Other')] }] }
+    ];
+    const captions = layoutCaptions(layout(pages), cat, { effectId: 2, family: 'INPUT' });
+    expect(captions.get('k0')).toBe('Low Cut');
+    expect(captions.has('k5')).toBe(false); // an empty label is skipped
+    expect(captions.has('e4')).toBe(false); // another block's control is a gap
+    expect([...captions.entries()]).toEqual([['k0', 'Low Cut']]);
+  });
+
+  it('reads page-level controls, ignores synthetic keys, and is empty without a layout', () => {
+    const captions = layoutCaptions(layout([{ name: 'One', rows: [], pageControls: [ctl('dropdown', 4, ' Mode ')] }]), cat);
+    expect(captions.get('e4')).toBe('Mode');
+    expect(layoutCaptions(null, cat).size).toBe(0);
+  });
 });
 
 describe('resolveControl — layout widget → catalog key + view', () => {
@@ -75,6 +109,45 @@ describe('resolveControl — layout widget → catalog key + view', () => {
     expect(resolveControl(ctl('label', null, 'TONE'), cat)).toBe('gap');
     expect(resolveControl(ctl('meter', 8, 'Gain'), byKey(knob(0)))).toBe('gap'); // the block has no meter entry
     expect(resolveControl(ctl('knob', 77, 'Gone'), cat)).toBe('gap');
+  });
+});
+
+describe('resolveControl — bindless controls (F-16 / F-17 / F-18)', () => {
+  const cat = byKey(knob(0), knob(5), select(4), toggle(24), METER);
+
+  it('a pseudo-button binds the param it presses, with the TARGET entry view', () => {
+    // CABINET_BTN_MUTE1: paramId is the editor's own id (no catalog entry), it presses CABINET_MUTE1 (24)
+    expect(resolveControl(ctl('button', 65286, 'M', { boundParamId: 24 }), cat)).toEqual({ key: 'e24', view: 'button' });
+    expect(resolveControl(ctl('toggle', 65286, 'M', { boundParamId: 24 }), cat)).toEqual({ key: 'e24', view: 'switch' });
+  });
+
+  it('a pseudo id with no target, or a target the block does not list, is a gap', () => {
+    expect(resolveControl(ctl('button', 65288, 'S'), cat)).toBe('gap');
+    expect(resolveControl(ctl('button', 65288, 'S', { boundParamId: 99 }), cat)).toBe('gap');
+  });
+
+  it('unbound is a gap even when its paramId resolves (the pid may hold another param now)', () => {
+    expect(resolveControl(ctl('knob', 0, 'Threshold', { unbound: true }), cat)).toBe('gap');
+    expect(resolveControl(ctl('knob', 0, 'Threshold', { unbound: true, boundParamId: 5 }), cat)).toBe('gap');
+  });
+
+  it('the control\'s own paramId wins when it resolves, so no key is drawn twice', () => {
+    expect(resolveControl(ctl('knob', 5, 'Level', { boundParamId: 0 }), cat)).toEqual({ key: 'k5', view: 'knob' });
+  });
+
+  it('movedFrom is informational: only the rewritten paramId binds', () => {
+    expect(resolveControl(ctl('knob', 5, 'Level', { movedFrom: 0 }), cat)).toEqual({ key: 'k5', view: 'knob' });
+    expect(resolveControl(ctl('knob', 77, 'Gone', { movedFrom: 0 }), cat)).toBe('gap');
+  });
+
+  it('a bound button of ANOTHER block is still a foreign ref (the binding never overrides the guard)', () => {
+    const foreign = ctl('button', 65286, 'M', {
+      boundParamId: 24,
+      crossBlock: { effect: 'ID_GLOBAL', family: 'GLOBAL', paramName: 'GLOBAL_METRONOME', paramId: 24, effectId: 1 }
+    });
+    expect(resolveControl(foreign, cat, { effectId: 62, family: 'CABINET' })).toBe('gap');
+    // …and it binds only when the server names the open block as the owner
+    expect(resolveControl(foreign, cat, { effectId: 1, family: 'GLOBAL' })).toEqual({ key: 'e24', view: 'button' });
   });
 });
 

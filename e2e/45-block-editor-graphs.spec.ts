@@ -119,7 +119,9 @@ test.describe('Block Editor graph tiles (AXIS-89)', () => {
     await expect(toggle).toHaveClass(/\bon\b/);
     const gr = graph(page, 'dynamics').locator('[data-be-graph-gr]');
     await expect(gr).toBeVisible();
-    await expect(gr).toContainText('6.0');
+    // the tile is 8 cells wide: GR is the 3 px strip (the dB text only renders on a wide tile, >= 12 cells)
+    await expect(gr).toHaveClass(/\bstrip\b/);
+    await expect.poll(() => gr.locator('.be-ggrfill').evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(1);
     // METER OFF: no stale reading stays on the graph
     await toggle.click();
     await expect(gr).toHaveCount(0);
@@ -158,7 +160,10 @@ test.describe('Block Editor graph tiles (AXIS-89)', () => {
     await openBlock(page, 0);
     const g = graph(page, 'dynamics');
     await expect(g.locator('.be-gempty')).toHaveText('No static curve for this type');
-    await expect(g.locator('[data-be-graph-gr]')).toContainText('6.0');
+    // same 8-cell tile: the strip with a non-zero fill, no dB text (that needs a wide tile, >= 12 cells)
+    const gr = g.locator('[data-be-graph-gr]');
+    await expect(gr).toHaveClass(/\bstrip\b/);
+    await expect.poll(() => gr.locator('.be-ggrfill').evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(1);
     await page.locator('button.meter-toggle').first().click();
     await expect(g.locator('[data-be-graph-gr]')).toHaveCount(0);
   });
@@ -254,7 +259,7 @@ test.describe('Block Editor graph tiles (AXIS-89)', () => {
     await expect(graph(page, 'dynamics')).toHaveAttribute('aria-label', /^Gate curve: threshold [−-]40 dB, ratio 2/);
     await page.locator('[data-be-lib-close]').click();
     await selectTile(page, 'graph:dynamics');
-    for (const [label, w, h] of [['S', 6, 3], ['M', 8, 4], ['L', 12, 6]] as const) {
+    for (const [label, w, h] of [['S', 6, 4], ['M', 8, 4], ['L', 12, 6]] as const) {
       await page.locator(`[data-be-ab-size="${label}"]`).click();
       await expect(t).toHaveAttribute('data-be-w', String(w));
       await expect(t).toHaveAttribute('data-be-h', String(h));

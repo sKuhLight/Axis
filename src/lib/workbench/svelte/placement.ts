@@ -21,12 +21,15 @@ import {
   type DockZone
 } from './dockDropTarget';
 
-export type PlacementKind = 'panel' | 'widget' | 'page';
+export type PlacementKind = 'panel' | 'widget' | 'page' | 'cell';
 
 /** One highlight: a stack, a dock edge, a widget zone, or a navigation gap. */
 export interface PlacementSpot {
   id: string;
-  kind: 'stack' | 'edge' | 'zone' | 'nav';
+  kind: 'stack' | 'edge' | 'zone' | 'nav' | 'cell';
+  /** `cell`: the grid coordinates and whether the cell can take the placement (occupied/out-of-range = `invalid`). */
+  cell?: { row: number; col: number };
+  invalid?: boolean;
   /** The highlighted rect (client px). */
   rect: WorkbenchRect;
   /** Short name of the spot ("Signal Grid", "Dock left", "Top right"). */
@@ -301,7 +304,7 @@ export function placementKeyAction(state: WorkbenchPlacementState, key: string, 
       return focusAt(nextSpotIndex(spots.length, index >= 0 ? index : null, shift));
     case 'Enter':
     case ' ':
-      if (active) return { type: 'commit' };
+      if (active) return active.invalid ? null : { type: 'commit' };
       return focusAt(nextSpotIndex(spots.length, null, false));
     case 'ArrowLeft':
     case 'ArrowRight':
@@ -320,6 +323,12 @@ export function placementKeyAction(state: WorkbenchPlacementState, key: string, 
         const at = navSpots.findIndex((spot) => spot.id === active.id) + (later ? 1 : -1);
         const next = navSpots[Math.max(0, Math.min(navSpots.length - 1, at))];
         return { type: 'focus', spotId: next.id, zone: 'center', insert: null };
+      }
+      if (active.kind === 'cell' && active.cell) {
+        const dr = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0;
+        const dc = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
+        const next = spots.find((spot) => spot.kind === 'cell' && spot.cell?.row === active.cell!.row + dr && spot.cell?.col === active.cell!.col + dc);
+        return next ? { type: 'focus', spotId: next.id, zone: 'center', insert: null } : null;
       }
       return null;
     }
@@ -343,6 +352,11 @@ export function applyPlacementKey(state: WorkbenchPlacementState, action: Placem
   }
 }
 
+/** The spot under a POINTER (client rect hit); undefined when the pointer is off every spot. */
+export function spotAtPointer(spots: readonly PlacementSpot[], at: WorkbenchPointer): PlacementSpot | undefined {
+  return spots.find((spot) => rectContainsPointer(spot.rect, at));
+}
+
 /** Centre of a rect (the synthetic pointer a keyboard-chosen spot previews at). */
 export function rectCenter(rect: WorkbenchRect): WorkbenchPointer {
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
@@ -350,6 +364,7 @@ export function rectCenter(rect: WorkbenchRect): WorkbenchPointer {
 
 /** A spot's highlight label for the keyboard state: "Split right · Signal Grid". */
 export function describeSpot(spot: PlacementSpot, zone: DockZone = 'center'): string {
+  if (spot.kind === 'cell') return spot.invalid ? `${spot.label} (occupied)` : spot.label;
   if (spot.kind === 'stack') {
     if (spot.small || zone === 'center') return `Add as tab · ${spot.label}`;
     return `Split ${zone} · ${spot.label}`;

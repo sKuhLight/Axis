@@ -18,6 +18,7 @@
 
 import type { WorkbenchMenuItem } from '../workbench';
 import { BE_PRESETS, BE_SPEC, FIXED_PAGE, pageInText, pageLabel, type BeSizeLabel, type BeView } from './boardModel';
+import { eqStyleRows, type EqTileStyle } from './eqTileStyle';
 import type { BeCtl } from './catalog';
 
 export const VIEW_NAME: Readonly<Record<BeView, string>> = {
@@ -66,6 +67,8 @@ export interface ControlMenuState {
   fixedCols?: number | null;
   /** Pages that already hold the control's key (Move to page refuses them). */
   pagesWithKey: ReadonlySet<string>;
+  /** The item's EQ render style when it is an eq tile (its View menu then offers the four styles). */
+  eqStyle?: EqTileStyle;
   /** Layout changes are offered (Arrange is allowed on this device class). */
   canLayout: boolean;
   /** The workbench pin targets (`buildAxisPinMenuItems`); null without a workbench or for a control that
@@ -88,6 +91,8 @@ export interface ControlMenuActions {
   pinNewTab(): void;
   modifier(): void;
   view(view: BeView): void;
+  /** Set an eq tile's render style (its View menu's Style section). */
+  eqStyle(style: EqTileStyle): void;
   size(w: number, h: number): void;
   move(page: string): void;
   swipe(): void;
@@ -106,8 +111,26 @@ const noop = () => {};
 
 // ── rows shared with the Arrange bar's "⋯" (arrangeBar.ts) ──
 
-/** "View ▸": the views of a control's kind as radio rows (the current one does nothing). */
-export function viewSubmenu(view: BeView, views: readonly BeView[], pick: (v: BeView) => void, c: RowClass): WorkbenchMenuItem {
+/** "View ▸": the views of a control's kind as radio rows (the current one does nothing). An eq tile adds its
+ *  render styles (curve / curve + faders / faders / knobs) below the views. */
+export function viewSubmenu(
+  view: BeView,
+  views: readonly BeView[],
+  pick: (v: BeView) => void,
+  c: RowClass,
+  style?: { current: EqTileStyle; pick: (style: EqTileStyle) => void }
+): WorkbenchMenuItem {
+  const items: WorkbenchMenuItem[] = views.map((v) => ({
+    id: `view.${v}`,
+    kind: 'radio' as const,
+    label: VIEW_NAME[v],
+    checked: v === view,
+    className: c('view-opt'),
+    run: () => {
+      if (v !== view) pick(v);
+    }
+  }));
+  if (style) items.push(...eqStyleRows(style.current, style.pick, c));
   return {
     id: 'view',
     kind: 'submenu',
@@ -115,16 +138,7 @@ export function viewSubmenu(view: BeView, views: readonly BeView[], pick: (v: Be
     hint: VIEW_NAME[view],
     className: c('view'),
     run: noop,
-    items: views.map((v) => ({
-      id: `view.${v}`,
-      kind: 'radio' as const,
-      label: VIEW_NAME[v],
-      checked: v === view,
-      className: c('view-opt'),
-      run: () => {
-        if (v !== view) pick(v);
-      }
-    }))
+    items
   };
 }
 
@@ -185,7 +199,7 @@ export function buildControlMenu(s: ControlMenuState, a: ControlMenuActions): Wo
 
   // ── layout ──
   if (layout && it) {
-    if (s.ctl.views.length > 1) push(viewSubmenu(it.view, s.ctl.views, (v) => a.view(v), cls));
+    if (s.ctl.views.length > 1 || s.eqStyle) push(viewSubmenu(it.view, s.ctl.views, (v) => a.view(v), cls, s.eqStyle ? { current: s.eqStyle, pick: (style) => a.eqStyle(style) } : undefined));
     if (s.ctl.kind === 'meter') {
       const horizontal = it.w > it.h;
       const short = Math.min(it.w, it.h, 4);

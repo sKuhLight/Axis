@@ -36,8 +36,91 @@ describe('Axis Workbench persistence helpers', () => {
     expect(axisWorkbenchRev()).toBe(beforeRev + 1);
   });
 
-  it('repairs malformed remote documents before applying them', () => {
-    axisWorkbenchApplyRemote({ schemaVersion: 1, activeProfileId: 'missing', profiles: {}, layouts: {} });
+  it('migrates an axis.divider widget into a board divider on load (idempotent)', () => {
+    const base = createAxisWorkbenchDefaultDocument();
+    base.layouts['axis.layout.default']!.widgets['axis.divider.1'] = {
+      id: 'axis.divider.1',
+      type: 'axis.divider',
+      zone: 'panel:axis.customPanel',
+      order: 0,
+      size: 'default',
+      state: { orientation: 'h', label: 'Lead' }
+    };
+    const once = normalizeAxisWorkbenchDocument(JSON.parse(JSON.stringify(base)));
+    const twice = normalizeAxisWorkbenchDocument(JSON.parse(JSON.stringify(once)));
+    const layout = once.layouts['axis.layout.default']!;
+    // the widget is gone; the panel's board holds the divider with its label
+    expect(layout.widgets['axis.divider.1']).toBeUndefined();
+    const panel = layout.panels['axis.customPanel']!;
+    const board = panel.state?.board as { boards: Record<string, { id: string; kind?: string; label?: string }[]> };
+    expect(board.boards['Page 1']!.find((it) => it.id === 'axis.divider.1')).toMatchObject({ kind: 'hdiv', label: 'Lead' });
+    // and a second load changes nothing
+    expect(twice).toEqual(once);
+  });
+
+  it('migrates an axis.blockFavorite widget into a board action item on load (idempotent)', () => {
+    const base = createAxisWorkbenchDefaultDocument();
+    base.layouts['axis.layout.default']!.widgets['axis.favorite.1'] = {
+      id: 'axis.favorite.1',
+      type: 'axis.blockFavorite',
+      zone: 'panel:axis.customPanel',
+      order: 0,
+      size: 'default',
+      state: { slug: 'amp', instance: 2, label: 'Amp 2' }
+    };
+    const once = normalizeAxisWorkbenchDocument(JSON.parse(JSON.stringify(base)));
+    const twice = normalizeAxisWorkbenchDocument(JSON.parse(JSON.stringify(once)));
+    const layout = once.layouts['axis.layout.default']!;
+    expect(layout.widgets['axis.favorite.1']).toBeUndefined();
+    const panel = layout.panels['axis.customPanel']!;
+    const board = panel.state?.board as { boards: Record<string, { key: string; view?: string }[]> };
+    expect(board.boards['Page 1']!.find((it) => it.key === 'samp#2')).toMatchObject({ view: 'action' });
+    expect((panel.state?.actions as Record<string, unknown>)['samp#2']).toMatchObject({ slug: 'amp', instance: 2 });
+    expect(twice).toEqual(once);
+  });
+
+  it('migrates an axis.paramControl widget into a pin item on load (eid fallback, idempotent)', () => {
+    const base = createAxisWorkbenchDefaultDocument();
+    base.layouts['axis.layout.default']!.widgets['axis.param.100.0'] = {
+      id: 'axis.param.100.0',
+      type: 'axis.paramControl',
+      zone: 'panel:axis.customPanel',
+      order: 0,
+      size: 'default',
+      binding: { kind: 'axis.paramControl', version: 1, target: { effectId: 100, paramId: 0, block: 'Amp 1', param: 'Gain', label: 'Gain' } },
+      state: { block: 'Amp 1', label: 'Gain', color: '#d98a2b' }
+    };
+    const once = normalizeAxisWorkbenchDocument(JSON.parse(JSON.stringify(base)));
+    const twice = normalizeAxisWorkbenchDocument(JSON.parse(JSON.stringify(once)));
+    const layout = once.layouts['axis.layout.default']!;
+    expect(layout.widgets['axis.param.100.0']).toBeUndefined();
+    const board = layout.panels['axis.customPanel']!.state?.board as { boards: Record<string, { id: string; key: string; effectId?: number; paramId?: number; view?: string }[]> };
+    const item = board.boards['Page 1']!.find((it) => it.id === 'pin:eid:100:0');
+    expect(item).toMatchObject({ key: 'keid:100:0', view: 'knob', effectId: 100, paramId: 0 });
+    expect(twice).toEqual(once);
+    // a second load keeps the pin's identity (and does not re-add the widget)
+    expect(twice.layouts['axis.layout.default']!.widgets['axis.param.100.0']).toBeUndefined();
+  });
+
+  it('a panel board survives a remote (JSON) round-trip unchanged', () => {
+    const base = createAxisWorkbenchDefaultDocument();
+    base.layouts['axis.layout.default']!.widgets['axis.param.200.1'] = {
+      id: 'axis.param.200.1',
+      type: 'axis.paramControl',
+      zone: 'panel:axis.customPanel',
+      order: 0,
+      size: 'default',
+      binding: { kind: 'axis.paramControl', version: 1, target: { effectId: 200, paramId: 1, block: 'Drive 1', param: 'Level', label: 'Level' } },
+      state: { block: 'Drive 1', label: 'Level' }
+    };
+    const local = normalizeAxisWorkbenchDocument(JSON.parse(JSON.stringify(base)));
+    const board = local.layouts['axis.layout.default']!.panels['axis.customPanel']!.state!.board;
+    // the cloud copy is just the same document JSON: what the panel wrote is what comes back
+    const remote = normalizeAxisWorkbenchDocument(JSON.parse(JSON.stringify(local)));
+    expect(remote.layouts['axis.layout.default']!.panels['axis.customPanel']!.state!.board).toEqual(board);
+  });
+
+  it('repairs malformed remote documents before applying them', () => {    axisWorkbenchApplyRemote({ schemaVersion: 1, activeProfileId: 'missing', profiles: {}, layouts: {} });
 
     expect(axisWorkbenchDoc().metadata?.app).toBe('axis');
     expect(axisWorkbenchController.document.profiles['axis.profile.desktop']).toBeDefined();

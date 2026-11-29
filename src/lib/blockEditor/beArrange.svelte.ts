@@ -35,6 +35,7 @@ import {
   rotateDivider,
   setDividerLabel,
   setFixedCols,
+  setEqStyle,
   setView,
   sizeItem,
   tidy,
@@ -45,6 +46,7 @@ import {
   type BeOpResult,
   type BeView
 } from './boardModel';
+import type { EqTileStyle } from './eqTileStyle';
 import { dropCell, DRAG_START_PX, grabCell, onDrawnItems, resizeBy } from './boardView';
 import {
   aimedAtEditor,
@@ -69,6 +71,26 @@ import type { BeState } from './beState.svelte';
 import type { BeCtl } from './catalog';
 
 export type ArrangeTone = 'ok' | 'info' | 'bad';
+
+/** Grouped Arrange (the Quick Controls panel's "Group by block", M16): the board's groups are real items, so
+ *  the engine only asks where a control may go and how a group divider's drag moves its whole band. */
+export interface ArrangeGroups {
+  /** The allowed (x, y) of a moving / resizing control, or null when it would leave its band (a band with no
+   *  room left answers the control's own cell: a no-op, not a refusal). */
+  clamp(board: BeBoard, id: string, x: number, y: number, w: number, h: number): { x: number; y: number } | null;
+  /** The block key of an auto group divider; null for every other item (a user divider included). */
+  groupOf(item: BeItem): string | null;
+  /** The board with a dragged auto divider's whole group moved to the row it was dropped on. */
+  moveGroup(board: BeBoard, id: string, y: number): BeBoard;
+  /** Does the result of a size / view preset stay inside the item's band? (the presets resolve collisions
+   *  over the whole page, so they must be checked like a drag) */
+  stays?(board: BeBoard, id: string, next: BeBoard): boolean;
+  /** A user divider may not land on a block band's first row (it would leave that band one row tall); the
+   *  allowed row, or null to refuse. */
+  dividerRow?(board: BeBoard, id: string, y: number): number | null;
+  /** The row a dragged auto divider's band will actually commit on (the ghost line follows it). */
+  dropY?(board: BeBoard, id: string, y: number): number;
+}
 
 /** What the arrange controller needs from the surface around it. */
 export interface ArrangeEnv {
@@ -95,6 +117,8 @@ export interface ArrangeEnv {
   toast(text: string, tone: ArrangeTone): void;
   /** Leave Arrange (Escape). */
   leave(): void;
+  /** A grouped board (the Quick Controls panel's "Group by block"); absent = a free board. */
+  groups?: ArrangeGroups;
 }
 
 type MoveGesture = { kind: 'move'; id: string; fromPage: string; w: number; h: number; grab: { cx: number; cy: number }; sx: number; sy: number; started: boolean };
@@ -142,9 +166,13 @@ export class BeArrange {
     this.#env = env;
   }
 
-  /** A drag or resize is running (the frozen cell stays meanwhile; undo waits). */
+  /** A drag or resize is running (the frozen cell stays meanwhile; undo waits). Read through the public
+   *  gesture fields (`drag` / `resizing` / `sizingFixed`), which this class sets and clears together with the
+   *  private gesture objects — never off those directly: they are not `$state`, so an effect that bailed out
+   *  on `busy` would never be woken by the end of the gesture. `drag` is only set once a press crossed the
+   *  drag threshold, so a plain click (a press with no move) is not busy. */
   get busy(): boolean {
-    return !!this.#g?.started || !!this.#rz || !!this.#fx;
+    return this.drag !== null || this.resizing !== null || this.sizingFixed;
   }
 
   /** The page (or the fixed area) the bar's tools and the library act on. */
@@ -224,17 +252,36 @@ export class BeArrange {
 
   view(v: BeView, id: string | null = this.sel): void {
     if (!id) return;
-    const r = this.run((d) => setView(d, id, v));
-    if (r?.ok && r.moved) this.#env.toast('Moved to the next free spot to fit', 'info');
-    else if (r && !r.ok && r.reason === 'bounds') this.#env.toast('The fixed area is too narrow for that view', 'bad');
+    const b = this.#env.be.board;
+    const f = b ? locate(b, id) : null;
+    if (!b || !f) return;
+    const r = this.#drawn(b, (d) => setView(d, id, v));
+    if (r.ok && r.board !== b && this.#env.groups?.stays && !this.#env.groups.stays(b, id, r.board)) {
+      this.#env.toast('That view would leave its block — move it into the block first', 'bad');
+      return;
+    }
+    this.commit(r);
+    if (r.ok && r.moved) this.#env.toast('Moved to the next free spot to fit', 'info');
+    else if (!r.ok && r.reason === 'bounds') this.#env.toast('The fixed area is too narrow for that view', 'bad');
+  }
+
+  /** An eq tile's render style (M10 H): same footprint, no move, undoable like any board edit. */
+  eqStyle(style: EqTileStyle, id: string | null = this.sel): void {
+    if (!id) return;
+    this.run((d) => setEqStyle(d, id, style));
   }
 
   size(w: number, h: number, id: string | null = this.sel): void {
     const b = this.#env.be.board;
     const f = b && id ? locate(b, id) : null;
-    if (!f || !id) return;
-    const r = this.run((d) => sizeItem(d, id, w, h), [f.page]);
-    if (r?.ok && r.moved) this.#env.toast('Moved to the nearest free spot to fit', 'info');
+    if (!f || !id || !b) return;
+    const r = this.#drawn(b, (d) => sizeItem(d, id, w, h));
+    if (r.ok && r.board !== b && this.#env.groups?.stays && !this.#env.groups.stays(b, id, r.board)) {
+      this.#env.toast('That size would leave its block — move it into the block first', 'bad');
+      return;
+    }
+    this.commit(r, [f.page]);
+    if (r.ok && r.moved) this.#env.toast('Moved to the nearest free spot to fit', 'info');
   }
 
   /** The control menu's "Move to page ▸": the first free spot of the other page (a page that already holds
@@ -554,10 +601,33 @@ export class BeArrange {
       if (moved.kind === 'hdiv') y = pick((py - hit.top) / z / st, hit.rows);
       else x = pick((px - hit.left) / z / st, Math.max(0, hit.cols - 1));
     }
+    const groups = this.#env.groups;
+    const movedId = m.kind === 'move' ? m.id : null;
+    // A grouped control is clamped to its band; the clamp's answer (never the raw cell) is what the ghost
+    // shows AND what the drop commits, so a degenerate band lands as a no-op instead of elsewhere.
+    let refusedRow = false;
+    if (groups && movedId && moved && !isDivider(moved)) {
+      const clamped = groups.clamp(b, movedId, x, y, size.w, size.h);
+      if (!clamped) refusedRow = true;
+      else {
+        x = clamped.x;
+        y = clamped.y;
+      }
+    }
+    // a user divider may not split a block band down to its first row (a one-row band would freeze a
+    // two-row control); the auto group divider drags its whole band, so it is exempt
+    if (groups?.dividerRow && moved && isDivider(moved) && moved.kind === 'hdiv' && !moved.group) {
+      const row = groups.dividerRow(b, moved.id, y);
+      if (row == null) refusedRow = true;
+      else y = row;
+    }
+    // the band a group divider commits at (the ghost line is the moved band's own line)
+    if (groups?.dropY && moved && isDivider(moved) && moved.group) y = groups.dropY(b, moved.id, y);
     const valid =
-      m.kind === 'move'
+      !refusedRow &&
+      (m.kind === 'move'
         ? this.#drawn(b, (dd) => moveItem(dd, m.id, page, x, y)).ok
-        : this.#drawn(b, (dd) => libraryAdd(dd, page, { key: m.key, view: m.view }, { x, y }, () => '~probe')).ok;
+        : this.#drawn(b, (dd) => libraryAdd(dd, page, { key: m.key, view: m.view }, { x, y }, () => '~probe')).ok);
     return { page, x, y, w: Math.min(size.w, hit.cols), h: size.h, valid };
   }
 
@@ -600,7 +670,10 @@ export class BeArrange {
       if (!b || !f) return;
       const s = resizeBy({ w: rz.ow, h: rz.oh }, e.clientX - rz.sx, e.clientY - rz.sy, rz.step, rz.z);
       const id = rz.id;
-      const r = this.#drawn(b, (d) => resizeItem(d, id, Math.min(s.w, pageCols(b, f.page) - f.item.x), s.h));
+      const w = Math.min(s.w, pageCols(b, f.page) - f.item.x);
+      const groups = this.#env.groups;
+      if (groups && !isDivider(f.item) && !groups.clamp(b, id, f.item.x, f.item.y, w, s.h)) return;
+      const r = this.#drawn(b, (d) => resizeItem(d, id, w, s.h));
       if (r.ok && r.board !== b) {
         be.preview(r.board);
         rz.changed = true;
@@ -621,8 +694,17 @@ export class BeArrange {
         if (t?.valid) {
           if (m.kind === 'move') {
             const id = m.id;
-            const r = this.run((d) => moveItem(d, id, t.page, t.x, t.y), [m.fromPage, t.page]);
-            if (r?.ok && t.page !== m.fromPage && (m.fromPage === FIXED_PAGE || t.page === FIXED_PAGE)) this.#pick(id, t.page);
+            const groups = this.#env.groups;
+            const b = this.#env.be.board;
+            const f = b ? locate(b, id) : null;
+            const groupKey = groups && f ? groups.groupOf(f.item) : null;
+            if (groups && groupKey) {
+              // a group divider drags its whole band (that is how groups are sorted)
+              this.run((d) => ({ ok: true, board: groups.moveGroup(d, id, t.y) }));
+            } else {
+              const r = this.run((d) => moveItem(d, id, t.page, t.x, t.y), [m.fromPage, t.page]);
+              if (r?.ok && t.page !== m.fromPage && (m.fromPage === FIXED_PAGE || t.page === FIXED_PAGE)) this.#pick(id, t.page);
+            }
           } else this.add(m.key, { x: t.x, y: t.y }, t.page);
         }
       }

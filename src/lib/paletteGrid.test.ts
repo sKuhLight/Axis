@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { paletteGridRows, paletteRowMove } from './paletteGrid';
+import { paletteGridRows, paletteKeyAction, paletteRowMove } from './paletteGrid';
 
 describe('paletteGridRows', () => {
   it('chunks by columns, restarting a row after a full-width row', () => {
@@ -47,5 +47,28 @@ describe('paletteRowMove', () => {
     expect(paletteRowMove(0, 0, 4, 'ArrowDown', [2])).toBe(0);
     // Rows [0, 1] · [2] · [3, 4]: the last card, one row up.
     expect(paletteRowMove(99, 5, 2, 'ArrowUp', [3])).toBe(2);
+  });
+});
+
+describe('paletteKeyAction', () => {
+  it('moves on ↑↓ (row rule), on ←→ only while the search is empty and the grid is wide', () => {
+    expect(paletteKeyAction('ArrowDown', 0, 9, 3, '')).toEqual({ type: 'move', hi: 3 });
+    expect(paletteKeyAction('ArrowUp', 5, 9, 3, '')).toEqual({ type: 'move', hi: 2 });
+    expect(paletteKeyAction('ArrowDown', 6, 9, 3, '')).toEqual({ type: 'move', hi: 8 }); // clamped to the last item
+    expect(paletteKeyAction('ArrowRight', 2, 9, 3, '')).toEqual({ type: 'move', hi: 3 });
+    expect(paletteKeyAction('ArrowLeft', 0, 9, 3, '')).toEqual({ type: 'move', hi: 0 });
+    // typing narrows the grid: ←→ leave the search field's own caret alone
+    expect(paletteKeyAction('ArrowRight', 2, 9, 3, 'amp')).toBeNull();
+    expect(paletteKeyAction('ArrowRight', 2, 9, 1, '')).toBeNull();
+  });
+
+  it('picks with Enter (clamped) and closes on Escape; an empty list cannot be picked', () => {
+    expect(paletteKeyAction('Enter', 4, 9, 3, '')).toEqual({ type: 'pick', hi: 4 });
+    expect(paletteKeyAction('Enter', 99, 3, 1, '')).toEqual({ type: 'pick', hi: 2 });
+    expect(paletteKeyAction('Enter', 0, 0, 3, '')).toBeNull();
+    expect(paletteKeyAction('Escape', 0, 9, 3, '')).toEqual({ type: 'close' });
+    // every other key is the field's own
+    expect(paletteKeyAction('a', 0, 9, 3, '')).toBeNull();
+    expect(paletteKeyAction('Tab', 0, 9, 3, '')).toBeNull();
   });
 });

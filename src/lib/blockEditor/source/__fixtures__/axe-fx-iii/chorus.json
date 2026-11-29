@@ -1,0 +1,2075 @@
+{
+  "_meta": {
+    "codecVersion": "0.4.3",
+    "familyRevision": "2c1d37e8855bb33f",
+    "schema": 1,
+    "resolver": 1,
+    "case": "axe-fx-iii/chorus",
+    "firmware": null
+  },
+  "block": "Chorus",
+  "blockState": {
+    "bypassMode": {
+      "options": [
+        {
+          "label": "THRU",
+          "muting": false,
+          "value": 0
+        },
+        {
+          "label": "MUTE FX OUT",
+          "muting": false,
+          "value": 1
+        },
+        {
+          "label": "MUTE OUT",
+          "muting": true,
+          "value": 2
+        }
+      ],
+      "paramId": 13,
+      "value": 0
+    },
+    "sceneIgnore": {
+      "paramId": 28,
+      "supported": true,
+      "value": 0
+    }
+  },
+  "enums": [
+    {
+      "id": 3,
+      "name": "Tempo 1",
+      "options": [
+        {
+          "label": "NONE ",
+          "value": 0
+        },
+        {
+          "label": "1/64 TRIP",
+          "value": 1
+        },
+        {
+          "label": "1/64",
+          "value": 2
+        },
+        {
+          "label": "1/64 DOT",
+          "value": 3
+        },
+        {
+          "label": "1/32 TRIP",
+          "value": 4
+        },
+        {
+          "label": "1/32",
+          "value": 5
+        },
+        {
+          "label": "1/32 DOT",
+          "value": 6
+        },
+        {
+          "label": "1/16 TRIP",
+          "value": 7
+        },
+        {
+          "label": "1/16",
+          "value": 8
+        },
+        {
+          "label": "1/16 DOT",
+          "value": 9
+        },
+        {
+          "label": "1/8 TRIP",
+          "value": 10
+        },
+        {
+          "label": "1/8",
+          "value": 11
+        },
+        {
+          "label": "1/8 DOT",
+          "value": 12
+        },
+        {
+          "label": "1/4 TRIP",
+          "value": 13
+        },
+        {
+          "label": "1/4",
+          "value": 14
+        },
+        {
+          "label": "1/4 DOT",
+          "value": 15
+        },
+        {
+          "label": "1/2 TRIP",
+          "value": 16
+        },
+        {
+          "label": "1/2",
+          "value": 17
+        },
+        {
+          "label": "1/2 DOT",
+          "value": 18
+        },
+        {
+          "label": "1 TRIP",
+          "value": 19
+        },
+        {
+          "label": "1",
+          "value": 20
+        },
+        {
+          "label": "1 DOT",
+          "value": 21
+        },
+        {
+          "label": "2",
+          "value": 22
+        },
+        {
+          "label": "3",
+          "value": 23
+        },
+        {
+          "label": "4",
+          "value": 24
+        },
+        {
+          "label": "4/3",
+          "value": 25
+        },
+        {
+          "label": "5/4",
+          "value": 26
+        },
+        {
+          "label": "5/64",
+          "value": 27
+        },
+        {
+          "label": "7/64",
+          "value": 28
+        },
+        {
+          "label": "9/64",
+          "value": 29
+        },
+        {
+          "label": "10/64 (5/32)",
+          "value": 30
+        },
+        {
+          "label": "11/64",
+          "value": 31
+        },
+        {
+          "label": "13/64",
+          "value": 32
+        },
+        {
+          "label": "14/64 (7/32)",
+          "value": 33
+        },
+        {
+          "label": "15/64",
+          "value": 34
+        },
+        {
+          "label": "17/64",
+          "value": 35
+        },
+        {
+          "label": "18/64 (9/32)",
+          "value": 36
+        },
+        {
+          "label": "19/64",
+          "value": 37
+        },
+        {
+          "label": "20/64 (5/16)",
+          "value": 38
+        },
+        {
+          "label": "21/64",
+          "value": 39
+        },
+        {
+          "label": "22/64 (11/32)",
+          "value": 40
+        },
+        {
+          "label": "23/64",
+          "value": 41
+        },
+        {
+          "label": "25/64",
+          "value": 42
+        },
+        {
+          "label": "26/64 (13/32)",
+          "value": 43
+        },
+        {
+          "label": "27/64",
+          "value": 44
+        },
+        {
+          "label": "28/64 (7/16)",
+          "value": 45
+        },
+        {
+          "label": "29/64",
+          "value": 46
+        },
+        {
+          "label": "30/64 (15/32)",
+          "value": 47
+        },
+        {
+          "label": "31/64",
+          "value": 48
+        },
+        {
+          "label": "33/64",
+          "value": 49
+        },
+        {
+          "label": "34/64 (17/32)",
+          "value": 50
+        },
+        {
+          "label": "35/64",
+          "value": 51
+        },
+        {
+          "label": "36/64 (9/16)",
+          "value": 52
+        },
+        {
+          "label": "37/64",
+          "value": 53
+        },
+        {
+          "label": "38/64 (19/32)",
+          "value": 54
+        },
+        {
+          "label": "39/64",
+          "value": 55
+        },
+        {
+          "label": "40/64 (5/8)",
+          "value": 56
+        },
+        {
+          "label": "41/64",
+          "value": 57
+        },
+        {
+          "label": "42/64 (21/32)",
+          "value": 58
+        },
+        {
+          "label": "43/64",
+          "value": 59
+        },
+        {
+          "label": "44/64 (11/16)",
+          "value": 60
+        },
+        {
+          "label": "45/64",
+          "value": 61
+        },
+        {
+          "label": "46/64 (23/32)",
+          "value": 62
+        },
+        {
+          "label": "47/64",
+          "value": 63
+        },
+        {
+          "label": "49/64",
+          "value": 64
+        },
+        {
+          "label": "50/64 (25/32)",
+          "value": 65
+        },
+        {
+          "label": "51/64",
+          "value": 66
+        },
+        {
+          "label": "52/64 (13/16)",
+          "value": 67
+        },
+        {
+          "label": "53/64",
+          "value": 68
+        },
+        {
+          "label": "54/64 (27/32)",
+          "value": 69
+        },
+        {
+          "label": "55/64",
+          "value": 70
+        },
+        {
+          "label": "56/64 (7/8)",
+          "value": 71
+        },
+        {
+          "label": "57/64",
+          "value": 72
+        },
+        {
+          "label": "58/64 (29/32)",
+          "value": 73
+        },
+        {
+          "label": "59/64",
+          "value": 74
+        },
+        {
+          "label": "60/64 (15/16)",
+          "value": 75
+        },
+        {
+          "label": "61/64",
+          "value": 76
+        },
+        {
+          "label": "62/64 (31/32)",
+          "value": 77
+        },
+        {
+          "label": "63/64",
+          "value": 78
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 8,
+      "name": "LFO Type",
+      "options": [
+        {
+          "label": "SINE",
+          "value": 0
+        },
+        {
+          "label": "TRIANGLE",
+          "value": 1
+        },
+        {
+          "label": "SQUARE",
+          "value": 2
+        },
+        {
+          "label": "SAW UP",
+          "value": 3
+        },
+        {
+          "label": "SAW DOWN",
+          "value": 4
+        },
+        {
+          "label": "RANDOM",
+          "value": 5
+        },
+        {
+          "label": "LOG",
+          "value": 6
+        },
+        {
+          "label": "EXP",
+          "value": 7
+        },
+        {
+          "label": "TRAPEZOID",
+          "value": 8
+        },
+        {
+          "label": "ASTABLE",
+          "value": 9
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 9,
+      "name": "Auto Depth",
+      "options": [
+        {
+          "label": "OFF",
+          "value": 0
+        },
+        {
+          "label": "LOW",
+          "value": 1
+        },
+        {
+          "label": "HIGH",
+          "value": 2
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 13,
+      "name": "Bypass Mode",
+      "options": [
+        {
+          "label": "THRU",
+          "value": 0
+        },
+        {
+          "label": "MUTE FX OUT",
+          "value": 1
+        },
+        {
+          "label": "MUTE OUT",
+          "value": 2
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 14,
+      "name": "GLOBALMIX",
+      "options": [
+        {
+          "label": "OFF",
+          "value": 0
+        },
+        {
+          "label": "ON",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 16,
+      "name": "Phase Reverse",
+      "options": [
+        {
+          "label": "NONE",
+          "value": 0
+        },
+        {
+          "label": "RIGHT",
+          "value": 1
+        },
+        {
+          "label": "LEFT",
+          "value": 2
+        },
+        {
+          "label": "BOTH",
+          "value": 3
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 23,
+      "name": "Dimension Mode",
+      "options": [
+        {
+          "label": "OFF",
+          "value": 0
+        },
+        {
+          "label": "LOW",
+          "value": 1
+        },
+        {
+          "label": "MED",
+          "value": 2
+        },
+        {
+          "label": "HIGH",
+          "value": 3
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 27,
+      "name": "Tempo 2",
+      "options": [
+        {
+          "label": "NONE ",
+          "value": 0
+        },
+        {
+          "label": "1/64 TRIP",
+          "value": 1
+        },
+        {
+          "label": "1/64",
+          "value": 2
+        },
+        {
+          "label": "1/64 DOT",
+          "value": 3
+        },
+        {
+          "label": "1/32 TRIP",
+          "value": 4
+        },
+        {
+          "label": "1/32",
+          "value": 5
+        },
+        {
+          "label": "1/32 DOT",
+          "value": 6
+        },
+        {
+          "label": "1/16 TRIP",
+          "value": 7
+        },
+        {
+          "label": "1/16",
+          "value": 8
+        },
+        {
+          "label": "1/16 DOT",
+          "value": 9
+        },
+        {
+          "label": "1/8 TRIP",
+          "value": 10
+        },
+        {
+          "label": "1/8",
+          "value": 11
+        },
+        {
+          "label": "1/8 DOT",
+          "value": 12
+        },
+        {
+          "label": "1/4 TRIP",
+          "value": 13
+        },
+        {
+          "label": "1/4",
+          "value": 14
+        },
+        {
+          "label": "1/4 DOT",
+          "value": 15
+        },
+        {
+          "label": "1/2 TRIP",
+          "value": 16
+        },
+        {
+          "label": "1/2",
+          "value": 17
+        },
+        {
+          "label": "1/2 DOT",
+          "value": 18
+        },
+        {
+          "label": "1 TRIP",
+          "value": 19
+        },
+        {
+          "label": "1",
+          "value": 20
+        },
+        {
+          "label": "1 DOT",
+          "value": 21
+        },
+        {
+          "label": "2",
+          "value": 22
+        },
+        {
+          "label": "3",
+          "value": 23
+        },
+        {
+          "label": "4",
+          "value": 24
+        },
+        {
+          "label": "4/3",
+          "value": 25
+        },
+        {
+          "label": "5/4",
+          "value": 26
+        },
+        {
+          "label": "5/64",
+          "value": 27
+        },
+        {
+          "label": "7/64",
+          "value": 28
+        },
+        {
+          "label": "9/64",
+          "value": 29
+        },
+        {
+          "label": "10/64 (5/32)",
+          "value": 30
+        },
+        {
+          "label": "11/64",
+          "value": 31
+        },
+        {
+          "label": "13/64",
+          "value": 32
+        },
+        {
+          "label": "14/64 (7/32)",
+          "value": 33
+        },
+        {
+          "label": "15/64",
+          "value": 34
+        },
+        {
+          "label": "17/64",
+          "value": 35
+        },
+        {
+          "label": "18/64 (9/32)",
+          "value": 36
+        },
+        {
+          "label": "19/64",
+          "value": 37
+        },
+        {
+          "label": "20/64 (5/16)",
+          "value": 38
+        },
+        {
+          "label": "21/64",
+          "value": 39
+        },
+        {
+          "label": "22/64 (11/32)",
+          "value": 40
+        },
+        {
+          "label": "23/64",
+          "value": 41
+        },
+        {
+          "label": "25/64",
+          "value": 42
+        },
+        {
+          "label": "26/64 (13/32)",
+          "value": 43
+        },
+        {
+          "label": "27/64",
+          "value": 44
+        },
+        {
+          "label": "28/64 (7/16)",
+          "value": 45
+        },
+        {
+          "label": "29/64",
+          "value": 46
+        },
+        {
+          "label": "30/64 (15/32)",
+          "value": 47
+        },
+        {
+          "label": "31/64",
+          "value": 48
+        },
+        {
+          "label": "33/64",
+          "value": 49
+        },
+        {
+          "label": "34/64 (17/32)",
+          "value": 50
+        },
+        {
+          "label": "35/64",
+          "value": 51
+        },
+        {
+          "label": "36/64 (9/16)",
+          "value": 52
+        },
+        {
+          "label": "37/64",
+          "value": 53
+        },
+        {
+          "label": "38/64 (19/32)",
+          "value": 54
+        },
+        {
+          "label": "39/64",
+          "value": 55
+        },
+        {
+          "label": "40/64 (5/8)",
+          "value": 56
+        },
+        {
+          "label": "41/64",
+          "value": 57
+        },
+        {
+          "label": "42/64 (21/32)",
+          "value": 58
+        },
+        {
+          "label": "43/64",
+          "value": 59
+        },
+        {
+          "label": "44/64 (11/16)",
+          "value": 60
+        },
+        {
+          "label": "45/64",
+          "value": 61
+        },
+        {
+          "label": "46/64 (23/32)",
+          "value": 62
+        },
+        {
+          "label": "47/64",
+          "value": 63
+        },
+        {
+          "label": "49/64",
+          "value": 64
+        },
+        {
+          "label": "50/64 (25/32)",
+          "value": 65
+        },
+        {
+          "label": "51/64",
+          "value": 66
+        },
+        {
+          "label": "52/64 (13/16)",
+          "value": 67
+        },
+        {
+          "label": "53/64",
+          "value": 68
+        },
+        {
+          "label": "54/64 (27/32)",
+          "value": 69
+        },
+        {
+          "label": "55/64",
+          "value": 70
+        },
+        {
+          "label": "56/64 (7/8)",
+          "value": 71
+        },
+        {
+          "label": "57/64",
+          "value": 72
+        },
+        {
+          "label": "58/64 (29/32)",
+          "value": 73
+        },
+        {
+          "label": "59/64",
+          "value": 74
+        },
+        {
+          "label": "60/64 (15/16)",
+          "value": 75
+        },
+        {
+          "label": "61/64",
+          "value": 76
+        },
+        {
+          "label": "62/64 (31/32)",
+          "value": 77
+        },
+        {
+          "label": "63/64",
+          "value": 78
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 28,
+      "name": "Scene Ignore",
+      "options": [
+        {
+          "label": "OFF",
+          "value": 0
+        },
+        {
+          "label": "ON",
+          "value": 1
+        }
+      ],
+      "value": 0
+    }
+  ],
+  "layout": {
+    "editorName": "Chorus",
+    "family": "CHORUS",
+    "fw": {
+      "gtet": "32,03"
+    },
+    "pages": [
+      {
+        "fixed": {
+          "bypass": "1188,360",
+          "sceneIgnore": "1104,360"
+        },
+        "geometry": {
+          "canvas": {
+            "h": 378,
+            "w": 972,
+            "x": 300,
+            "y": 18
+          },
+          "issues": [],
+          "mixer": {
+            "cols": 3,
+            "divider": {
+              "h": 333,
+              "w": 6,
+              "x": 1002,
+              "y": 42
+            },
+            "dx": 85,
+            "dy": 180,
+            "rows": 2,
+            "x": 1014,
+            "y": 50
+          },
+          "parameters": {
+            "cols": 4,
+            "dx": 85,
+            "dy": 180,
+            "rows": 1,
+            "x": 305,
+            "y": 50
+          },
+          "schema": 1,
+          "status": "complete"
+        },
+        "id": "CHORUS:default~gte32-03:0-basic",
+        "layoutName": "LAYOUT_MIXER3",
+        "name": "Basic",
+        "pageControls": [
+          {
+            "graphKey": "lfo",
+            "label": "Chorus LFO",
+            "oid": "CHORUS:default~gte32-03:0-basic/syn.lfo",
+            "paramId": null,
+            "paramName": null,
+            "rawWidget": "graph_lfo",
+            "synthetic": true,
+            "widget": "graph"
+          }
+        ],
+        "pageNum": 0,
+        "rows": [
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 305,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Rate",
+                "oid": "CHORUS:default~gte32-03:0-basic/p.0.0",
+                "ord": 0,
+                "paramId": 2,
+                "paramName": "CHORUS_RATE",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 390,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Tempo",
+                "oid": "CHORUS:default~gte32-03:0-basic/p.0.1",
+                "ord": 1,
+                "paramId": 3,
+                "paramName": "CHORUS_TEMPO",
+                "rawWidget": "dropdown1",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 475,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Depth",
+                "oid": "CHORUS:default~gte32-03:0-basic/p.0.2",
+                "ord": 2,
+                "paramId": 4,
+                "paramName": "CHORUS_DEPTH",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 3,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "spacer",
+                  "rect": null,
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "",
+                "oid": "CHORUS:default~gte32-03:0-basic/p.0.3",
+                "ord": 3,
+                "paramId": null,
+                "paramName": null,
+                "rawWidget": "spacer",
+                "widget": "spacer"
+              }
+            ],
+            "index": 0,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 1014,
+                    "y": 50
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Mix",
+                "oid": "CHORUS:default~gte32-03:0-basic/m.0.0",
+                "ord": 0,
+                "paramId": 10,
+                "paramName": "CHORUS_MIX",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 1099,
+                    "y": 50
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Level",
+                "oid": "CHORUS:default~gte32-03:0-basic/m.0.1",
+                "ord": 1,
+                "paramId": 11,
+                "paramName": "CHORUS_LEVEL",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 1184,
+                    "y": 50
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Balance",
+                "oid": "CHORUS:default~gte32-03:0-basic/m.0.2",
+                "ord": 2,
+                "paramId": 12,
+                "paramName": "CHORUS_PAN",
+                "rawWidget": "knob",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 1014,
+                    "y": 230
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Stereo\nSpread",
+                "oid": "CHORUS:default~gte32-03:0-basic/m.1.0",
+                "ord": 0,
+                "paramId": 22,
+                "paramName": "CHORUS_SPREAD",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "spacer",
+                  "rect": null,
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "",
+                "oid": "CHORUS:default~gte32-03:0-basic/m.1.1",
+                "ord": 1,
+                "paramId": null,
+                "paramName": null,
+                "rawWidget": "spacer",
+                "widget": "spacer"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": true,
+                  "how": "cursor",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 85,
+                    "w": 83,
+                    "x": 1184,
+                    "y": 230
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Bypass\nMode",
+                "oid": "CHORUS:default~gte32-03:0-basic/m.1.2",
+                "ord": 2,
+                "paramId": 13,
+                "paramName": "CHORUS_BYPASSMODE",
+                "rawWidget": "dropdown1Tight",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1188,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Bypass",
+                "oid": "CHORUS:default~gte32-03:0-basic/m.1.3",
+                "ord": 3,
+                "paramId": 15,
+                "paramName": "CHORUS_BYPASS",
+                "rawWidget": "btnBypass",
+                "widget": "button"
+              },
+              {
+                "fw": {
+                  "gtet": "19,05"
+                },
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1104,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Scene\nIgnore",
+                "oid": "CHORUS:default~gte32-03:0-basic/m.1.4",
+                "ord": 4,
+                "paramId": 28,
+                "paramName": "CHORUS_SCENEIGNORE",
+                "rawWidget": "btnIgnoreScene",
+                "widget": "button"
+              }
+            ],
+            "index": 1,
+            "section": "mixer"
+          }
+        ],
+        "template": {
+          "mixer": {
+            "dx": 85,
+            "dy": 180,
+            "x": 1014,
+            "y": 50
+          },
+          "name": "LAYOUT_MIXER3",
+          "parameters": {
+            "dx": 85,
+            "dy": 180,
+            "x": 305,
+            "y": 50
+          }
+        }
+      },
+      {
+        "fixed": {
+          "bypass": "1188,360",
+          "sceneIgnore": "1104,360"
+        },
+        "geometry": {
+          "canvas": {
+            "h": 378,
+            "w": 972,
+            "x": 300,
+            "y": 18
+          },
+          "issues": [],
+          "mixer": {
+            "cols": 3,
+            "divider": {
+              "h": 333,
+              "w": 6,
+              "x": 1002,
+              "y": 42
+            },
+            "dx": 85,
+            "dy": 180,
+            "rows": 2,
+            "x": 1014,
+            "y": 50
+          },
+          "parameters": {
+            "cols": 8,
+            "dx": 85,
+            "dy": 180,
+            "rows": 2,
+            "x": 305,
+            "y": 50
+          },
+          "schema": 1,
+          "status": "complete"
+        },
+        "id": "CHORUS:default~gte32-03:1-expert",
+        "layoutName": "LAYOUT_MIXER3",
+        "name": "Expert",
+        "pageNum": 1,
+        "rows": [
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 305,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Low Cut",
+                "oid": "CHORUS:default~gte32-03:1-expert/p.0.0",
+                "ord": 0,
+                "paramId": 21,
+                "paramName": "CHORUS_LOWCUT",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 390,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "High Cut",
+                "oid": "CHORUS:default~gte32-03:1-expert/p.0.1",
+                "ord": 1,
+                "paramId": 5,
+                "paramName": "CHORUS_HICUT",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 475,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Drive",
+                "oid": "CHORUS:default~gte32-03:1-expert/p.0.2",
+                "ord": 2,
+                "paramId": 20,
+                "paramName": "CHORUS_DRIVE",
+                "placement": {
+                  "col": 2
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 3,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 560,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Number of Voices",
+                "oid": "CHORUS:default~gte32-03:1-expert/p.0.3",
+                "ord": 3,
+                "paramId": 1,
+                "paramName": "CHORUS_VOICES",
+                "placement": {
+                  "col": 3
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 4,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 645,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Minimum\nDelay",
+                "oid": "CHORUS:default~gte32-03:1-expert/p.0.4",
+                "ord": 4,
+                "paramId": 6,
+                "paramName": "CHORUS_DELAYTIME",
+                "placement": {
+                  "col": 4
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 5,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 730,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Delay Range",
+                "oid": "CHORUS:default~gte32-03:1-expert/p.0.5",
+                "ord": 5,
+                "paramId": 29,
+                "paramName": "CHORUS_DELAYRANGE",
+                "placement": {
+                  "col": 5
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 6,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 815,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "LFO Type",
+                "oid": "CHORUS:default~gte32-03:1-expert/p.0.6",
+                "ord": 6,
+                "paramId": 8,
+                "paramName": "CHORUS_LFOTYPE",
+                "placement": {
+                  "col": 6
+                },
+                "rawWidget": "dropdown1LFO",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 7,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 900,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "LFO Phase",
+                "oid": "CHORUS:default~gte32-03:1-expert/p.0.7",
+                "ord": 7,
+                "paramId": 7,
+                "paramName": "CHORUS_LFOPHASE",
+                "placement": {
+                  "col": 7
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 305,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Phase Reverse",
+                "oid": "CHORUS:default~gte32-03:1-expert/p.1.0",
+                "ord": 0,
+                "paramId": 16,
+                "paramName": "CHORUS_PHASEREV",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "dropdown1",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 390,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Dimension Mode",
+                "oid": "CHORUS:default~gte32-03:1-expert/p.1.1",
+                "ord": 1,
+                "paramId": 23,
+                "paramName": "CHORUS_MODE",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "dropdown1",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 3,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 560,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Width",
+                "oid": "CHORUS:default~gte32-03:1-expert/p.1.2",
+                "ord": 2,
+                "paramId": 17,
+                "paramName": "CHORUS_WIDTH",
+                "placement": {
+                  "col": 3
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 4,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 645,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Auto Depth",
+                "oid": "CHORUS:default~gte32-03:1-expert/p.1.3",
+                "ord": 3,
+                "paramId": 9,
+                "paramName": "CHORUS_AUTO",
+                "placement": {
+                  "col": 4
+                },
+                "rawWidget": "dropdown1",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 5,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 730,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "LFO2 Rate",
+                "oid": "CHORUS:default~gte32-03:1-expert/p.1.4",
+                "ord": 4,
+                "paramId": 18,
+                "paramName": "CHORUS_RATE2",
+                "placement": {
+                  "col": 5
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 6,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 815,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "LFO2 Depth",
+                "oid": "CHORUS:default~gte32-03:1-expert/p.1.5",
+                "ord": 5,
+                "paramId": 19,
+                "paramName": "CHORUS_DEPTH2",
+                "placement": {
+                  "col": 6
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              }
+            ],
+            "index": 1,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 1014,
+                    "y": 50
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Mix",
+                "oid": "CHORUS:default~gte32-03:1-expert/m.0.0",
+                "ord": 0,
+                "paramId": 10,
+                "paramName": "CHORUS_MIX",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 1099,
+                    "y": 50
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Level",
+                "oid": "CHORUS:default~gte32-03:1-expert/m.0.1",
+                "ord": 1,
+                "paramId": 11,
+                "paramName": "CHORUS_LEVEL",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 1184,
+                    "y": 50
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Balance",
+                "oid": "CHORUS:default~gte32-03:1-expert/m.0.2",
+                "ord": 2,
+                "paramId": 12,
+                "paramName": "CHORUS_PAN",
+                "rawWidget": "knob",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 1014,
+                    "y": 230
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Stereo\nSpread",
+                "oid": "CHORUS:default~gte32-03:1-expert/m.1.0",
+                "ord": 0,
+                "paramId": 22,
+                "paramName": "CHORUS_SPREAD",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "spacer",
+                  "rect": null,
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "",
+                "oid": "CHORUS:default~gte32-03:1-expert/m.1.1",
+                "ord": 1,
+                "paramId": null,
+                "paramName": null,
+                "rawWidget": "spacer",
+                "widget": "spacer"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": true,
+                  "how": "cursor",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 85,
+                    "w": 83,
+                    "x": 1184,
+                    "y": 230
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Bypass\nMode",
+                "oid": "CHORUS:default~gte32-03:1-expert/m.1.2",
+                "ord": 2,
+                "paramId": 13,
+                "paramName": "CHORUS_BYPASSMODE",
+                "rawWidget": "dropdown1Tight",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1188,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Bypass",
+                "oid": "CHORUS:default~gte32-03:1-expert/m.1.3",
+                "ord": 3,
+                "paramId": 15,
+                "paramName": "CHORUS_BYPASS",
+                "rawWidget": "btnBypass",
+                "widget": "button"
+              },
+              {
+                "fw": {
+                  "gtet": "19,05"
+                },
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1104,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Scene\nIgnore",
+                "oid": "CHORUS:default~gte32-03:1-expert/m.1.4",
+                "ord": 4,
+                "paramId": 28,
+                "paramName": "CHORUS_SCENEIGNORE",
+                "rawWidget": "btnIgnoreScene",
+                "widget": "button"
+              }
+            ],
+            "index": 1,
+            "section": "mixer"
+          }
+        ],
+        "template": {
+          "mixer": {
+            "dx": 85,
+            "dy": 180,
+            "x": 1014,
+            "y": 50
+          },
+          "name": "LAYOUT_MIXER3",
+          "parameters": {
+            "dx": 85,
+            "dy": 180,
+            "x": 305,
+            "y": 50
+          }
+        }
+      }
+    ],
+    "revision": "04bf16d006ba8a41",
+    "selection": {
+      "firmware": null,
+      "firmwareSource": "newest",
+      "id": "06e2fe98f3948595",
+      "selectors": {
+        "CHORUS_TYPE": 0
+      },
+      "variantName": "Default",
+      "variantValue": null
+    },
+    "source": {
+      "codecVersion": "0.4.3",
+      "device": "axe-fx-iii",
+      "editor": "Axe-Edit III",
+      "editorVersion": "1.14.33",
+      "revision": "2c1d37e8855bb33f",
+      "schema": 1
+    },
+    "variantName": "Default",
+    "variantValue": null
+  },
+  "named": [
+    {
+      "id": 2,
+      "log": true,
+      "max": 10,
+      "min": 0.1,
+      "name": "Rate",
+      "norm": 0,
+      "unit": "Hz",
+      "value": 0.1
+    },
+    {
+      "id": 4,
+      "max": 100,
+      "min": 0,
+      "name": "Depth 1",
+      "norm": 0,
+      "unit": "%",
+      "value": 0
+    },
+    {
+      "id": 5,
+      "log": true,
+      "max": 20000,
+      "min": 200,
+      "name": "High Cut",
+      "norm": 0,
+      "unit": "Hz",
+      "value": 200
+    },
+    {
+      "id": 6,
+      "max": 50,
+      "min": 0.1,
+      "name": "Delay Time",
+      "norm": 0,
+      "unit": "ms",
+      "value": 0.1
+    },
+    {
+      "id": 7,
+      "max": 180,
+      "min": 0,
+      "name": "LFO Phase",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 10,
+      "max": 100,
+      "min": 0,
+      "name": "Mix",
+      "norm": 0,
+      "unit": "%",
+      "value": 0
+    },
+    {
+      "id": 11,
+      "max": 20,
+      "min": -80,
+      "name": "Level",
+      "norm": 0,
+      "unit": "dB",
+      "value": -80
+    },
+    {
+      "id": 12,
+      "max": 100,
+      "min": -100,
+      "name": "Balance",
+      "norm": 0,
+      "unit": "%",
+      "value": -100
+    },
+    {
+      "id": 17,
+      "max": 100,
+      "min": 0,
+      "name": "Width",
+      "norm": 0,
+      "unit": "%",
+      "value": 0
+    },
+    {
+      "id": 18,
+      "log": true,
+      "max": 10,
+      "min": 0.1,
+      "name": "LFO2 Rate",
+      "norm": 0,
+      "value": 0.1
+    },
+    {
+      "id": 19,
+      "max": 100,
+      "min": 0,
+      "name": "LFO2 Depth",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 20,
+      "max": 10,
+      "min": 0,
+      "name": "Drive",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 21,
+      "log": true,
+      "max": 2000,
+      "min": 20,
+      "name": "Low Cut",
+      "norm": 0,
+      "unit": "Hz",
+      "value": 20
+    },
+    {
+      "id": 22,
+      "max": 200,
+      "min": -200,
+      "name": "Stereo Spread",
+      "norm": 0,
+      "value": -200
+    },
+    {
+      "id": 24,
+      "max": 100,
+      "min": 0,
+      "name": "Depth 2",
+      "norm": 0,
+      "unit": "%",
+      "value": 0
+    },
+    {
+      "id": 25,
+      "max": 100,
+      "min": 0,
+      "name": "Center Depth",
+      "norm": 0,
+      "unit": "%",
+      "value": 0
+    },
+    {
+      "id": 26,
+      "max": 100,
+      "min": 0,
+      "name": "Depth 3",
+      "norm": 0,
+      "unit": "%",
+      "value": 0
+    },
+    {
+      "id": 29,
+      "max": 40,
+      "min": 1,
+      "name": "Delay Range",
+      "norm": 0,
+      "value": 1
+    },
+    {
+      "id": 30,
+      "max": 10,
+      "min": 0,
+      "name": "Low",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 31,
+      "max": 10,
+      "min": 0,
+      "name": "EQ",
+      "norm": 0,
+      "value": 0
+    }
+  ],
+  "page": 78,
+  "paramScope": {
+    "extra": [
+      14
+    ],
+    "inactive": [
+      24,
+      25,
+      26,
+      27,
+      30,
+      31
+    ]
+  },
+  "slug": "chorus",
+  "type": {
+    "name": "Digital Mono",
+    "value": 0
+  },
+  "visuals": [
+    {
+      "key": "lfo",
+      "kind": "lfo",
+      "mode": "mod",
+      "roles": {
+        "depth": 4,
+        "phase": 7,
+        "rate": 2,
+        "shape": 8,
+        "tempo": 3
+      },
+      "title": "Chorus LFO"
+    }
+  ]
+}

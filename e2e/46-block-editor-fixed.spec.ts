@@ -31,8 +31,13 @@ const inFixed = (page: Page, key: string) => fixed(page).locator(`[data-be-key="
 const fixedGrid = (page: Page) => fixed(page).locator('[data-be-grid]');
 const keysIn = (l: Locator) => l.locator('[data-be-key]').evaluateAll((els) => els.map((e) => e.getAttribute('data-be-key')));
 const cellOf = (t: Locator) => t.evaluate((e) => ['x', 'y', 'w', 'h'].map((a) => Number(e.getAttribute(`data-be-${a}`))));
-const storedBoard = (page: Page, key = 'axs.be1.Amp.Default.desktop') =>
-  page.evaluate((k) => JSON.parse((JSON.parse(localStorage.getItem('axs.surface.doc') || '{}') as Record<string, string>)[k] ?? 'null'), key) as Promise<{
+/** The stored Default board (device-scoped `be2`; the selection id is a digest, so the key is resolved). */
+const storedBoard = (page: Page, key?: string) =>
+  page.evaluate((k) => {
+    const doc = JSON.parse(localStorage.getItem('axs.surface.doc') || '{}') as Record<string, string>;
+    const resolved = k ?? Object.keys(doc).find((n) => n.startsWith('axs.be2.') && n.endsWith('.Default.desktop')) ?? '';
+    return JSON.parse(doc[resolved] ?? 'null');
+  }, key) as Promise<{
     boards: Record<string, { key?: string }[]>;
     fixed?: { cols: number; items: { key?: string; x: number; y: number }[] };
   } | null>;

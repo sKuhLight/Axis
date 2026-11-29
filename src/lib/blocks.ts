@@ -87,7 +87,11 @@ const NAME2PACK: Record<string, string> = {
   Comp: 'Comp', PEQ: 'Peq', GEQ: 'Geq', MultiTap: 'Multitap', 'Vol/Pan': 'Volume',
   Synth: 'Synth', Megatap: 'Megatap', Gate: 'Gate', RingMod: 'RingMod', MultiComp: 'MultiComp',
   'Ten-Tap': 'TenTap', Resonator: 'Resonator', Looper: 'Looper', 'Plex Delay': 'Plex',
-  Send: 'Send', Return: 'Return', Multiplexer: 'Multiplexer'
+  Send: 'Send', Return: 'Return', Multiplexer: 'Multiplexer',
+  // Quick Build editor labels (M8a join table) -> the same packs, so every card gets its family tint.
+  'Gate Expander': 'Gate', 'Tremolo/Panner': 'Tremolo', 'Ring Modulator': 'RingMod',
+  'Megatap Delay': 'Megatap', 'Ten-Tap Delay': 'TenTap', 'Multiband Comp': 'MultiComp',
+  'Input USB': 'Input'
 };
 /** pack key for the editor, or null if no pack exists (Gate, Ring Mod, …) */
 export function packFor(display: string): string | null {

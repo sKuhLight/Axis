@@ -35,6 +35,8 @@
   // bottom-zone widgets. `side` (default) keeps it in the vertical left rail.
   const navMode = $derived(layout?.navigation.mode ?? 'side');
   const topZones = ['top.left', 'top.center', 'top.right'];
+  // Footer zones: one shared fit group (the wrapper measures the common width).
+  const bottomZones = ['bottom', 'bottom.center', 'bottom.right'];
   // V14c — Rail render rule (design §9): "Rail is visible when navMode==='side'
   // OR rail-zone widgets exist OR edit mode." In `bottom` mode the nav moves to
   // the bottom bar, so the rail must NOT render *for nav* — but any rail-zone
@@ -287,7 +289,13 @@
             <NavigationHost />
           </div>
         {/if}
-        <WidgetZone zone="bottom" fitGap={10} />
+        <!-- The wrapper is the fit group's shared width (fit measures
+             `zoneEl.parentElement`), so the three footer zones size jointly. -->
+        <div class="aw-bottom-zones">
+          <WidgetZone zone="bottom" fitGroup={bottomZones} fitGap={10} />
+          <WidgetZone zone="bottom.center" fitGroup={bottomZones} fitGap={10} />
+          <WidgetZone zone="bottom.right" fitGroup={bottomZones} fitGap={10} />
+        </div>
       </footer>
     </main>
 
@@ -663,9 +671,28 @@
     border-right: 1px solid var(--aw-border);
     overflow: hidden;
   }
-  .aw-bottombar > :global([data-zone='bottom']) {
+  /* Footer widget zones: same left / centre / right shape as the top bar. The
+     wrapper owns the freed width and is the shared fit-group container. */
+  .aw-bottom-zones {
     flex: 1 1 auto;
     min-width: 0;
+    display: grid;
+    align-items: center;
+    gap: 10px;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(0, auto);
+  }
+  .aw-bottom-zones > :global([data-zone='bottom']) {
+    grid-column: 1;
+  }
+  .aw-bottom-zones > :global([data-zone='bottom.center']) {
+    grid-column: 2;
+  }
+  .aw-bottom-zones > :global([data-zone='bottom.right']) {
+    grid-column: 3;
+  }
+  /* An open zone overflow menu renders above the bar; stop the bar clipping it. */
+  .aw-bottombar:has(:global(.overflow-open)) {
+    overflow: visible;
   }
 
   /* V14c — widgets-only rail (bottom-nav mode, rail kept alive only by rail-zone

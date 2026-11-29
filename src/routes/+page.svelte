@@ -12,6 +12,9 @@
   import PresetBrowser from '$lib/PresetBrowser.svelte';
   import FcEditor from '$lib/FcEditor.svelte';
   import CommandPalette from '$lib/CommandPalette.svelte';
+  import QuickBuildFlyout from '$lib/QuickBuildFlyout.svelte';
+  import MetronomeOverlay from '$lib/MetronomeOverlay.svelte';
+  import { quickBuild } from '$lib/quickBuild.svelte';
   import CabPicker from '$lib/CabPicker.svelte';
   import DeviceTools from '$lib/DeviceTools.svelte';
   import ConvertDialog from '$lib/ConvertDialog.svelte';
@@ -39,7 +42,7 @@
   import { notifyReady as otaNotifyReady, checkForUpdate as otaCheck } from '$lib/direct/ota';
   import { isAxisWorkbenchFeatureEnabled } from '$lib/axis-workbench/featureGate';
   import { axisEditorCloseIsVisible } from '$lib/axis-workbench/axisEditorEscape';
-  import { axisWorkbenchController } from '$lib/axis-workbench/axisWorkbenchStore.svelte';
+  import { metronome } from '$lib/metronome.svelte';  import { axisWorkbenchController } from '$lib/axis-workbench/axisWorkbenchStore.svelte';
   import { pollIntervalsFor } from '$lib/pollIntervals';
 
   // In the remote web build, gate the app behind sign-in + relay-connect; start the editor only once the
@@ -106,7 +109,8 @@
         // A branch that handles Escape marks it (preventDefault) so later Escape
         // consumers (e.g. the workbench restoring a maximized panel) leave it be.
         let handled = true;
-        if (editor.tuner.active) editor.toggleTuner();
+        if (metronome.open) metronome.close();
+        else if (editor.tuner.active) editor.toggleTuner();
         else if (history.panelOpen) history.panelOpen = false;
         else if (editor.cabPickerOpen) editor.cabPickerOpen = false;
         else if (editor.paletteOpen) editor.paletteOpen = false;
@@ -172,13 +176,19 @@
       {:else if editor.virtual}
         <VirtualScreen />
       {:else}
-        <SignalGrid />
+        <SignalGrid
+          externalDropPreview={quickBuild.preview}
+          onExternalHover={(cell) => quickBuild.hoverCell(cell?.row ?? -1, cell?.col ?? null)}
+          onExternalDrop={(row, col) => quickBuild.drop(row, col)}
+        />
         <BlockEditor />
       {/if}
       <StatusBar />
     </div>
   {/if}
   <CommandPalette />
+  <QuickBuildFlyout />
+  <MetronomeOverlay />
   <CabPicker />
   <DeviceTools />
   <ConvertDialog />

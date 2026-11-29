@@ -20,8 +20,8 @@ import { notifyMutation } from './syncBus';
 const DOC = 'surface'; // config/surface — the single doc holding the whole control-surface state
 const CACHE = 'axs.surface.doc'; // localStorage cache of that doc (offline / instant host load)
 // keys this module owns: the previous editor's global grid + per-slug meta + boards (read for migration only),
-// plus the Block Editor's `axs.be1.*` boards, `axs.be1meta.*` meta and `axs.be1seed.*` family seeds
-const OWNED = /^(axs\.surface2\.grid|axs\.surface3meta\.|axs\.surface3\.|axs\.be1(?:\.|meta\.|seed\.))/;
+// plus the Block Editor's `axs.be1.*` boards / meta / family seeds and the device-scoped `axs.be2.*` v2 keys
+const OWNED = /^(axs\.surface2\.grid|axs\.surface3meta\.|axs\.surface3\.|axs\.be2(?:\.|meta\.|seed\.)|axs\.be1(?:\.|meta\.|seed\.))/;
 
 function cacheLoad(): Record<string, string> {
   if (typeof localStorage === 'undefined') return {};

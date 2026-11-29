@@ -1,0 +1,3643 @@
+{
+  "_meta": {
+    "codecVersion": "0.4.3",
+    "familyRevision": "bb867ca5352477cd",
+    "schema": 1,
+    "resolver": 1,
+    "case": "fm3/reverb",
+    "firmware": {
+      "major": 12,
+      "minor": 0
+    }
+  },
+  "block": "Reverb",
+  "blockState": {
+    "bypassMode": {
+      "options": [
+        {
+          "label": "THRU",
+          "muting": false,
+          "value": 0
+        },
+        {
+          "label": "MUTE FX OUT",
+          "muting": false,
+          "value": 1
+        },
+        {
+          "label": "MUTE OUT",
+          "muting": true,
+          "value": 2
+        },
+        {
+          "label": "MUTE FX IN",
+          "muting": false,
+          "value": 3
+        },
+        {
+          "label": "MUTE IN",
+          "muting": true,
+          "value": 4
+        }
+      ],
+      "paramId": 16,
+      "value": 0
+    },
+    "sceneIgnore": {
+      "paramId": 51,
+      "supported": true,
+      "value": 0
+    }
+  },
+  "enums": [
+    {
+      "id": 16,
+      "name": "Bypass Mode",
+      "options": [
+        {
+          "label": "THRU",
+          "value": 0
+        },
+        {
+          "label": "MUTE FX OUT",
+          "value": 1
+        },
+        {
+          "label": "MUTE OUT",
+          "value": 2
+        },
+        {
+          "label": "MUTE FX IN",
+          "value": 3
+        },
+        {
+          "label": "MUTE IN",
+          "value": 4
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 43,
+      "name": "Quality",
+      "options": [
+        {
+          "label": "ECONOMY",
+          "value": 0
+        },
+        {
+          "label": "NORMAL",
+          "value": 1
+        },
+        {
+          "label": "HIGH",
+          "value": 2
+        },
+        {
+          "label": "ULTRA-HIGH",
+          "value": 3
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 44,
+      "name": "Stack/Hold",
+      "options": [
+        {
+          "label": "OFF",
+          "value": 0
+        },
+        {
+          "label": "STACK",
+          "value": 1
+        },
+        {
+          "label": "HOLD",
+          "value": 2
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 47,
+      "name": "Input Select",
+      "options": [
+        {
+          "label": "L+R",
+          "value": 0
+        },
+        {
+          "label": "LEFT",
+          "value": 1
+        },
+        {
+          "label": "RIGHT",
+          "value": 2
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 49,
+      "name": "Low Cut Slope",
+      "options": [
+        {
+          "label": "6 dB/OCT",
+          "value": 0
+        },
+        {
+          "label": "12 dB/OCT",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 50,
+      "name": "High Cut Slope",
+      "options": [
+        {
+          "label": "6 dB/OCT",
+          "value": 0
+        },
+        {
+          "label": "12 dB/OCT",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 51,
+      "name": "Scene Ignore",
+      "options": [
+        {
+          "label": "OFF",
+          "value": 0
+        },
+        {
+          "label": "ON",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 52,
+      "name": "Kill Dry",
+      "options": [
+        {
+          "label": "OFF",
+          "value": 0
+        },
+        {
+          "label": "ON",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 57,
+      "name": "Direction",
+      "options": [
+        {
+          "label": "FORWARD",
+          "value": 0
+        },
+        {
+          "label": "REVERSE",
+          "value": 1
+        },
+        {
+          "label": "FOR/REV",
+          "value": 2
+        },
+        {
+          "label": "REV/FOR",
+          "value": 3
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 59,
+      "name": "Position",
+      "options": [
+        {
+          "label": "INPUT",
+          "value": 0
+        },
+        {
+          "label": "MATRIX",
+          "value": 1
+        },
+        {
+          "label": "FEEDBACK",
+          "value": 2
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 62,
+      "name": "Tempo",
+      "options": [
+        {
+          "label": "NONE ",
+          "value": 0
+        },
+        {
+          "label": "1/64 TRIP",
+          "value": 1
+        },
+        {
+          "label": "1/64",
+          "value": 2
+        },
+        {
+          "label": "1/64 DOT",
+          "value": 3
+        },
+        {
+          "label": "1/32 TRIP",
+          "value": 4
+        },
+        {
+          "label": "1/32",
+          "value": 5
+        },
+        {
+          "label": "1/32 DOT",
+          "value": 6
+        },
+        {
+          "label": "1/16 TRIP",
+          "value": 7
+        },
+        {
+          "label": "1/16",
+          "value": 8
+        },
+        {
+          "label": "1/16 DOT",
+          "value": 9
+        },
+        {
+          "label": "1/8 TRIP",
+          "value": 10
+        },
+        {
+          "label": "1/8",
+          "value": 11
+        },
+        {
+          "label": "1/8 DOT",
+          "value": 12
+        },
+        {
+          "label": "1/4 TRIP",
+          "value": 13
+        },
+        {
+          "label": "1/4",
+          "value": 14
+        },
+        {
+          "label": "1/4 DOT",
+          "value": 15
+        },
+        {
+          "label": "1/2 TRIP",
+          "value": 16
+        },
+        {
+          "label": "1/2",
+          "value": 17
+        },
+        {
+          "label": "1/2 DOT",
+          "value": 18
+        },
+        {
+          "label": "1 TRIP",
+          "value": 19
+        },
+        {
+          "label": "1",
+          "value": 20
+        },
+        {
+          "label": "1 DOT",
+          "value": 21
+        },
+        {
+          "label": "2",
+          "value": 22
+        },
+        {
+          "label": "3",
+          "value": 23
+        },
+        {
+          "label": "4",
+          "value": 24
+        },
+        {
+          "label": "4/3",
+          "value": 25
+        },
+        {
+          "label": "5/4",
+          "value": 26
+        },
+        {
+          "label": "5/64",
+          "value": 27
+        },
+        {
+          "label": "7/64",
+          "value": 28
+        },
+        {
+          "label": "9/64",
+          "value": 29
+        },
+        {
+          "label": "10/64 (5/32)",
+          "value": 30
+        },
+        {
+          "label": "11/64",
+          "value": 31
+        },
+        {
+          "label": "13/64",
+          "value": 32
+        },
+        {
+          "label": "14/64 (7/32)",
+          "value": 33
+        },
+        {
+          "label": "15/64",
+          "value": 34
+        },
+        {
+          "label": "17/64",
+          "value": 35
+        },
+        {
+          "label": "18/64 (9/32)",
+          "value": 36
+        },
+        {
+          "label": "19/64",
+          "value": 37
+        },
+        {
+          "label": "20/64 (5/16)",
+          "value": 38
+        },
+        {
+          "label": "21/64",
+          "value": 39
+        },
+        {
+          "label": "22/64 (11/32)",
+          "value": 40
+        },
+        {
+          "label": "23/64",
+          "value": 41
+        },
+        {
+          "label": "25/64",
+          "value": 42
+        },
+        {
+          "label": "26/64 (13/32)",
+          "value": 43
+        },
+        {
+          "label": "27/64",
+          "value": 44
+        },
+        {
+          "label": "28/64 (7/16)",
+          "value": 45
+        },
+        {
+          "label": "29/64",
+          "value": 46
+        },
+        {
+          "label": "30/64 (15/32)",
+          "value": 47
+        },
+        {
+          "label": "31/64",
+          "value": 48
+        },
+        {
+          "label": "33/64",
+          "value": 49
+        },
+        {
+          "label": "34/64 (17/32)",
+          "value": 50
+        },
+        {
+          "label": "35/64",
+          "value": 51
+        },
+        {
+          "label": "36/64 (9/16)",
+          "value": 52
+        },
+        {
+          "label": "37/64",
+          "value": 53
+        },
+        {
+          "label": "38/64 (19/32)",
+          "value": 54
+        },
+        {
+          "label": "39/64",
+          "value": 55
+        },
+        {
+          "label": "40/64 (5/8)",
+          "value": 56
+        },
+        {
+          "label": "41/64",
+          "value": 57
+        },
+        {
+          "label": "42/64 (21/32)",
+          "value": 58
+        },
+        {
+          "label": "43/64",
+          "value": 59
+        },
+        {
+          "label": "44/64 (11/16)",
+          "value": 60
+        },
+        {
+          "label": "45/64",
+          "value": 61
+        },
+        {
+          "label": "46/64 (23/32)",
+          "value": 62
+        },
+        {
+          "label": "47/64",
+          "value": 63
+        },
+        {
+          "label": "49/64",
+          "value": 64
+        },
+        {
+          "label": "50/64 (25/32)",
+          "value": 65
+        },
+        {
+          "label": "51/64",
+          "value": 66
+        },
+        {
+          "label": "52/64 (13/16)",
+          "value": 67
+        },
+        {
+          "label": "53/64",
+          "value": 68
+        },
+        {
+          "label": "54/64 (27/32)",
+          "value": 69
+        },
+        {
+          "label": "55/64",
+          "value": 70
+        },
+        {
+          "label": "56/64 (7/8)",
+          "value": 71
+        },
+        {
+          "label": "57/64",
+          "value": 72
+        },
+        {
+          "label": "58/64 (29/32)",
+          "value": 73
+        },
+        {
+          "label": "59/64",
+          "value": 74
+        },
+        {
+          "label": "60/64 (15/16)",
+          "value": 75
+        },
+        {
+          "label": "61/64",
+          "value": 76
+        },
+        {
+          "label": "62/64 (31/32)",
+          "value": 77
+        },
+        {
+          "label": "63/64",
+          "value": 78
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 66,
+      "name": "Tank Type",
+      "options": [
+        {
+          "label": "PARALLEL",
+          "value": 0
+        },
+        {
+          "label": "SERIES-PARALLEL",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 68,
+      "name": "Tap",
+      "options": [
+        {
+          "label": "INPUT",
+          "value": 0
+        },
+        {
+          "label": "OUTPUT",
+          "value": 1
+        }
+      ],
+      "value": 0
+    }
+  ],
+  "layout": {
+    "editorName": "Reverb",
+    "family": "REVERB",
+    "fw": {
+      "gtet": "10"
+    },
+    "pages": [
+      {
+        "fixed": {
+          "bypass": "1188,360",
+          "killDry": "1020,360",
+          "sceneIgnore": "1104,360"
+        },
+        "geometry": {
+          "canvas": {
+            "h": 378,
+            "w": 972,
+            "x": 300,
+            "y": 18
+          },
+          "issues": [
+            {
+              "issue": "zero-extent",
+              "oid": "REVERB:0-5~gte10:0-basic/m.3.0"
+            }
+          ],
+          "mixer": {
+            "cols": 3,
+            "divider": {
+              "h": 333,
+              "w": 6,
+              "x": 1002,
+              "y": 42
+            },
+            "dx": 85,
+            "dy": 127,
+            "rows": 3,
+            "x": 1014,
+            "y": 22
+          },
+          "parameters": {
+            "cols": 6,
+            "dx": 85,
+            "dy": 180,
+            "rows": 2,
+            "x": 305,
+            "y": 50
+          },
+          "schema": 1,
+          "status": "complete"
+        },
+        "id": "REVERB:0-5~gte10:0-basic",
+        "layoutName": "LAYOUT_MIXER3_XTRA",
+        "name": "Basic",
+        "pageControls": [
+          {
+            "graphKey": "decay",
+            "label": "Reverb decay",
+            "oid": "REVERB:0-5~gte10:0-basic/syn.decay",
+            "paramId": null,
+            "paramName": null,
+            "rawWidget": "graph_reverb",
+            "synthetic": true,
+            "widget": "graph"
+          }
+        ],
+        "pageNum": 0,
+        "rows": [
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 305,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Time",
+                "oid": "REVERB:0-5~gte10:0-basic/p.0.0",
+                "ord": 0,
+                "paramId": 1,
+                "paramName": "REVERB_TIME",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 390,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Size",
+                "oid": "REVERB:0-5~gte10:0-basic/p.0.1",
+                "ord": 1,
+                "paramId": 5,
+                "paramName": "REVERB_SIZE",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 475,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Stack/Hold",
+                "oid": "REVERB:0-5~gte10:0-basic/p.0.2",
+                "ord": 2,
+                "paramId": 44,
+                "paramName": "REVERB_HOLD",
+                "placement": {
+                  "col": 2
+                },
+                "rawWidget": "dropdown1",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 3,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 560,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Pre-Delay",
+                "oid": "REVERB:0-5~gte10:0-basic/p.0.3",
+                "ord": 3,
+                "paramId": 9,
+                "paramName": "REVERB_PREDELAY",
+                "placement": {
+                  "col": 3
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "sectionLabel",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 20,
+                    "w": 547,
+                    "x": 308,
+                    "y": 209
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "SPRINGS",
+                "oid": "REVERB:0-5~gte10:0-basic/p.1.0",
+                "ord": 0,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "308,209"
+                },
+                "rawWidget": "sectionLabel",
+                "span": {
+                  "px": 547
+                },
+                "widget": "label"
+              },
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 305,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "No. of Springs",
+                "oid": "REVERB:0-5~gte10:0-basic/p.1.1",
+                "ord": 1,
+                "paramId": 23,
+                "paramName": "REVERB_NUMSPRINGS",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "dropdown1",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 390,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Tone",
+                "oid": "REVERB:0-5~gte10:0-basic/p.1.2",
+                "ord": 2,
+                "paramId": 24,
+                "paramName": "REVERB_TONE",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 475,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Dwell",
+                "oid": "REVERB:0-5~gte10:0-basic/p.1.3",
+                "ord": 3,
+                "paramId": 32,
+                "paramName": "REVERB_DRIVE",
+                "placement": {
+                  "col": 2
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 3,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 560,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Drip",
+                "oid": "REVERB:0-5~gte10:0-basic/p.1.4",
+                "ord": 4,
+                "paramId": 48,
+                "paramName": "REVERB_DISPERSION",
+                "placement": {
+                  "col": 3
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 4,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 136,
+                    "w": 124,
+                    "x": 645,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Tank Type",
+                "oid": "REVERB:0-5~gte10:0-basic/p.1.5",
+                "ord": 5,
+                "paramId": 66,
+                "paramName": "REVERB_SPRINGTYPE",
+                "placement": {
+                  "col": 4
+                },
+                "rawWidget": "dropdown1p5",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 5,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 773,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Scattering",
+                "oid": "REVERB:0-5~gte10:0-basic/p.1.6",
+                "ord": 6,
+                "paramId": 4,
+                "paramName": "REVERB_DIFFUSION",
+                "placement": {
+                  "col": 5,
+                  "offsetX": 43
+                },
+                "rawWidget": "knob",
+                "visibleIf": {
+                  "anyValue": [
+                    1
+                  ],
+                  "paramId": 66
+                },
+                "widget": "knob"
+              }
+            ],
+            "index": 1,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1014,
+                    "y": 22
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Input Gain",
+                "oid": "REVERB:0-5~gte10:0-basic/m.0.0",
+                "ord": 0,
+                "paramId": 18,
+                "paramName": "REVERB_GAIN",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1099,
+                    "y": 22
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Mix",
+                "oid": "REVERB:0-5~gte10:0-basic/m.0.1",
+                "ord": 1,
+                "paramId": 13,
+                "paramName": "REVERB_MIX",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1184,
+                    "y": 22
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Level",
+                "oid": "REVERB:0-5~gte10:0-basic/m.0.2",
+                "ord": 2,
+                "paramId": 14,
+                "paramName": "REVERB_LEVEL",
+                "placement": {
+                  "col": 2
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1014,
+                    "y": 149
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Balance",
+                "oid": "REVERB:0-5~gte10:0-basic/m.1.0",
+                "ord": 0,
+                "paramId": 15,
+                "paramName": "REVERB_PAN",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1099,
+                    "y": 149
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Spread",
+                "oid": "REVERB:0-5~gte10:0-basic/m.1.1",
+                "ord": 1,
+                "paramId": 35,
+                "paramName": "REVERB_SPREAD",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              }
+            ],
+            "index": 1,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": true,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 72,
+                    "w": 83,
+                    "x": 1099,
+                    "y": 276
+                  },
+                  "region": "mixer",
+                  "row": 2
+                },
+                "label": "Input\nSelect",
+                "oid": "REVERB:0-5~gte10:0-basic/m.2.0",
+                "ord": 0,
+                "paramId": 47,
+                "paramName": "REVERB_INPUTSELECT",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "dropdown1TightXtra",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": true,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 72,
+                    "w": 83,
+                    "x": 1184,
+                    "y": 276
+                  },
+                  "region": "mixer",
+                  "row": 2
+                },
+                "label": "Bypass\nMode",
+                "oid": "REVERB:0-5~gte10:0-basic/m.2.1",
+                "ord": 1,
+                "paramId": 16,
+                "paramName": "REVERB_BYPASSMODE",
+                "placement": {
+                  "col": 2
+                },
+                "rawWidget": "dropdown1TightXtra",
+                "widget": "dropdown"
+              }
+            ],
+            "index": 2,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "issue": "zero-extent",
+                  "kind": "fixedButton",
+                  "rect": {
+                    "h": 0,
+                    "w": 0,
+                    "x": 1020,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Kill Dry",
+                "oid": "REVERB:0-5~gte10:0-basic/m.3.0",
+                "ord": 0,
+                "paramId": 52,
+                "paramName": "REVERB_KILLDRY",
+                "rawWidget": "btnKillDry",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1104,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Scene\nIgnore",
+                "oid": "REVERB:0-5~gte10:0-basic/m.3.1",
+                "ord": 1,
+                "paramId": 51,
+                "paramName": "REVERB_SCENEIGNORE",
+                "rawWidget": "btnIgnoreScene",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1188,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Bypass",
+                "oid": "REVERB:0-5~gte10:0-basic/m.3.2",
+                "ord": 2,
+                "paramId": 22,
+                "paramName": "REVERB_BYPASS",
+                "rawWidget": "btnBypass",
+                "widget": "button"
+              }
+            ],
+            "index": 3,
+            "section": "mixer"
+          }
+        ],
+        "template": {
+          "mixer": {
+            "dx": 85,
+            "dy": 127,
+            "x": 1014,
+            "y": 22
+          },
+          "name": "LAYOUT_MIXER3_XTRA",
+          "parameters": {
+            "dx": 85,
+            "dy": 180,
+            "x": 305,
+            "y": 50
+          }
+        }
+      },
+      {
+        "fixed": {
+          "bypass": "1188,360",
+          "killDry": "1020,360",
+          "sceneIgnore": "1104,360"
+        },
+        "geometry": {
+          "canvas": {
+            "h": 378,
+            "w": 972,
+            "x": 300,
+            "y": 18
+          },
+          "issues": [
+            {
+              "issue": "zero-extent",
+              "oid": "REVERB:0-5~gte10:1-advanced/m.3.0"
+            }
+          ],
+          "mixer": {
+            "cols": 3,
+            "divider": {
+              "h": 333,
+              "w": 6,
+              "x": 1002,
+              "y": 42
+            },
+            "dx": 85,
+            "dy": 127,
+            "rows": 3,
+            "x": 1014,
+            "y": 22
+          },
+          "parameters": {
+            "cols": 5,
+            "dx": 85,
+            "dy": 180,
+            "rows": 1,
+            "x": 305,
+            "y": 50
+          },
+          "schema": 1,
+          "status": "complete"
+        },
+        "id": "REVERB:0-5~gte10:1-advanced",
+        "layoutName": "LAYOUT_MIXER3_XTRA",
+        "name": "Advanced",
+        "pageNum": 1,
+        "rows": [
+          {
+            "controls": [
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "sectionLabel",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 20,
+                    "w": 164,
+                    "x": 308,
+                    "y": 29
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "DIFFUSION",
+                "oid": "REVERB:0-5~gte10:1-advanced/p.0.0",
+                "ord": 0,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "308,29"
+                },
+                "rawWidget": "sectionLabel",
+                "span": {
+                  "px": 164
+                },
+                "widget": "label"
+              },
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 305,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Diffusion",
+                "oid": "REVERB:0-5~gte10:1-advanced/p.0.1",
+                "ord": 1,
+                "paramId": 20,
+                "paramName": "REVERB_INPDIFF",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 390,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Diffusion Time",
+                "oid": "REVERB:0-5~gte10:1-advanced/p.0.2",
+                "ord": 2,
+                "paramId": 21,
+                "paramName": "REVERB_INDIFFTIME",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "sectionLabel",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 20,
+                    "w": 249,
+                    "x": 478,
+                    "y": 29
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "DECAY",
+                "oid": "REVERB:0-5~gte10:1-advanced/p.0.3",
+                "ord": 3,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "478,29"
+                },
+                "rawWidget": "sectionLabel",
+                "span": {
+                  "px": 249
+                },
+                "widget": "label"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 475,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Crossover Frequency",
+                "oid": "REVERB:0-5~gte10:1-advanced/p.0.4",
+                "ord": 4,
+                "paramId": 34,
+                "paramName": "REVERB_LFXOVER",
+                "placement": {
+                  "col": 2
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 3,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 560,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Low Decay",
+                "oid": "REVERB:0-5~gte10:1-advanced/p.0.5",
+                "ord": 5,
+                "paramId": 33,
+                "paramName": "REVERB_LFTIME",
+                "placement": {
+                  "col": 3
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 4,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 645,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "High Decay",
+                "oid": "REVERB:0-5~gte10:1-advanced/p.0.6",
+                "ord": 6,
+                "paramId": 3,
+                "paramName": "REVERB_HFRATIO",
+                "placement": {
+                  "col": 4
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1014,
+                    "y": 22
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Input Gain",
+                "oid": "REVERB:0-5~gte10:1-advanced/m.0.0",
+                "ord": 0,
+                "paramId": 18,
+                "paramName": "REVERB_GAIN",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1099,
+                    "y": 22
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Mix",
+                "oid": "REVERB:0-5~gte10:1-advanced/m.0.1",
+                "ord": 1,
+                "paramId": 13,
+                "paramName": "REVERB_MIX",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1184,
+                    "y": 22
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Level",
+                "oid": "REVERB:0-5~gte10:1-advanced/m.0.2",
+                "ord": 2,
+                "paramId": 14,
+                "paramName": "REVERB_LEVEL",
+                "placement": {
+                  "col": 2
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1014,
+                    "y": 149
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Balance",
+                "oid": "REVERB:0-5~gte10:1-advanced/m.1.0",
+                "ord": 0,
+                "paramId": 15,
+                "paramName": "REVERB_PAN",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1099,
+                    "y": 149
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Spread",
+                "oid": "REVERB:0-5~gte10:1-advanced/m.1.1",
+                "ord": 1,
+                "paramId": 35,
+                "paramName": "REVERB_SPREAD",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              }
+            ],
+            "index": 1,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": true,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 72,
+                    "w": 83,
+                    "x": 1099,
+                    "y": 276
+                  },
+                  "region": "mixer",
+                  "row": 2
+                },
+                "label": "Input\nSelect",
+                "oid": "REVERB:0-5~gte10:1-advanced/m.2.0",
+                "ord": 0,
+                "paramId": 47,
+                "paramName": "REVERB_INPUTSELECT",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "dropdown1TightXtra",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": true,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 72,
+                    "w": 83,
+                    "x": 1184,
+                    "y": 276
+                  },
+                  "region": "mixer",
+                  "row": 2
+                },
+                "label": "Bypass\nMode",
+                "oid": "REVERB:0-5~gte10:1-advanced/m.2.1",
+                "ord": 1,
+                "paramId": 16,
+                "paramName": "REVERB_BYPASSMODE",
+                "placement": {
+                  "col": 2
+                },
+                "rawWidget": "dropdown1TightXtra",
+                "widget": "dropdown"
+              }
+            ],
+            "index": 2,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "issue": "zero-extent",
+                  "kind": "fixedButton",
+                  "rect": {
+                    "h": 0,
+                    "w": 0,
+                    "x": 1020,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Kill Dry",
+                "oid": "REVERB:0-5~gte10:1-advanced/m.3.0",
+                "ord": 0,
+                "paramId": 52,
+                "paramName": "REVERB_KILLDRY",
+                "rawWidget": "btnKillDry",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1104,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Scene\nIgnore",
+                "oid": "REVERB:0-5~gte10:1-advanced/m.3.1",
+                "ord": 1,
+                "paramId": 51,
+                "paramName": "REVERB_SCENEIGNORE",
+                "rawWidget": "btnIgnoreScene",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1188,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Bypass",
+                "oid": "REVERB:0-5~gte10:1-advanced/m.3.2",
+                "ord": 2,
+                "paramId": 22,
+                "paramName": "REVERB_BYPASS",
+                "rawWidget": "btnBypass",
+                "widget": "button"
+              }
+            ],
+            "index": 3,
+            "section": "mixer"
+          }
+        ],
+        "template": {
+          "mixer": {
+            "dx": 85,
+            "dy": 127,
+            "x": 1014,
+            "y": 22
+          },
+          "name": "LAYOUT_MIXER3_XTRA",
+          "parameters": {
+            "dx": 85,
+            "dy": 180,
+            "x": 305,
+            "y": 50
+          }
+        }
+      },
+      {
+        "fixed": {
+          "bypass": "1188,360",
+          "killDry": "1020,360",
+          "sceneIgnore": "1104,360"
+        },
+        "geometry": {
+          "canvas": {
+            "h": 378,
+            "w": 972,
+            "x": 300,
+            "y": 18
+          },
+          "issues": [
+            {
+              "issue": "zero-extent",
+              "oid": "REVERB:0-5~gte10:2-ducker/m.3.0"
+            }
+          ],
+          "mixer": {
+            "cols": 3,
+            "divider": {
+              "h": 333,
+              "w": 6,
+              "x": 1002,
+              "y": 42
+            },
+            "dx": 85,
+            "dy": 127,
+            "rows": 3,
+            "x": 1014,
+            "y": 22
+          },
+          "parameters": {
+            "cols": 3,
+            "dx": 85,
+            "dy": 180,
+            "rows": 1,
+            "x": 305,
+            "y": 50
+          },
+          "schema": 1,
+          "status": "complete"
+        },
+        "id": "REVERB:0-5~gte10:2-ducker",
+        "layoutName": "LAYOUT_MIXER3_XTRA",
+        "name": "Ducker",
+        "pageNum": 2,
+        "rows": [
+          {
+            "controls": [
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "sectionLabel",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 20,
+                    "w": 249,
+                    "x": 308,
+                    "y": 29
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "DUCKER",
+                "oid": "REVERB:0-5~gte10:2-ducker/p.0.0",
+                "ord": 0,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "308,29"
+                },
+                "rawWidget": "sectionLabel",
+                "span": {
+                  "px": 249
+                },
+                "widget": "label"
+              },
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 305,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Threshold",
+                "oid": "REVERB:0-5~gte10:2-ducker/p.0.1",
+                "ord": 1,
+                "paramId": 37,
+                "paramName": "REVERB_THRESH",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 390,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Attenuation",
+                "oid": "REVERB:0-5~gte10:2-ducker/p.0.2",
+                "ord": 2,
+                "paramId": 36,
+                "paramName": "REVERB_ATTEN",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 475,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Release Time",
+                "oid": "REVERB:0-5~gte10:2-ducker/p.0.3",
+                "ord": 3,
+                "paramId": 38,
+                "paramName": "REVERB_RELEASE",
+                "placement": {
+                  "col": 2
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1014,
+                    "y": 22
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Input Gain",
+                "oid": "REVERB:0-5~gte10:2-ducker/m.0.0",
+                "ord": 0,
+                "paramId": 18,
+                "paramName": "REVERB_GAIN",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1099,
+                    "y": 22
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Mix",
+                "oid": "REVERB:0-5~gte10:2-ducker/m.0.1",
+                "ord": 1,
+                "paramId": 13,
+                "paramName": "REVERB_MIX",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1184,
+                    "y": 22
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Level",
+                "oid": "REVERB:0-5~gte10:2-ducker/m.0.2",
+                "ord": 2,
+                "paramId": 14,
+                "paramName": "REVERB_LEVEL",
+                "placement": {
+                  "col": 2
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1014,
+                    "y": 149
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Balance",
+                "oid": "REVERB:0-5~gte10:2-ducker/m.1.0",
+                "ord": 0,
+                "paramId": 15,
+                "paramName": "REVERB_PAN",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1099,
+                    "y": 149
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Spread",
+                "oid": "REVERB:0-5~gte10:2-ducker/m.1.1",
+                "ord": 1,
+                "paramId": 35,
+                "paramName": "REVERB_SPREAD",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              }
+            ],
+            "index": 1,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": true,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 72,
+                    "w": 83,
+                    "x": 1099,
+                    "y": 276
+                  },
+                  "region": "mixer",
+                  "row": 2
+                },
+                "label": "Input\nSelect",
+                "oid": "REVERB:0-5~gte10:2-ducker/m.2.0",
+                "ord": 0,
+                "paramId": 47,
+                "paramName": "REVERB_INPUTSELECT",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "dropdown1TightXtra",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": true,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 72,
+                    "w": 83,
+                    "x": 1184,
+                    "y": 276
+                  },
+                  "region": "mixer",
+                  "row": 2
+                },
+                "label": "Bypass\nMode",
+                "oid": "REVERB:0-5~gte10:2-ducker/m.2.1",
+                "ord": 1,
+                "paramId": 16,
+                "paramName": "REVERB_BYPASSMODE",
+                "placement": {
+                  "col": 2
+                },
+                "rawWidget": "dropdown1TightXtra",
+                "widget": "dropdown"
+              }
+            ],
+            "index": 2,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "issue": "zero-extent",
+                  "kind": "fixedButton",
+                  "rect": {
+                    "h": 0,
+                    "w": 0,
+                    "x": 1020,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Kill Dry",
+                "oid": "REVERB:0-5~gte10:2-ducker/m.3.0",
+                "ord": 0,
+                "paramId": 52,
+                "paramName": "REVERB_KILLDRY",
+                "rawWidget": "btnKillDry",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1104,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Scene\nIgnore",
+                "oid": "REVERB:0-5~gte10:2-ducker/m.3.1",
+                "ord": 1,
+                "paramId": 51,
+                "paramName": "REVERB_SCENEIGNORE",
+                "rawWidget": "btnIgnoreScene",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1188,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Bypass",
+                "oid": "REVERB:0-5~gte10:2-ducker/m.3.2",
+                "ord": 2,
+                "paramId": 22,
+                "paramName": "REVERB_BYPASS",
+                "rawWidget": "btnBypass",
+                "widget": "button"
+              }
+            ],
+            "index": 3,
+            "section": "mixer"
+          }
+        ],
+        "template": {
+          "mixer": {
+            "dx": 85,
+            "dy": 127,
+            "x": 1014,
+            "y": 22
+          },
+          "name": "LAYOUT_MIXER3_XTRA",
+          "parameters": {
+            "dx": 85,
+            "dy": 180,
+            "x": 305,
+            "y": 50
+          }
+        }
+      },
+      {
+        "fixed": {
+          "bypass": "1188,360",
+          "killDry": "1020,360",
+          "sceneIgnore": "1104,360"
+        },
+        "geometry": {
+          "canvas": {
+            "h": 378,
+            "w": 972,
+            "x": 300,
+            "y": 18
+          },
+          "issues": [
+            {
+              "issue": "zero-extent",
+              "oid": "REVERB:0-5~gte10:3-eq/m.3.0"
+            }
+          ],
+          "mixer": {
+            "cols": 3,
+            "divider": {
+              "h": 333,
+              "w": 6,
+              "x": 1002,
+              "y": 42
+            },
+            "dx": 85,
+            "dy": 127,
+            "rows": 3,
+            "x": 1014,
+            "y": 22
+          },
+          "parameters": {
+            "cols": 8,
+            "dx": 85,
+            "dy": 180,
+            "rows": 2,
+            "x": 305,
+            "y": 50
+          },
+          "schema": 1,
+          "status": "complete"
+        },
+        "id": "REVERB:0-5~gte10:3-eq",
+        "layoutName": "LAYOUT_MIXER3_XTRA",
+        "name": "EQ",
+        "pageNum": 3,
+        "rows": [
+          {
+            "controls": [
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "sectionLabel",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 20,
+                    "w": 79,
+                    "x": 308,
+                    "y": 29
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "LOW",
+                "oid": "REVERB:0-5~gte10:3-eq/p.0.0",
+                "ord": 0,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "308,29"
+                },
+                "rawWidget": "sectionLabel",
+                "span": {
+                  "px": 79
+                },
+                "widget": "label"
+              },
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 305,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Low Cut",
+                "oid": "REVERB:0-5~gte10:3-eq/p.0.1",
+                "ord": 1,
+                "paramId": 10,
+                "paramName": "REVERB_LOWCUT",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 63,
+                    "w": 83,
+                    "x": 305,
+                    "y": 194
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Low Slope",
+                "oid": "REVERB:0-5~gte10:3-eq/p.0.2",
+                "ord": 2,
+                "paramId": 49,
+                "paramName": "REVERB_LOWSLOPE",
+                "placement": {
+                  "positionExact": "305,194"
+                },
+                "rawWidget": "dropdown1Tight1Line",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 305,
+                    "y": 270
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Low Q",
+                "oid": "REVERB:0-5~gte10:3-eq/p.0.3",
+                "ord": 3,
+                "paramId": 69,
+                "paramName": "REVERB_LOWQ",
+                "placement": {
+                  "positionExact": "305,270"
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "sectionLabel",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 20,
+                    "w": 249,
+                    "x": 391,
+                    "y": 29
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "BAND 1",
+                "oid": "REVERB:0-5~gte10:3-eq/p.0.4",
+                "ord": 4,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "391,29"
+                },
+                "rawWidget": "sectionLabel",
+                "span": {
+                  "px": 249
+                },
+                "widget": "label"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 390,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Freq 1",
+                "oid": "REVERB:0-5~gte10:3-eq/p.0.5",
+                "ord": 5,
+                "paramId": 26,
+                "paramName": "REVERB_FREQ1",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 475,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Q 1",
+                "oid": "REVERB:0-5~gte10:3-eq/p.0.6",
+                "ord": 6,
+                "paramId": 28,
+                "paramName": "REVERB_Q1",
+                "placement": {
+                  "col": 2
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 3,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 560,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Gain 1",
+                "oid": "REVERB:0-5~gte10:3-eq/p.0.7",
+                "ord": 7,
+                "paramId": 30,
+                "paramName": "REVERB_GAIN1",
+                "placement": {
+                  "col": 3
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "sectionLabel",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 20,
+                    "w": 249,
+                    "x": 646,
+                    "y": 29
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "BAND 2",
+                "oid": "REVERB:0-5~gte10:3-eq/p.0.8",
+                "ord": 8,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "646,29"
+                },
+                "rawWidget": "sectionLabel",
+                "span": {
+                  "px": 249
+                },
+                "widget": "label"
+              },
+              {
+                "geo": {
+                  "col": 4,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 645,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Freq 2",
+                "oid": "REVERB:0-5~gte10:3-eq/p.0.9",
+                "ord": 9,
+                "paramId": 27,
+                "paramName": "REVERB_FREQ2",
+                "placement": {
+                  "col": 4
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 5,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 730,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Q 2",
+                "oid": "REVERB:0-5~gte10:3-eq/p.0.10",
+                "ord": 10,
+                "paramId": 29,
+                "paramName": "REVERB_Q2",
+                "placement": {
+                  "col": 5
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 6,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 815,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Gain 2",
+                "oid": "REVERB:0-5~gte10:3-eq/p.0.11",
+                "ord": 11,
+                "paramId": 31,
+                "paramName": "REVERB_GAIN2",
+                "placement": {
+                  "col": 6
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "sectionLabel",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 20,
+                    "w": 79,
+                    "x": 903,
+                    "y": 29
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "HIGH",
+                "oid": "REVERB:0-5~gte10:3-eq/p.0.12",
+                "ord": 12,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "903,29"
+                },
+                "rawWidget": "sectionLabel",
+                "span": {
+                  "px": 79
+                },
+                "widget": "label"
+              },
+              {
+                "geo": {
+                  "col": 7,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 900,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "High Cut",
+                "oid": "REVERB:0-5~gte10:3-eq/p.0.13",
+                "ord": 13,
+                "paramId": 2,
+                "paramName": "REVERB_HICUT",
+                "placement": {
+                  "col": 7
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 72,
+                    "w": 83,
+                    "x": 900,
+                    "y": 194
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "High Slope",
+                "oid": "REVERB:0-5~gte10:3-eq/p.0.14",
+                "ord": 14,
+                "paramId": 50,
+                "paramName": "REVERB_HIGHSLOPE",
+                "placement": {
+                  "positionExact": "900,194"
+                },
+                "rawWidget": "dropdown1TightXtra",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 900,
+                    "y": 270
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "High Q",
+                "oid": "REVERB:0-5~gte10:3-eq/p.0.15",
+                "ord": 15,
+                "paramId": 70,
+                "paramName": "REVERB_HIGHQ",
+                "placement": {
+                  "positionExact": "900,270"
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "graph",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 186,
+                    "w": 510,
+                    "x": 390,
+                    "y": 190
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "graphKey": "reverbEq",
+                "label": "Graph",
+                "oid": "REVERB:0-5~gte10:3-eq/p.1.0",
+                "ord": 0,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "390,190"
+                },
+                "rawWidget": "graph_eq",
+                "size": {
+                  "h": 1,
+                  "w": 6
+                },
+                "widget": "graph"
+              }
+            ],
+            "index": 1,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1014,
+                    "y": 22
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Input Gain",
+                "oid": "REVERB:0-5~gte10:3-eq/m.0.0",
+                "ord": 0,
+                "paramId": 18,
+                "paramName": "REVERB_GAIN",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1099,
+                    "y": 22
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Mix",
+                "oid": "REVERB:0-5~gte10:3-eq/m.0.1",
+                "ord": 1,
+                "paramId": 13,
+                "paramName": "REVERB_MIX",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1184,
+                    "y": 22
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Level",
+                "oid": "REVERB:0-5~gte10:3-eq/m.0.2",
+                "ord": 2,
+                "paramId": 14,
+                "paramName": "REVERB_LEVEL",
+                "placement": {
+                  "col": 2
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1014,
+                    "y": 149
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Balance",
+                "oid": "REVERB:0-5~gte10:3-eq/m.1.0",
+                "ord": 0,
+                "paramId": 15,
+                "paramName": "REVERB_PAN",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1099,
+                    "y": 149
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Spread",
+                "oid": "REVERB:0-5~gte10:3-eq/m.1.1",
+                "ord": 1,
+                "paramId": 35,
+                "paramName": "REVERB_SPREAD",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              }
+            ],
+            "index": 1,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": true,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 72,
+                    "w": 83,
+                    "x": 1099,
+                    "y": 276
+                  },
+                  "region": "mixer",
+                  "row": 2
+                },
+                "label": "Input\nSelect",
+                "oid": "REVERB:0-5~gte10:3-eq/m.2.0",
+                "ord": 0,
+                "paramId": 47,
+                "paramName": "REVERB_INPUTSELECT",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "dropdown1TightXtra",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": true,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 72,
+                    "w": 83,
+                    "x": 1184,
+                    "y": 276
+                  },
+                  "region": "mixer",
+                  "row": 2
+                },
+                "label": "Bypass\nMode",
+                "oid": "REVERB:0-5~gte10:3-eq/m.2.1",
+                "ord": 1,
+                "paramId": 16,
+                "paramName": "REVERB_BYPASSMODE",
+                "placement": {
+                  "col": 2
+                },
+                "rawWidget": "dropdown1TightXtra",
+                "widget": "dropdown"
+              }
+            ],
+            "index": 2,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "issue": "zero-extent",
+                  "kind": "fixedButton",
+                  "rect": {
+                    "h": 0,
+                    "w": 0,
+                    "x": 1020,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Kill Dry",
+                "oid": "REVERB:0-5~gte10:3-eq/m.3.0",
+                "ord": 0,
+                "paramId": 52,
+                "paramName": "REVERB_KILLDRY",
+                "rawWidget": "btnKillDry",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1104,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Scene\nIgnore",
+                "oid": "REVERB:0-5~gte10:3-eq/m.3.1",
+                "ord": 1,
+                "paramId": 51,
+                "paramName": "REVERB_SCENEIGNORE",
+                "rawWidget": "btnIgnoreScene",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1188,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Bypass",
+                "oid": "REVERB:0-5~gte10:3-eq/m.3.2",
+                "ord": 2,
+                "paramId": 22,
+                "paramName": "REVERB_BYPASS",
+                "rawWidget": "btnBypass",
+                "widget": "button"
+              }
+            ],
+            "index": 3,
+            "section": "mixer"
+          }
+        ],
+        "template": {
+          "mixer": {
+            "dx": 85,
+            "dy": 127,
+            "x": 1014,
+            "y": 22
+          },
+          "name": "LAYOUT_MIXER3_XTRA",
+          "parameters": {
+            "dx": 85,
+            "dy": 180,
+            "x": 305,
+            "y": 50
+          }
+        }
+      }
+    ],
+    "revision": "f953787359abe82b",
+    "selection": {
+      "firmware": {
+        "major": 12,
+        "minor": 0
+      },
+      "firmwareSource": "running",
+      "id": "6d6e18ea82eddc03",
+      "selectors": {
+        "REVERB_BASETYPE": 0,
+        "REVERB_TYPE": 0
+      },
+      "variantName": "0,5",
+      "variantValue": "0,5"
+    },
+    "source": {
+      "codecVersion": "0.4.3",
+      "device": "fm3",
+      "editor": "FM3-Edit",
+      "editorVersion": "1.07.15",
+      "revision": "bb867ca5352477cd",
+      "schema": 1
+    },
+    "variantName": "0,5",
+    "variantSelector": {
+      "paramId": 45,
+      "paramName": "REVERB_BASETYPE"
+    },
+    "variantValue": "0,5"
+  },
+  "named": [
+    {
+      "id": 1,
+      "max": 100,
+      "min": 0.1,
+      "name": "Time",
+      "norm": 0,
+      "unit": "s",
+      "value": 0.1
+    },
+    {
+      "id": 2,
+      "log": true,
+      "max": 20000,
+      "min": 200,
+      "name": "High Cut Frequency",
+      "norm": 0,
+      "unit": "Hz",
+      "value": 200
+    },
+    {
+      "id": 3,
+      "log": true,
+      "max": 1,
+      "min": 0.01,
+      "name": "High Decay",
+      "norm": 0,
+      "value": 0.01
+    },
+    {
+      "id": 4,
+      "max": 100,
+      "min": 0,
+      "name": "Wall Diffusion",
+      "norm": 0,
+      "unit": "%",
+      "value": 0
+    },
+    {
+      "id": 5,
+      "max": 100,
+      "min": 1,
+      "name": "Size",
+      "norm": 0,
+      "unit": "%",
+      "value": 1
+    },
+    {
+      "id": 6,
+      "max": 250,
+      "min": 0,
+      "name": "REVERBDELAY",
+      "norm": 0,
+      "unit": "ms",
+      "value": 0
+    },
+    {
+      "id": 7,
+      "max": 10,
+      "min": -40,
+      "name": "Early Level",
+      "norm": 0,
+      "unit": "dB",
+      "value": -40
+    },
+    {
+      "id": 8,
+      "max": 10,
+      "min": -40,
+      "name": "Late Level",
+      "norm": 0,
+      "value": -40
+    },
+    {
+      "id": 9,
+      "max": 1000,
+      "min": 0,
+      "name": "Pre-Delay",
+      "norm": 0,
+      "unit": "ms",
+      "value": 0
+    },
+    {
+      "id": 10,
+      "log": true,
+      "max": 2000,
+      "min": 20,
+      "name": "Low Cut Frequency",
+      "norm": 0,
+      "unit": "Hz",
+      "value": 20
+    },
+    {
+      "id": 11,
+      "max": 100,
+      "min": 0,
+      "name": "Depth",
+      "norm": 0,
+      "unit": "%",
+      "value": 0
+    },
+    {
+      "id": 12,
+      "log": true,
+      "max": 1,
+      "min": 0.01,
+      "name": "Rate",
+      "norm": 0,
+      "unit": "Hz",
+      "value": 0.01
+    },
+    {
+      "id": 13,
+      "max": 100,
+      "min": 0,
+      "name": "Mix 1",
+      "norm": 0,
+      "unit": "%",
+      "value": 0
+    },
+    {
+      "id": 14,
+      "max": 20,
+      "min": -80,
+      "name": "Level",
+      "norm": 0,
+      "value": -80
+    },
+    {
+      "id": 15,
+      "max": 100,
+      "min": -100,
+      "name": "Balance",
+      "norm": 0,
+      "unit": "%",
+      "value": -100
+    },
+    {
+      "id": 18,
+      "max": 100,
+      "min": 0,
+      "name": "Input Gain",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 20,
+      "max": 100,
+      "min": 0,
+      "name": "Input Diffusion",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 21,
+      "max": 100,
+      "min": 0,
+      "name": "Input Diff Time",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 24,
+      "max": 10,
+      "min": 0,
+      "name": "Tone",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 25,
+      "max": 200,
+      "min": 0,
+      "name": "Mic Spacing",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 26,
+      "log": true,
+      "max": 2000,
+      "min": 20,
+      "name": "Freq 1",
+      "norm": 0,
+      "unit": "Hz",
+      "value": 20
+    },
+    {
+      "id": 27,
+      "log": true,
+      "max": 10000,
+      "min": 100,
+      "name": "Freq 2",
+      "norm": 0,
+      "unit": "Hz",
+      "value": 100
+    },
+    {
+      "id": 28,
+      "log": true,
+      "max": 10,
+      "min": 0.1,
+      "name": "Q 1",
+      "norm": 0,
+      "value": 0.1
+    },
+    {
+      "id": 29,
+      "log": true,
+      "max": 10,
+      "min": 0.1,
+      "name": "Q 2",
+      "norm": 0,
+      "value": 0.1
+    },
+    {
+      "id": 30,
+      "max": 12,
+      "min": -12,
+      "name": "Gain 1",
+      "norm": 0,
+      "unit": "dB",
+      "value": -12
+    },
+    {
+      "id": 31,
+      "max": 12,
+      "min": -12,
+      "name": "Gain 2",
+      "norm": 0,
+      "unit": "dB",
+      "value": -12
+    },
+    {
+      "id": 32,
+      "max": 10,
+      "min": 0,
+      "name": "Drive",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 33,
+      "log": true,
+      "max": 2,
+      "min": 0.02,
+      "name": "Low Decay",
+      "norm": 0,
+      "value": 0.02
+    },
+    {
+      "id": 34,
+      "log": true,
+      "max": 10000,
+      "min": 100,
+      "name": "Crossover Frequency",
+      "norm": 0,
+      "value": 100
+    },
+    {
+      "id": 35,
+      "max": 200,
+      "min": -200,
+      "name": "Spread",
+      "norm": 0,
+      "value": -200
+    },
+    {
+      "id": 36,
+      "max": 80,
+      "min": 0,
+      "name": "Attenuation",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 37,
+      "max": 20,
+      "min": -80,
+      "name": "Threshold",
+      "norm": 0,
+      "unit": "dB",
+      "value": -80
+    },
+    {
+      "id": 38,
+      "log": true,
+      "max": 1000,
+      "min": 1,
+      "name": "Release Time",
+      "norm": 0,
+      "value": 1
+    },
+    {
+      "id": 39,
+      "max": 100,
+      "min": 0,
+      "name": "Early Diffusion",
+      "norm": 0,
+      "unit": "%",
+      "value": 0
+    },
+    {
+      "id": 40,
+      "max": 100,
+      "min": 0,
+      "name": "Early Diff Time",
+      "norm": 0,
+      "unit": "%",
+      "value": 0
+    },
+    {
+      "id": 41,
+      "max": 100,
+      "min": 0,
+      "name": "Early Decay",
+      "norm": 0,
+      "unit": "%",
+      "value": 0
+    },
+    {
+      "id": 42,
+      "max": 100,
+      "min": 0,
+      "name": "Late Input Mix",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 46,
+      "max": 180,
+      "min": 0,
+      "name": "LFO Phase",
+      "norm": 0,
+      "unit": "°",
+      "value": 0
+    },
+    {
+      "id": 48,
+      "max": 100,
+      "min": 0,
+      "name": "Boiiinnng!",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 53,
+      "max": 100,
+      "min": 0,
+      "name": "Mix 2",
+      "norm": 0,
+      "unit": "%",
+      "value": 0
+    },
+    {
+      "id": 54,
+      "max": 24,
+      "min": -24,
+      "name": "Voice 1 Shift",
+      "norm": 0,
+      "unit": "st",
+      "value": -24
+    },
+    {
+      "id": 55,
+      "max": 24,
+      "min": -24,
+      "name": "Voice 2 Shift",
+      "norm": 0,
+      "unit": "st",
+      "value": -24
+    },
+    {
+      "id": 56,
+      "max": 100,
+      "min": 0,
+      "name": "Feedback 1",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 58,
+      "max": 2000,
+      "min": 10,
+      "name": "Splice Time",
+      "norm": 0,
+      "value": 10
+    },
+    {
+      "id": 60,
+      "max": 100,
+      "min": 0,
+      "name": "Modulation",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 61,
+      "max": 100,
+      "min": -100,
+      "name": "Voice Balance",
+      "norm": 0,
+      "value": -100
+    },
+    {
+      "id": 63,
+      "max": 100,
+      "min": 0,
+      "name": "Feedback 2",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 64,
+      "max": 100,
+      "min": 0,
+      "name": "Echo Mix",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 65,
+      "log": true,
+      "max": 20000,
+      "min": 200,
+      "name": "Pitch High Cut",
+      "norm": 0,
+      "value": 200
+    },
+    {
+      "id": 67,
+      "max": 3,
+      "min": 0,
+      "name": "TONETYPE",
+      "norm": 0,
+      "unit": "dB",
+      "value": 0
+    },
+    {
+      "id": 69,
+      "log": true,
+      "max": 10,
+      "min": 0.1,
+      "name": "Low Q",
+      "norm": 0,
+      "value": 0.1
+    },
+    {
+      "id": 70,
+      "log": true,
+      "max": 10,
+      "min": 0.1,
+      "name": "High Q",
+      "norm": 0,
+      "value": 0.1
+    }
+  ],
+  "page": 66,
+  "paramScope": {
+    "extra": [
+      6,
+      67
+    ],
+    "inactive": [
+      7,
+      8,
+      11,
+      12,
+      25,
+      39,
+      40,
+      41,
+      42,
+      43,
+      46,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      68
+    ]
+  },
+  "slug": "reverb",
+  "type": {
+    "name": "Small Room",
+    "value": 0
+  },
+  "visuals": [
+    {
+      "key": "decay",
+      "kind": "decay",
+      "roles": {
+        "predelay": 9,
+        "time": 1
+      },
+      "title": "Reverb decay"
+    },
+    {
+      "bands": [
+        {
+          "freq": 26,
+          "gain": 30,
+          "key": "peak1",
+          "q": 28,
+          "shape": "bell"
+        },
+        {
+          "freq": 27,
+          "gain": 31,
+          "key": "peak2",
+          "q": 29,
+          "shape": "bell"
+        },
+        {
+          "freq": 10,
+          "key": "lowCut",
+          "q": 69,
+          "shape": "lowcut",
+          "slope": 49,
+          "slopeDbPerOct": [
+            6,
+            12
+          ]
+        },
+        {
+          "freq": 2,
+          "key": "highCut",
+          "q": 70,
+          "shape": "highcut",
+          "slope": 50,
+          "slopeDbPerOct": [
+            6,
+            12
+          ]
+        }
+      ],
+      "key": "reverbEq",
+      "kind": "eq",
+      "mode": "parametric",
+      "roles": {},
+      "title": "Reverb EQ"
+    }
+  ]
+}

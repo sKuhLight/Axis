@@ -353,6 +353,11 @@ describe('reduceWorkbenchDocument — widget zones', () => {
     expect(layout(deleted.next).widgets['widget.a'].zone).toBe('hidden');
     expect(protectedZone.success).toBe(false);
     expect(protectedZone.error?.code).toBe('protected-zone');
+    for (const zoneId of ['bottom.center', 'bottom.right']) {
+      const footer = reduceWorkbenchDocument(next, { type: 'zone.delete', zoneId });
+      expect(footer.success, zoneId).toBe(false);
+      expect(footer.error?.code, zoneId).toBe('protected-zone');
+    }
     expect(missingZone.success).toBe(false);
     expect(missingZone.error?.code).toBe('missing-zone');
   });

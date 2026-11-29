@@ -115,4 +115,19 @@ describe('gesture coalescing writes through the live entry', () => {
     const param = docs.at(-1)!.entries!.flatMap((e) => e.ops).find((o) => o.kind === 'param');
     expect(param).toMatchObject({ to: 0.9 });
   });
+
+  it('discard drops the live gesture by id and the next write starts a fresh step', () => {
+    vi.useFakeTimers();
+    const id = history.recordGesture(drag(0.9));
+    expect(id).toBeTruthy();
+    expect(history.entries.length).toBe(1);
+    history.discard(id!);
+    expect(history.entries.length).toBe(0);
+    // the open gesture went with it: a later write must not coalesce into the removed entry
+    const next = history.recordGesture(drag(0.6));
+    expect(next).not.toBe(id);
+    expect(history.entries.length).toBe(1);
+    history.endGesture();
+    expect(history.entries.length).toBe(1);
+  });
 });

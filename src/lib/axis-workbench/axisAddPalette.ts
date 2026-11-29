@@ -16,6 +16,9 @@ export const AXIS_WIDGET_LABELS: Record<string, string> = {
   'axis.addBlock': 'Add block',
   'axis.tuner': 'Tuner',
   'axis.tempo': 'Tempo',
+  'axis.metronome': 'Metronome',
+  'axis.quickBuild': 'Quick Build',
+  'axis.blockFavorite': 'Block favourite',
   'axis.cpu': 'CPU load',
   'axis.meterToggle': 'Block meters',
   'axis.save': 'Save',
@@ -35,7 +38,8 @@ export const AXIS_WIDGET_LABELS: Record<string, string> = {
   'axis.legal': 'Support & imprint',
   'axis.telemetry': 'Telemetry',
   'axis.horizontalDivider': 'Horizontal divider',
-  'axis.verticalDivider': 'Vertical divider'
+  'axis.verticalDivider': 'Vertical divider',
+  'axis.divider': 'Panel divider'
 };
 
 /**
@@ -49,7 +53,10 @@ const DEFAULT_STATE: Record<string, CanonicalWidgetSpec['state']> = {
   'axis.gridMode': { mode: 'auto' },
   'axis.blockSize': { size: 'M' },
   'axis.horizontalDivider': { label: 'Section', grid: { fullRow: true } },
-  'axis.verticalDivider': { label: 'Section', grid: { rowSpan: 2 } }
+  'axis.verticalDivider': { label: 'Section', grid: { rowSpan: 2 } },
+  'axis.divider': { orientation: 'h', label: 'Section' },
+  'axis.metronome': { width: 150 },
+  'axis.blockFavorite': { slug: '', instance: 1, label: '' }
 };
 
 const KEYWORDS: Record<string, string[]> = {
@@ -72,7 +79,7 @@ export function axisCanonicalWidgets(): CanonicalWidgetSpec[] {
       type,
       label: AXIS_WIDGET_LABELS[type] ?? kind,
       id: `axis.widget.${kind}`,
-      ...(type === 'axis.horizontalDivider' || type === 'axis.verticalDivider' ? { repeatable: true } : {}),
+      ...(type === 'axis.horizontalDivider' || type === 'axis.verticalDivider' || type === 'axis.divider' ? { repeatable: true } : {}),
       ...(state ? { state: { ...state } } : {}),
       ...(KEYWORDS[type] ? { keywords: [...KEYWORDS[type]] } : {})
     };

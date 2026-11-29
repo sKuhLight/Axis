@@ -141,8 +141,13 @@ class HistoryStore {
     return this.#push({ id: uid(), t: Date.now(), label: labelFor(op), ops: [op], undoable: true }).id;
   };
   /** Drop a recorded step whose write never took effect (the device refused it / the request failed): it is
-   *  not something to undo. No-op when the step is gone already (cleared, trimmed, switched preset). */
+   *  not something to undo. Also ends the open gesture when this is the live one, so a later write for the
+   *  same param starts a fresh step instead of coalescing into a removed entry. */
   discard = (id: string) => {
+    if (this.#gesture?.entry.id === id) {
+      clearTimeout(this.#gesture.timer);
+      this.#gesture = null;
+    }
     const i = this.entries.findIndex((e) => e.id === id);
     if (i < 0) return;
     this.entries.splice(i, 1);
@@ -164,9 +169,10 @@ class HistoryStore {
   };
 
   /** Coalescing path for continuous params: one open gesture per (eid,paramId); rapid same-key
-   *  writes update `to` in place; ~800 ms idle (or any other record) closes the step. */
-  recordGesture = (op: Extract<HistoryOp, { kind: 'param' }>) => {
-    if (this.applying) return;
+   *  writes update `to` in place; ~800 ms idle (or any other record) closes the step. Returns the step's
+   *  id (the existing gesture's while coalescing) so a refused write can `discard` it. */
+  recordGesture = (op: Extract<HistoryOp, { kind: 'param' }>): string | null => {
+    if (this.applying) return null;
     const gkey = `${op.eid}:${op.paramId}`;
     if (this.#gesture?.key === gkey) {
       const g = this.#gesture;
@@ -176,7 +182,7 @@ class HistoryStore {
       g.entry.label = labelFor(first);
       clearTimeout(g.timer);
       g.timer = setTimeout(() => this.endGesture(), GESTURE_MS);
-      return;
+      return g.entry.id;
     }
     this.endGesture();
     const entry: HistoryEntry = { id: uid(), t: Date.now(), label: labelFor(op), ops: [op], undoable: true };
@@ -185,6 +191,7 @@ class HistoryStore {
     // persisted; persisted when the gesture closes.
     const live = this.#push(entry, /*persist*/ false);
     this.#gesture = { key: gkey, entry: live, timer: setTimeout(() => this.endGesture(), GESTURE_MS) };
+    return live.id;
   };
   /** Close any open param gesture now (no-op drags are dropped). */
   endGesture = () => {

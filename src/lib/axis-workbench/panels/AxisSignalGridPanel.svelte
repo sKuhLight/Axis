@@ -4,6 +4,7 @@
   import { selectVisibleWidgetsByZone } from '../../workbench';
   import { getWorkbenchContext } from '../../workbench/svelte/context';
   import { AXIS_DEFAULT_GRID_VIEW, axisGridViewFromWidgets } from '../gridView';
+  import { quickBuild } from '../../quickBuild.svelte';
 
   const { controller } = getWorkbenchContext();
   const barVisible = $derived(selectVisibleWidgetsByZone($controller.document, 'gridbar').length > 0 || $controller.editMode);
@@ -20,7 +21,12 @@
       <WidgetZone zone="gridbar" variant="bar" emptyLabel="Grid Bar" fitGap={8} />
     </div>
   {/if}
-  <SignalGrid {view} />
+  <SignalGrid
+    {view}
+    externalDropPreview={quickBuild.preview}
+    onExternalHover={(cell) => quickBuild.hoverCell(cell?.row ?? -1, cell?.col ?? null)}
+    onExternalDrop={(row, col) => quickBuild.drop(row, col)}
+  />
 </div>
 
 <style>

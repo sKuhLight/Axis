@@ -110,6 +110,7 @@ class ConvertEditor {
   paletteOpen = $state(false);
   placeTarget = $state<{ row: number; col: number } | null>(null);
   cabPickerOpen = $state(false);
+  cabPickerSlot = $state<0 | 1>(0);
   params = $state<NamedParam[]>([]);
   enums = $state<EnumParam[]>([]);
 
@@ -320,7 +321,7 @@ class ConvertEditor {
   openRetype = () => {
     this.paletteMode = 'retype';
   };
-  openCabPicker = () => {
+  openCabPicker = (_slot?: 0 | 1) => {
     /* cab editing disabled offline */
   };
   applyCab = async (_writes: { paramId: number; value: number }[]): Promise<void> => {
@@ -455,6 +456,8 @@ class ConvertEditor {
   get detected(): DetectResult | null {
     return null;
   }
+  /** No adopted device byte: an offline buffer has no `be2` device scope. */
+  readonly adoptedModelId = null;
   selectCellOnDevice = (_row: number, _col: number) => {};
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BlockVisual, EnumParam, NamedParam } from '../../types';
 import {
+  cabTraceSignature,
   gainReductionDb,
   graphPlot,
   grPeak,
@@ -8,6 +9,8 @@ import {
   grScaleMinDb,
   GR_FALLBACK_MIN_DB,
   GR_PEAK_HOLD_MS,
+  IMPEDANCE_LF_PEAK_MAX_DB,
+  IMPEDANCE_NOTE,
   ORIGIN_TICK_GAP,
   playheadAt,
   VB_H,
@@ -215,41 +218,72 @@ describe('decay, echo, adsr, cab', () => {
     expect(p.hlines[0]!.y).toBeLessThan(VB_H);
     expect(p.caption).toContain('linear');
   });
-  it('cab alignment: two markers and the difference', () => {
-    const p = graphPlot(vis('cabAlign', { delay1: 16, delay2: 17 }, { title: 'Cab alignment' }), inputs([knob(16, 0.1, '', 0, 1), knob(17, 0.3, '', 0, 1)]));
-    expect(p.spikes).toHaveLength(2);
-    expect(p.caption).toContain('Δ 0.2');
-    // the two are far enough apart for their labels
-    expect(p.vlines.map((l) => l.label)).toEqual(['1', '2']);
-  });
-  it('cab alignment: the fitted axis moves in a 1-2-5 step, so turning one knob does not rescale the other', () => {
-    const v = vis('cabAlign', { delay1: 16, delay2: 17 }, { title: 'Cab alignment' });
-    const a = graphPlot(v, inputs([knob(16, 0.2, '', 0, 1), knob(17, 0.25, '', 0, 1)]));
-    const b = graphPlot(v, inputs([knob(16, 0.2, '', 0, 1), knob(17, 0.3, '', 0, 1)]));
-    // both fit under the same 0.5 ceiling: the ticks and the slot-1 marker do not move
-    expect(a.xTicks).toEqual(b.xTicks);
-    expect(a.spikes[0]!.x).toBe(b.spikes[0]!.x);
-    expect(a.spikes[1]!.x).not.toBe(b.spikes[1]!.x);
-  });
-  it('cab alignment: an equal pair still shows both markers, without colliding labels', () => {
-    const p = graphPlot(vis('cabAlign', { delay1: 16, delay2: 17 }, { title: 'Cab alignment' }), inputs([knob(16, 0.5, '', 0, 1), knob(17, 0.5, '', 0, 1)]));
-    expect(p.spikes).toHaveLength(2);
-    expect(p.spikes[0]!.x).toBe(p.spikes[1]!.x);
-    expect(p.spikes[0]!.y1).not.toBe(p.spikes[1]!.y1);
-    expect(p.vlines.map((l) => l.label)).toEqual([undefined, undefined]);
-    expect(p.caption).toContain('Δ 0');
-  });
-  it('cab alignment: both at 0 is drawn at the scale origin, not an empty plot', () => {
-    const p = graphPlot(vis('cabAlign', { delay1: 16, delay2: 17 }, { title: 'Cab alignment' }), inputs([knob(16, 0, '', 0, 1), knob(17, 0, '', 0, 1)]));
+  it('cab alignment: the two served IR traces draw as bipolar waveforms over 128 samples', () => {
+    const cab = vis('cabAlign', {}, { title: 'Cab Align' });
+    // small synthetic heads with a two-sample lead-in (the shape the device sends)
+    const s1 = Array.from({ length: 128 }, (_, i) => (i < 2 ? 0 : Math.sin((i - 2) / 6) * (1 - i / 140)));
+    const s2 = Array.from({ length: 128 }, (_, i) => (i < 2 ? 0 : Math.cos((i - 2) / 9) * 0.7));
+    const p = graphPlot(cab, inputs([], [], { curve: (slot) => (slot === 0 ? s1 : slot === 1 ? s2 : null), zoom: 0 }));
     expect(p.empty).toBeUndefined();
-    expect(p.spikes.map((s) => s.x)).toEqual([6, 6]);
-    expect(p.caption).toContain('Δ 0');
+    expect(p.series).toHaveLength(2);
+    expect(p.series.map((s) => [s.tone, s.label])).toEqual([
+      ['main', 'SLOT 1'],
+      ['alt', 'SLOT 2']
+    ]);
+    for (const s of p.series) {
+      // one polyline of 128 points: 127 segments
+      expect(s.d.match(/L/g)!.length).toBe(127);
+      expect(s.d.startsWith('M0.00,')).toBe(true);
+    }
+    // symmetric about the centre line, with a shared fitted ceiling (the axis, not the data, is mirrored)
+    const ys = (d: string) => d.slice(1).split('L').map((pt) => Number(pt.split(',')[1]));
+    const all = [...ys(p.series[0]!.d), ...ys(p.series[1]!.d)];
+    for (const y of all) {
+      expect(y).toBeGreaterThanOrEqual(6);
+      expect(y).toBeLessThanOrEqual(VB_H - 6);
+    }
+    expect(p.hlines[0]).toEqual({ y: VB_H / 2, tone: 'ref' });
+    expect(p.yTicks.map((t) => [t.pos, t.label])).toEqual([
+      [6, '+1'],
+      [VB_H / 2, '0'],
+      [VB_H - 6, '−1']
+    ]);
+    // the lead-in is on the baseline
+    expect(ys(p.series[0]!.d)[0]).toBeCloseTo(VB_H / 2, 6);
+    expect(ys(p.series[0]!.d)[1]).toBeCloseTo(VB_H / 2, 6);
+    // two different traces, not one drawn twice
+    expect(p.series[0]!.d).not.toBe(p.series[1]!.d);
+    expect(p.caption).toContain('SLOT 1');
+    expect(p.caption).toContain('SLOT 2');
+    expect(p.caption).toContain('2.67 ms view');
+    expect(p.aria).toContain('slot 1 and slot 2');
+    expect(p.spikes).toEqual([]);
+    expect(p.vlines).toEqual([]);
   });
-  it('cab alignment: one served slot still draws it and says what is missing', () => {
-    const p = graphPlot(vis('cabAlign', { delay1: 16, delay2: 17 }, { title: 'Cab alignment' }), inputs([knob(16, 0.4, '', 0, 1)]));
-    expect(p.empty).toBeUndefined();
-    expect(p.spikes).toHaveLength(1);
-    expect(p.notes.join(' ')).toContain('Slot 2 is not served');
+  it('cab alignment: a missing slot draws one trace and says so; all-zero traces are no trace', () => {
+    const cab = vis('cabAlign', {}, { title: 'Cab Align' });
+    const only1 = Array.from({ length: 128 }, (_, i) => (i < 2 ? 0 : 0.5 * Math.sin(i / 4)));
+    const p = graphPlot(cab, inputs([], [], { curve: (slot) => (slot === 0 ? only1 : null), zoom: 1 }));
+    expect(p.series).toHaveLength(1);
+    expect(p.series[0]!.label).toBe('SLOT 1');
+    expect(p.caption).toContain('10.7 ms view');
+    expect(p.notes.join(' ')).toContain('Slot 2 has no trace');
+    const zeros = new Array(128).fill(0);
+    const none = graphPlot(cab, inputs([], [], { curve: (slot) => (slot === 1 ? zeros : null) }));
+    expect(none.empty).toBe('No IR trace');
+    expect(none.series).toEqual([]);
+    const noTelemetry = graphPlot(cab, inputs([]));
+    expect(noTelemetry.empty).toBe('No IR trace');
+    expect(noTelemetry.aria).toContain('no IR trace');
+  });
+  it('the trace signature re-fetches on a cab-slot change (the surface effect keys off it)', () => {
+    const slots = [{ label: 'FACTORY 1 4x12 Green' }, { label: 'FACTORY 1 2x12 Blue' }];
+    const base = cabTraceSignature({ owner: 118, zoom: 0, slots });
+    expect(cabTraceSignature({ owner: 118, zoom: 0, slots: [...slots] })).toBe(base);
+    // another IR in slot 1, another zoom view, another cab: each is a new load
+    expect(cabTraceSignature({ owner: 118, zoom: 0, slots: [{ label: 'FACTORY 1 4x12 UK' }, slots[1]!] })).not.toBe(base);
+    expect(cabTraceSignature({ owner: 118, zoom: 1, slots })).not.toBe(base);
+    expect(cabTraceSignature({ owner: 119, zoom: 0, slots })).not.toBe(base);
   });
   it('DynaCab: the cab silhouette with the mic at the served position and distance', () => {
     const v = vis('dynaCab', { position: 1, distance: 2, cabType: 3, mic: 4 }, { title: 'DynaCab mic' });
@@ -280,6 +314,115 @@ describe('decay, echo, adsr, cab', () => {
       const p = graphPlot(vis(kind, {}), inputs([]));
       expect(typeof p.aria).toBe('string');
     }
+  });
+});
+
+describe('speaker impedance', () => {
+  const speaker = vis('response', { lowFreq: 1, lowReso: 2, lowQ: 3, highFreq: 4, highReso: 5, highSlope: 6 }, {
+    key: 'speaker',
+    title: 'Speaker impedance',
+    mode: 'impedance'
+  });
+  const imp = (vals: { lf?: number; reso?: number; q?: number; hf?: number | null; hfReso?: number; slope?: number } = {}) => {
+    const params = [knob(1, vals.lf ?? 100, 'Hz', 40, 400), knob(2, vals.reso ?? 5, '', 0, 10), knob(3, vals.q ?? 2, '', 0.1, 10), knob(5, vals.hfReso ?? 5, '', 0, 10), knob(6, vals.slope ?? 4, '', 1, 10)];
+    if (vals.hf !== null) params.push(knob(4, vals.hf ?? 2000, 'Hz', 400, 4000));
+    return inputs(params);
+  };
+  /** The drawn line's points (the main series is the only path here). */
+  const points = (d: string) => [...d.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
+  const curve = (p: ReturnType<typeof graphPlot>) => points(p.series.find((s) => s.tone === 'main')!.d);
+
+  it('draws one normalised 20 Hz-20 kHz curve with both corners, the values and the honesty note', () => {
+    const p = graphPlot(speaker, imp({ lf: 100, reso: 6, q: 2, hf: 2000, hfReso: 4, slope: 4 }));
+    expect(p.empty).toBeUndefined();
+    expect(p.series).toHaveLength(1);
+    expect(p.series[0]!.area).toBeTruthy();
+    expect(p.xTicks.map((t) => t.label).join(',')).toContain('10k');
+    expect(p.vlines.length).toBe(2); // the LF resonance and the HF corner, both faint guides
+    expect(p.vlines.map((l) => l.tone).join(',')).toBe('faint,faint');
+    expect(p.caption).toContain('LF 100 Hz');
+    expect(p.caption).toContain('HF 2k Hz');
+    expect(p.caption).toContain('Illustrative RLC model; not the device');
+    expect(p.notes[0]).toBe(IMPEDANCE_NOTE);
+    expect(p.aria).toContain('Speaker impedance');
+    expect(p.aria).toContain('not the device');
+  });
+
+  it('the LF peak follows the frequency and the resonance amount', () => {
+    const peak = (p: ReturnType<typeof graphPlot>) => curve(p).reduce((a, b) => (b.y < a.y ? b : a));
+    const low = peak(graphPlot(speaker, imp({ lf: 60 })));
+    const high = peak(graphPlot(speaker, imp({ lf: 200 })));
+    expect(low.x).toBeLessThan(high.x);
+    const soft = peak(graphPlot(speaker, imp({ lf: 100, reso: 1 })));
+    const loud = peak(graphPlot(speaker, imp({ lf: 100, reso: 9 })));
+    expect(loud.y).toBeLessThan(soft.y); // higher = smaller y
+  });
+
+  it('the HF rolloff follows the corner frequency and the slope', () => {
+    /** Where the curve has fallen ~6 dB below the band middle (a lower x = an earlier rolloff). */
+    const crossing = (p: ReturnType<typeof graphPlot>) => {
+      const pts = curve(p);
+      const mid = VB_W / 2; // ignore the LF roll-in on the left half
+      return pts.find((q) => q.x > mid && q.y > 60)?.x ?? Infinity;
+    };
+    expect(crossing(graphPlot(speaker, imp({ hf: 3000 })))).toBeGreaterThan(crossing(graphPlot(speaker, imp({ hf: 800 }))));
+    expect(crossing(graphPlot(speaker, imp({ hf: 800, slope: 2 })))).toBeGreaterThan(crossing(graphPlot(speaker, imp({ hf: 800, slope: 9 }))));
+  });
+
+  it('stays inside the frame across the device extremes (no throw, finite points)', () => {
+    for (const vals of [
+      { lf: 40, reso: 0, q: 0.1, hf: 400, slope: 1 },
+      { lf: 400, reso: 10, q: 10, hf: 4000, slope: 10 },
+      { lf: 40, reso: 10, q: 10, hf: 400, slope: 10 },
+      { lf: 400, reso: 10, q: 0.1, hf: 4000, slope: 1 }
+    ]) {
+      const p = graphPlot(speaker, imp(vals));
+      expect(p.empty).toBeUndefined();
+      for (const q of curve(p)) {
+        expect(Number.isFinite(q.x)).toBe(true);
+        expect(q.y).toBeGreaterThanOrEqual(0);
+        expect(q.y).toBeLessThanOrEqual(VB_H);
+      }
+    }
+  });
+
+  it('caps the TOTAL LF peak with headroom (Q10 keeps a mound, never a frame flat top)', () => {
+    const peakDb = (p: ReturnType<typeof graphPlot>) => Math.max(...curve(p).map((q) => 24 - (q.y * 48) / VB_H));
+    const peakY = (p: ReturnType<typeof graphPlot>) => Math.min(...curve(p).map((q) => q.y));
+    const hard = graphPlot(speaker, imp({ reso: 10, q: 10 }));
+    const hardPeak = peakDb(hard);
+    // bump 10 dB + 20·log10(10) = 30 dB would be off the frame; the cap holds it near 12 dB
+    expect(hardPeak).toBeLessThan(IMPEDANCE_LF_PEAK_MAX_DB + 0.6);
+    expect(hardPeak).toBeGreaterThan(9);
+    expect(peakY(hard)).toBeGreaterThan(0); // headroom: not at the +24 dB frame top
+    expect(peakDb(graphPlot(speaker, imp({ reso: 2, q: 1 })))).toBeLessThan(hardPeak);
+  });
+
+  it('names the selected speaker model like the editor does (and is unchanged without it)', () => {
+    const withModel = vis('response', { ...speaker.roles, model: 7 }, { key: 'speaker', title: 'Speaker impedance', mode: 'impedance' });
+    const params = [knob(1, 100, 'Hz', 40, 400), knob(2, 5, '', 0, 10)];
+    const p = graphPlot(withModel, inputs(params, [enm(7, ['4x12 Greenback', '1x12 Tweed'], 1)]));
+    const bare = graphPlot(speaker, inputs(params));
+    expect(p.caption.startsWith('1x12 Tweed')).toBe(true);
+    expect(p.caption).toBe(`1x12 Tweed, ${bare.caption}`);
+    expect(bare.caption.startsWith('LF 100 Hz')).toBe(true);
+    expect(bare.caption).not.toContain('Tweed');
+  });
+
+  it('a missing required value gives an explicit empty state', () => {
+    for (const params of [[knob(2, 5, '', 0, 10)], [knob(1, 100, 'Hz', 40, 400)]]) {
+      const p = graphPlot(speaker, inputs(params));
+      expect(p.empty).toBe('No speaker values');
+      expect(p.aria).toContain('no speaker values');
+    }
+  });
+
+  it('without the HF roles it draws the LF resonance and says what is missing', () => {
+    const p = graphPlot(speaker, imp({ hf: null }));
+    expect(p.empty).toBeUndefined();
+    expect(p.vlines).toHaveLength(1);
+    expect(p.notes.join(' ')).toContain('HF rolloff roles are not served');
+    expect(p.caption).not.toContain('HF');
   });
 });
 

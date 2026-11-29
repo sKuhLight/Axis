@@ -59,7 +59,7 @@ describe('axis pin menu items', () => {
     const picked: (string | null)[] = [];
     const items = buildAxisPinMenuItems(controller.document, (t) => picked.push(t.panelId));
 
-    expect(items.map((i) => i.label)).toEqual(['Panel A', 'New custom panel']);
+    expect(items.map((i) => i.label)).toEqual(['Panel A', 'Add to Quick Controls']);
     expect(items[0].separatorBefore).toBeFalsy();
     expect(items[1].separatorBefore).toBe(true);
     expect(items[1].id).toBe('pin.new');

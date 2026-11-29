@@ -2,6 +2,7 @@
 // rail / top bar / grid / editor / palette all read and drive. Wraps the ForgeFX
 // HTTP client and preserves the live-verified write wiring (place, re-cabling move,
 // cables, params, bypass, channel, retype).
+import { normalizeCabState } from './cabState';
 import { forgefx, ForgeError, setRequestFailureReporter, isRemote, isDirect, CLIENT_ID } from './forgefx';
 import { library } from './library.svelte';
 import { cloud } from './cloud.svelte';
@@ -20,9 +21,10 @@ import { isRemoteBuild } from './cloudBrowser';
 import { paramValue } from './format';
 import { compatibleLibraryEntry, libraryParameters, planLibraryWrites, type BlockLibraryEntry, type BlockLibraryMode, type BlockLibraryTarget } from './blockLibrary';
 import { liveBlockState, withBypassModeLabels } from './blockState';
-import { isLayoutPageSelector } from './deviceLayoutBoard';
+import { isLayoutSelector } from './deviceLayoutBoard';
+import { PinnedCache } from './pinnedCache';
 import { resolveCurrentSlot, checkSaveTarget, guardedStore, isSlotConfirmed, saveBlockedText, withTimeout, canProbePreset, saveProbeMs } from './saveTarget';
-import type { PresetRef, NamedParam, EnumParam, TabDef, ResolvedTab, MeterVal, DetectResult, ConnPick, ConnInfo, ProfileKey, DeviceLayout, DebugReport, DeviceEvent, TelemetryMode, TrafficSnapshot, BlockState, BlockVisual, MonitorParams } from './types';
+import type { PresetRef, NamedParam, EnumParam, TabDef, ResolvedTab, MeterVal, DetectResult, ConnPick, ConnInfo, ProfileKey, DeviceLayout, DebugReport, DeviceEvent, TelemetryMode, TrafficSnapshot, BlockState, BlockCurve, BlockVisual, MonitorParams, ParamScope } from './types';
 import type { EditorSurface } from './editorSurface';
 
 export type ViewMode = 'basic' | 'advanced';
@@ -30,8 +32,8 @@ type Conn = { state: 'connecting' | 'online' | 'offline'; fw?: string; device?: 
 type CloudScopes = { presets: boolean; scenes: boolean; fc: boolean; settings: boolean };
 /** A block read the device dropped on a busy link comes back zeroed (blockState.readError, no enums): read again
  *  before the board takes it. Two short retries; the last answer is kept either way. */
-async function readBlockParams(eid: number, am4: boolean, observe = true): Promise<Awaited<ReturnType<typeof forgefx.blockParams>>> {
-  const read = () => (am4 ? forgefx.am4BlockParams(eid) : forgefx.blockParams(eid, { observe }));
+async function readBlockParams(eid: number, am4: boolean, observe = true, geometry = false): Promise<Awaited<ReturnType<typeof forgefx.blockParams>>> {
+  const read = () => (am4 ? forgefx.am4BlockParams(eid) : forgefx.blockParams(eid, { observe, geometry }));
   let r = await read();
   for (let i = 0; i < 2 && r.blockState?.readError; i++) {
     await new Promise((done) => setTimeout(done, 400));
@@ -129,8 +131,29 @@ class EditorStore {
   /** caps.blockVisuals: the block params carry read-only graph displays (`visuals`) and the served layout's
    *  graph slots their key. Absent (older server) or false → no graph tiles. */
   get hasBlockVisuals(): boolean { return this.isV2 && this.caps?.blockVisuals === true; }
+  /** caps.paramScope: the block params carry `paramScope` (served params the current type/variant does not
+   *  show) and the served layout its `variantSelector`. Absent (older server) or false → the default board
+   *  keeps today's shape. */
+  get blockParamScope(): ParamScope | null { return this.isV2 && this.caps?.paramScope === true ? this.#servedParamScope : null; }
+  /** caps.graphCurves: the server serves the device's own block-graph traces (`GET /preset/blocks/:eid/
+   *  curve`), e.g. the Cab Align IR traces. Absent (older server) or false → the tiles draw without them. */
+  get hasGraphCurves(): boolean { return this.isV2 && this.caps?.graphCurves === true; }
+  /** WP10: which board engine builds the default board. The dev override
+   *  `localStorage['axs.dev.layoutEngine'] = 'legacy'` pins the legacy heuristics (one reload needed). */
+  get layoutEngine(): 'source' | 'legacy' {
+    try { return typeof localStorage !== 'undefined' && localStorage.getItem('axs.dev.layoutEngine') === 'legacy' ? 'legacy' : 'source'; }
+    catch { return 'source'; }
+  }
+  /** Ask the server for the served source geometry (`?geometry=1`, cap `layoutGeometry`) — the gate for the
+   *  source board. Off on older servers and under the dev override. */
+  get requestsLayoutGeometry(): boolean { return this.isV2 && this.caps?.layoutGeometry === true && this.layoutEngine === 'source'; }
+  /** One device-rendered block-graph trace (caps `graphCurves`), or null when there is none. */
+  blockCurve = (eid: number, slot: number, signal?: AbortSignal): Promise<BlockCurve | null> =>
+    this.hasGraphCurves ? forgefx.blockCurve(eid, slot, signal) : Promise.resolve(null);
   /** Scene names are writable on this device. */
   get canRenameScenes(): boolean { return this.isV2 ? !!this.caps?.sceneNamesWritable : !this.isAm4; }
+  /** The server serves the GLOBAL metronome read/write (caps.metronome). The widget is hidden without it. */
+  get hasMetronome(): boolean { return this.isV2 ? !!this.caps?.metronome : false; }
   /** Device supports full preset dumps → the library's deep param index (summary/params reads). */
   get canDeepScan(): boolean { return this.isV2 ? !!this.caps?.presets?.canDeepScan : !this.isAm4; }
   /** Library indexing is a stored-location NAME scan only (no per-preset dumps/params). */
@@ -199,6 +222,8 @@ class EditorStore {
   blockLayout = $state<DeviceLayout | null>(null);
   /** Read-only displays the server serves for the open block (`visuals`), kept as served. */
   #servedVisuals = $state<BlockVisual[]>([]);
+  /** The open block's `paramScope` as served (null when not served); the board scopes itself on it. */
+  #servedParamScope = $state<ParamScope | null>(null);
   /** The open block's graph displays: what the server served, and only where it says it serves them
    *  (caps.blockVisuals); otherwise none (an older server, another device). */
   get blockVisuals(): BlockVisual[] { return this.hasBlockVisuals ? this.#servedVisuals : []; }
@@ -226,8 +251,19 @@ class EditorStore {
   // uses (blockParams → named/enums), fetched on demand for mounted pinned widgets
   // only and invalidated on every preset/scene reload. Keyed by effectId. */
   pinnedParams = $state<Record<number, { named: NamedParam[]; enums: EnumParam[] }>>({});
-  #pinnedRefs = new Map<number, number>(); // effectId → count of mounted pinned widgets
+  /** Ref counts, the grace eviction, staleness/generation and the retry backoff for `pinnedParams`. */
+  #pinnedCache = new PinnedCache({
+    onEvict: (effectId) => {
+      if (!(effectId in this.pinnedParams)) return;
+      const { [effectId]: _drop, ...rest } = this.pinnedParams;
+      this.pinnedParams = rest;
+    }
+  });
   #hydratePinnedTimer: ReturnType<typeof setTimeout> | null = null;
+  #hydrating = false;
+  #hydrateAgain = false;
+  /** effectId whose live parameter arrays `params`/`enums` hold (null while they belong to nothing). */
+  #paramsEid = $state<number | null>(null);
   /** Current model/type name of a placed block (for the grid tile sub-label). */
   typeNameFor = (effectId: number): string => this.meters[effectId]?.typeName ?? '';
   /** Live audio meters per placed monitored block (normalized 0..1 + mapped dB), keyed by effectId. */
@@ -394,6 +430,8 @@ class EditorStore {
    *  device, then closes. Null = normal load-a-preset mode. Cleared whenever the picker closes. */
   presetPick = $state<((slot: number, name: string) => void) | null>(null);
   cabPickerOpen = $state(false);
+  /** Which Cab column the picker opens on (0 = slot 1, 1 = slot 2): set by the picker tile that opened it. */
+  cabPickerSlot = $state<0 | 1>(0);
   deviceToolsOpen = $state(false); // Device Tools modal (preset backup/restore/decode, firmware validate, modifier view)
   toast = $state<{ text: string; accent: string } | null>(null);
 
@@ -562,53 +600,94 @@ class EditorStore {
 
   // ── pinned-param hydration (custom-panel controls stay live without an open block) ──
   /** A mounted pinned param widget registers its bound block; the return unregisters it.
-   *  Ref-counted so several controls off the same block share one hydration. */
+   *  Ref-counted so several controls off the same block share one hydration, and the values
+   *  outlive the last unmount by a grace period (remounts keep them instead of showing "–"). */
   registerPinnedBlock = (effectId: number | undefined): (() => void) => {
     if (effectId == null || effectId < 0) return () => {};
-    this.#pinnedRefs.set(effectId, (this.#pinnedRefs.get(effectId) ?? 0) + 1);
+    const release = this.#pinnedCache.acquire(effectId);
     this.#scheduleHydratePinned();
-    return () => {
-      const next = (this.#pinnedRefs.get(effectId) ?? 1) - 1;
-      if (next > 0) { this.#pinnedRefs.set(effectId, next); return; }
-      this.#pinnedRefs.delete(effectId);
-      if (this.pinnedParams[effectId]) {
-        const { [effectId]: _drop, ...rest } = this.pinnedParams;
-        this.pinnedParams = rest;
-      }
-    };
+    return release;
   };
-  /** Live params+enums for a block: the open block's own arrays, else the hydrated
-   *  pinned copy (empty until hydration lands). Both writable through set*ById. */
+  /** Live params+enums for a block: the arrays of the block whose params actually landed
+   *  (`#paramsEid`), else the hydrated pinned copy (empty until hydration lands). The open block's
+   *  own arrays are only returned while they ARE that block's — otherwise a just-opened block would
+   *  flash the previous block's same-id values. Both writable through set*ById. */
   pinnedView = (effectId: number | undefined): { named: NamedParam[]; enums: EnumParam[] } => {
-    if (effectId != null && this.selected?.effectId === effectId) return { named: this.params, enums: this.enums };
-    return (effectId != null && this.pinnedParams[effectId]) || { named: [], enums: [] };
+    if (effectId == null) return { named: [], enums: [] };
+    if (this.#paramsEid === effectId) return { named: this.params, enums: this.enums };
+    return this.pinnedParams[effectId] || { named: [], enums: [] };
   };
-  #scheduleHydratePinned = () => {
+  #scheduleHydratePinned = (delay = 250) => {
     if (this.#hydratePinnedTimer) clearTimeout(this.#hydratePinnedTimer);
-    this.#hydratePinnedTimer = setTimeout(() => void this.#hydratePinned(), 250);
+    this.#hydratePinnedTimer = setTimeout(() => void this.#hydratePinned(), delay);
   };
-  /** Invalidate every hydrated block (preset/scene changed) and re-fetch the mounted ones. */
+  /** Invalidate every cached block (preset/scene changed) and re-fetch the mounted ones. The values
+   *  stay put: a refresh is a background read, never a "–" flash. */
   #invalidatePinned = () => {
-    if (Object.keys(this.pinnedParams).length) this.pinnedParams = {};
-    if (this.#pinnedRefs.size) this.#scheduleHydratePinned();
+    this.#pinnedCache.invalidate(Object.keys(this.pinnedParams).map(Number));
+    if (this.#pinnedCache.watching) this.#scheduleHydratePinned();
+  };
+  /** Drop one block's cached values (it left the grid). A still-mounted control keeps its ref, so a
+   *  re-place re-reads rather than resurrecting the old copy. */
+  #dropPinned = (effectId: number) => {
+    this.#pinnedCache.drop(effectId);
+    if (!(effectId in this.pinnedParams)) return;
+    const { [effectId]: _drop, ...rest } = this.pinnedParams;
+    this.pinnedParams = rest;
+  };
+  /** Hand the open block's live arrays to the pinned cache before the selection moves on, so its
+   *  pinned controls keep their values and re-read in the background. */
+  #preservePinned = (next?: number) => {
+    const prev = this.#paramsEid;
+    if (prev == null || prev === next || !this.#pinnedCache.held(prev)) return;
+    this.pinnedParams = { ...this.pinnedParams, [prev]: { named: [...this.params], enums: [...this.enums] } };
+    this.#pinnedCache.markStale(prev);
+    this.#scheduleHydratePinned();
   };
   #hydratePinned = async () => {
     this.#hydratePinnedTimer = null;
+    if (this.#hydrating) { this.#hydrateAgain = true; return; } // one read round at a time
     // A slow 5-pin MIDI link can't afford extra per-block reads — leave those controls
     // as read-only previews (click opens the block) instead of inflating edit latency.
-    if (!this.#pinnedRefs.size || this.slowLink || this.status !== 'ready') return;
-    const placed = new Set([...this.layout.cells, ...this.layout.shunts].map((c) => c.effectId));
-    for (const eid of this.#pinnedRefs.keys()) {
-      if (eid === this.selected?.effectId) continue; // open block is already live via editor.params
-      if (!placed.has(eid) || this.pinnedParams[eid]) continue; // not in this preset, or already hydrated
-      try {
-        const r = await readBlockParams(eid, !this.isV2 && this.isAm4, false); // background: keep the edit watch on the open block
-        this.pinnedParams = {
-          ...this.pinnedParams,
-          [eid]: { named: r.named.filter((p) => !['type', 'bypass'].includes(p.name.toLowerCase())), enums: withBypassModeLabels(r.enums ?? [], r.blockState) }
-        };
-      } catch {
-        /* best-effort — the control falls back to a read-only preview */
+    if (!this.#pinnedCache.watching || this.slowLink || this.status !== 'ready') return;
+    this.#hydrating = true;
+    let retry = Number.POSITIVE_INFINITY;
+    try {
+      const placed = new Set([...this.layout.cells, ...this.layout.shunts].map((c) => c.effectId));
+      for (const eid of this.#pinnedCache.eids()) {
+        if (!placed.has(eid)) { this.#dropPinned(eid); continue; } // a preset switch left it behind
+        if (!this.#pinnedCache.held(eid)) { this.#dropPinned(eid); continue; } // no control and no grace left
+        if (!this.#pinnedCache.referenced(eid)) continue; // only a remount wants it: read then, not now
+        if (eid === this.#paramsEid) continue; // the open block is live via editor.params
+        if (!this.#pinnedCache.needsRead(eid)) continue;
+        const token = this.#pinnedCache.begin(eid);
+        try {
+          const r = await readBlockParams(eid, !this.isV2 && this.isAm4, false); // background: keep the edit watch on the open block
+          if (!this.#pinnedCache.accept(token)) continue; // an invalidate overtook this read
+          if (!this.#pinnedCache.held(eid)) { this.#dropPinned(eid); continue; } // unmounted for good while we read
+          if (eid === this.#paramsEid) continue; // it got opened meanwhile: the live arrays win
+          if (r.blockState?.readError) { this.#pinnedCache.fail(eid); continue; } // a dropped read is not a value
+          this.pinnedParams = {
+            ...this.pinnedParams,
+            [eid]: { named: r.named.filter((p) => !['type', 'bypass'].includes(p.name.toLowerCase())), enums: withBypassModeLabels(r.enums ?? [], r.blockState) }
+          };
+          this.#pinnedCache.succeed(eid);
+        } catch {
+          if (this.#pinnedCache.accept(token)) this.#pinnedCache.fail(eid); // the backoff retries
+        }
+      }
+    } finally {
+      this.#hydrating = false;
+      for (const eid of this.#pinnedCache.eids()) {
+        if (!this.#pinnedCache.referenced(eid)) continue;
+        const wait = this.#pinnedCache.retryIn(eid);
+        if (wait != null) retry = Math.min(retry, wait);
+      }
+      if (this.#hydrateAgain) {
+        this.#hydrateAgain = false;
+        this.#scheduleHydratePinned();
+      } else if (retry !== Number.POSITIVE_INFINITY) {
+        this.#scheduleHydratePinned(Math.max(250, retry));
       }
     }
   };
@@ -620,16 +699,41 @@ class EditorStore {
   setPinnedParam = (effectId: number, p: NamedParam, v: number) => {
     if (this.selected?.effectId === effectId) { this.setParam(p, v); return; }
     if (p.id == null) return;
+    const pid = p.id;
     const from = p.norm ?? 0;
     p.norm = v; // optimistic on the hydrated object
     this.pinnedParams = { ...this.pinnedParams }; // nudge reactivity
+    // mirror onto the grid meter (the pinned block's tile tracks the knob), and back again on a refusal
+    const mirror = (norm: number): void => {
+      const m = this.meters[effectId];
+      if (!m || !m.vals[pid]) return;
+      m.vals[pid] = { ...m.vals[pid], norm, value: paramValue({ norm, min: p.min, max: p.max, unit: p.unit, log: p.log }) };
+      this.meters = { ...this.meters, [effectId]: { ...m } };
+    };
+    mirror(v);
     const cell = this.#cellFor(effectId);
-    history.recordGesture({
-      kind: 'param', eid: effectId, paramId: p.id, continuous: true, from, to: v,
+    const step = history.recordGesture({
+      kind: 'param', eid: effectId, paramId: pid, continuous: true, from, to: v,
       block: cell?.display ?? p.name, param: p.name, min: p.min, max: p.max, unit: p.unit, log: p.log
     });
-    clearTimeout(this.#sendTimers[p.id]);
-    this.#sendTimers[p.id] = setTimeout(() => forgefx.setParam(effectId, p.id as number, v, true).catch(() => {}), 60);
+    // A rejected request OR a grid device refusing it (`ok:false`) puts the value back, restores the meter and
+    // drops the undo step — the same revert as the open-block path.
+    const failed = (): void => {
+      if (p.norm !== v) return;
+      p.norm = from;
+      this.pinnedParams = { ...this.pinnedParams };
+      mirror(from);
+      if (step) history.discard(step);
+    };
+    const refusalMeansNo = this.caps?.slotModel === 'grid';
+    clearTimeout(this.#sendTimers[pid]);
+    this.#sendTimers[pid] = setTimeout(
+      () =>
+        forgefx.setParam(effectId, pid, v, true).then((r) => {
+          if (r?.ok === false && refusalMeansNo) failed();
+        }, failed),
+      60
+    );
   };
   /** Discrete write for a pinned control whose block may not be open. */
   setPinnedEnum = (effectId: number, e: EnumParam, value: number) => {
@@ -638,12 +742,25 @@ class EditorStore {
     e.value = value; // optimistic
     this.pinnedParams = { ...this.pinnedParams };
     const cell = this.#cellFor(effectId);
-    if (from !== value) history.record({
+    const step = from !== value ? history.record({
       kind: 'param', eid: effectId, paramId: e.id, continuous: false, from, to: value,
       block: cell?.display ?? e.name, param: e.name,
       fromLabel: e.options.find((o) => o.value === from)?.label, toLabel: e.options.find((o) => o.value === value)?.label
-    });
-    forgefx.setParam(effectId, e.id, value, false).catch(() => {});
+    }) : null;
+    // The same revert as the open-block enum path: put the value back if nothing changed it since,
+    // drop the undo step that never happened, say so once.
+    const failed = () => {
+      if (e.value === value) {
+        e.value = from;
+        this.pinnedParams = { ...this.pinnedParams };
+      }
+      if (step) history.discard(step);
+      this.showToast(`${e.name}: the device did not take the change`, '#d6543f');
+    };
+    const refusalMeansNo = this.caps?.slotModel === 'grid';
+    forgefx.setParam(effectId, e.id, value, false).then((r) => {
+      if (r?.ok === false && refusalMeansNo) failed();
+    }, failed);
   };
 
   // ── live audio meters (per-block monitor level, normalized→dB) ──
@@ -1323,6 +1440,16 @@ class EditorStore {
           const p = this.params.find((x) => x.id === e.paramId);
           if (p && p.norm !== e.norm) { p.norm = e.norm; this.params = [...this.params]; }
         }
+        // …and the pinned controls of a block that is NOT open: their cached copy follows too
+        // (immutable update so the panel's derivation wakes).
+        const cached = this.pinnedParams[e.effectId];
+        const pinned = cached?.named.find((x) => x.id === e.paramId);
+        if (cached && pinned && pinned.norm !== e.norm) {
+          this.pinnedParams = {
+            ...this.pinnedParams,
+            [e.effectId]: { ...cached, named: cached.named.map((x) => (x.id === e.paramId ? { ...x, norm: e.norm } : x)) }
+          };
+        }
         // keep the on-grid block level indicator (meter fill) in sync too — it reads from `meters`, which the
         // open-block knob update above doesn't touch, so without this the tile wouldn't move either direction.
         const m = this.meters[e.effectId];
@@ -1416,6 +1543,13 @@ class EditorStore {
     }
   };
   #adoptedDeviceKey: string | null = null;
+  /** The adopted `/device` payload's model byte: the LIVE unit. `detected` is only set at init / port /
+   *  profile pick, so it can be missing (Axis started before the unit was on) or stale (the unit was
+   *  swapped); the device-scoped `be2` keys follow this one instead. */
+  #adoptedModelId = $state<number | null>(null);
+  get adoptedModelId(): number | null {
+    return this.#adoptedModelId;
+  }
   #monitorCatalogDevice: string | null = null;
   #monitorParams = $state.raw<MonitorParams>({});
   get blockMonitorRole(): string | undefined {
@@ -1445,6 +1579,8 @@ class EditorStore {
     // A different model/port than the one adopted before → its preset context is void. (An offline/empty
     // payload carries no key and is ignored, so a plain reconnect to the same unit keeps its context.)
     const key = dev.model ? `${dev.model}@${dev.port ?? ''}` : null;
+    // the live unit's model byte (an offline / empty payload carries no model and leaves it alone)
+    if (dev.model) this.#adoptedModelId = dev.modelId ?? null;
     if (key) {
       if (this.#adoptedDeviceKey && this.#adoptedDeviceKey !== key) {
         this.#resetPresetContext();
@@ -1623,6 +1759,7 @@ class EditorStore {
     this.virtual = null; // leaving any rail/virtual screen — back to a real grid block
     this.selectCellOnDevice(c.row, c.col);
     if (c.kind === 'shunt') return; // shunts have no editor
+    this.#preservePinned(c.effectId); // the block being left keeps its pinned values
     this.selKey = `${c.row},${c.col}`;
     this.editorOpen = true;
     this.editingTabs = false;
@@ -1633,8 +1770,10 @@ class EditorStore {
       this.sheetState = 'nopack';
       this.params = [];
       this.enums = [];
+      this.#paramsEid = null;
       this.#blockStateTag = null;
       this.#servedVisuals = [];
+      this.#servedParamScope = null;
       return;
     }
     await this.#loadParams();
@@ -1661,6 +1800,7 @@ class EditorStore {
   // Open a virtual effect (Setup=1, Controllers=2, Modifier=3, FC=199) as a rail screen. Same param
   // path as a block — "the block editor pointed at effectId N" — rendered full-view by VirtualScreen.
   openVirtual = async (eid: number, slug: string, name: string) => {
+    this.#preservePinned(eid); // the block being left keeps its pinned values
     this.virtual = { eid, slug, name };
     this.inLibrary = false;
     this.selKey = null;
@@ -1684,16 +1824,18 @@ class EditorStore {
       // API v2: the unified /preset/blocks/:addr/params serves every device (AM4 addr = pidLow).
       // Legacy v1 fallback: the AM4 reads via its own /am4/blocks route. Same BlockParams DTO either
       // way, so the rest of this method is model-agnostic.
-      const r = await readBlockParams(c.effectId, !this.isV2 && this.isAm4);
+      const r = await readBlockParams(c.effectId, !this.isV2 && this.isAm4, true, this.requestsLayoutGeometry);
       if (!stillSelected()) return;
       this.params = r.named.filter((p) => !['type', 'bypass'].includes(p.name.toLowerCase()));
       // the tagged Bypass Mode's labels read like the header's ("Mute FX Out") on the board's select too
       this.enums = withBypassModeLabels(r.enums ?? [], r.blockState);
+      this.#paramsEid = c.effectId; // these arrays are THIS block's now (pinnedView's live branch)
       this.blockType = r.type ?? null;
       this.#looperEid = r.slug === 'looper' ? c.effectId : null;
       if (this.#looperReading?.eid !== this.#looperEid) this.#looperReading = null;
       this.blockLayout = r.layout ?? null; // device-authentic pages seed the Block Editor's Default layout
       this.#servedVisuals = r.visuals ?? []; // read-only graph displays (forgefx.blockParams parsed them)
+      this.#servedParamScope = r.paramScope ?? null; // which of the served params the type does not show
       // Scene Ignore + Bypass Mode (header); forgefx.blockParams already dropped a missing / malformed tag
       this.#blockStateTag = !this.virtual && r.blockState ? { eid: c.effectId, channel: readChannel, state: r.blockState } : null;
       // refresh this block's meter values from the freshly-read params (accurate fill on open)
@@ -1717,8 +1859,11 @@ class EditorStore {
     } catch (e) {
       if (!stillSelected()) return;
       this.sheetState = 'error';
+      // the arrays still in `params` belong to the block we just left, not this one: no live reads
+      if (this.#paramsEid !== c.effectId) this.#paramsEid = null;
       this.#blockStateTag = null;
       this.#servedVisuals = [];
+      this.#servedParamScope = null;
       if (e instanceof ForgeError) console.warn(e.message);
     }
   };
@@ -1729,27 +1874,41 @@ class EditorStore {
     p.norm = v;
     const c = this.selected;
     if (!c || (!c.pack && !this.paramsWithoutPack)) return;
+    const pid = p.id;
     // mirror onto the grid meter so the block tile's level/HUD tracks the knob
-    if (p.id != null && c.effectId != null) {
+    const mirror = (norm: number): void => {
+      if (pid == null || c.effectId == null) return;
       const m = this.meters[c.effectId];
-      if (m && m.vals[p.id]) {
-        m.vals[p.id] = { ...m.vals[p.id], norm: v, value: paramValue({ norm: v, min: p.min, max: p.max, unit: p.unit, log: p.log }) };
-        this.meters = { ...this.meters, [c.effectId]: { ...m } };
-      }
-    }
-    if (p.id == null) return;
+      if (!m || !m.vals[pid]) return;
+      m.vals[pid] = { ...m.vals[pid], norm, value: paramValue({ norm, min: p.min, max: p.max, unit: p.unit, log: p.log }) };
+      this.meters = { ...this.meters, [c.effectId]: { ...m } };
+    };
+    mirror(v);
+    if (pid == null) return;
     // one gesture = one undo step: rapid same-param writes coalesce (history skips itself while applying)
-    history.recordGesture({
-      kind: 'param', eid: c.effectId, paramId: p.id, continuous: true, from, to: v,
+    const step = history.recordGesture({
+      kind: 'param', eid: c.effectId, paramId: pid, continuous: true, from, to: v,
       block: c.display, param: p.name, min: p.min, max: p.max, unit: p.unit, log: p.log
     });
-    clearTimeout(this.#sendTimers[p.id]);
+    clearTimeout(this.#sendTimers[pid]);
     // API v2: the unified PUT {value, continuous:true} writes every device (AM4 addr = pidLow).
     // Legacy v1 fallback: the AM4 writes via its own SET_NORM route.
-    const eid = c.effectId, pid = p.id as number;
+    const eid = c.effectId, paramId = pid;
     const legacyAm4 = !this.isV2 && this.isAm4;
+    // A rejected request OR a grid device refusing it (`ok:false`, like the enum path) puts the value back,
+    // restores the meter and drops the undo step: a failed drag step never leaves an optimistic value behind.
+    const failed = (): void => {
+      if (p.norm !== v) return; // a newer step owns the value now
+      p.norm = from;
+      mirror(from);
+      if (step) history.discard(step);
+    };
+    const refusalMeansNo = this.caps?.slotModel === 'grid';
     this.#sendTimers[pid] = setTimeout(
-      () => (legacyAm4 ? forgefx.am4SetParamNorm(eid, pid, v) : forgefx.setParam(eid, pid, v, true)).catch(() => {}),
+      () =>
+        (legacyAm4 ? forgefx.am4SetParamNorm(eid, paramId, v) : forgefx.setParam(eid, paramId, v, true)).then((r) => {
+          if (r?.ok === false && refusalMeansNo) failed();
+        }, failed),
       60
     );
   };
@@ -1773,7 +1932,7 @@ class EditorStore {
       this.showToast(`${e.name}: the device did not take the change`, '#d6543f');
     };
     const refusalMeansNo = this.caps?.slotModel === 'grid';
-    const changesPages = from !== value && isLayoutPageSelector(this.blockLayout, e.id, c.effectId);
+    const changesPages = from !== value && isLayoutSelector(this.blockLayout, e.id, c.effectId);
     (!this.isV2 && this.isAm4 ? forgefx.am4SetParamValue(c.effectId, e.id, value) : forgefx.setParam(c.effectId, e.id, value, false)).then(
       (r) => {
         if (r?.ok === false && refusalMeansNo) failed();
@@ -1848,9 +2007,10 @@ class EditorStore {
   // ── cab IR picker ──
   /** Read a block's current cab/IR state. Routed through the store (not called on `forgefx` directly by
    *  components) so the editor surface owns it — an offline surface can override with a buffer read. */
-  cabState = (eid: number) => forgefx.cabState(eid);
-  openCabPicker = () => {
+  cabState = async (eid: number) => normalizeCabState(await forgefx.cabState(eid).catch(() => null));
+  openCabPicker = (slot: 0 | 1 = 0) => {
     if (!this.selected?.pack) return;
+    this.cabPickerSlot = slot;
     this.cabPickerOpen = true;
   };
   /** Apply a set of discrete cab writes (mode / bank / IR index / dyna type) then refresh params. */

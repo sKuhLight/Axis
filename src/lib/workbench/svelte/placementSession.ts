@@ -27,7 +27,7 @@
 import { tick } from 'svelte';
 import { widgetZoneLabel } from '../core';
 import type { WorkbenchController } from './controller.svelte';
-import { DRAG_THRESHOLD, pointerDistance, type InsertLine, type WorkbenchPointer, type WorkbenchRect } from './drag';
+import { DRAG_THRESHOLD, pointerDistance, rectContainsPointer, type InsertLine, type WorkbenchPointer, type WorkbenchRect } from './drag';
 import { dockDropTargetAt, landingRect, type DockDropGeometry, type DockDropTarget } from './dockDropTarget';
 import { buildDockDropOverlay } from './dockDropOverlay';
 import { measureZoneUnits, resolveWidgetDrop, zoneInsertLine, zoneUnitEls } from './libraryDrag';
@@ -42,6 +42,7 @@ import {
   placementKeyAction,
   rectCenter,
   spotDockTarget,
+  spotAtPointer,
   spotIdForDockTarget,
   widgetPlacementSpots,
   type PlacementKind,
@@ -79,6 +80,10 @@ export interface PlacementSessionOptions {
   pointer?: WorkbenchPointer | null;
   /** Widget insert slot size. */
   size?: { width: number; height: number };
+  /** `cell`: the caller-measured spots (the Axis quick build derives them from its grid DOM). */
+  spots?: PlacementSpot[];
+  /** `cell`: commit the placement at (row, col); `at` is the click position (re-derive a scrolled cell). */
+  commitCell?: (cell: { row: number; col: number }, at: WorkbenchPointer | null) => DockDropCommitResult;
   commitPanel?: (target: DockDropTarget) => DockDropCommitResult;
   /** `index` is the WIDGET-order index in the zone (all its current widgets counted). */
   commitWidget?: (drop: { zone: string; index: number }) => DockDropCommitResult;
@@ -205,6 +210,7 @@ export function beginPlacement(options: PlacementSessionOptions): () => void {
   let press: { id: number; at: WorkbenchPointer; slop: number; moved: boolean } | null = null;
 
   const measure = (): Measured => {
+    if (kind === 'cell') return { spots: options.spots ?? [] };
     if (kind === 'panel') {
       const geometry = collectDockDropGeometry(controller, { pages: false });
       return { spots: geometry ? panelPlacementSpots(geometry) : [], geometry };
@@ -214,6 +220,10 @@ export function beginPlacement(options: PlacementSessionOptions): () => void {
   };
 
   const activeSpot = (): PlacementSpot | undefined => measured.spots.find((spot) => spot.id === state.activeSpotId);
+  /** The cell spot under the pointer (client-rect hit), else the keyboard-active one. */
+  const cellSpot = (at: WorkbenchPointer | null): PlacementSpot | undefined =>
+    // A click OFF the grid has no spot: no commit (a keyboard commit keeps the active spot).
+    at ? spotAtPointer(measured.spots, at) : activeSpot();
 
   /** The panel target: under the pointer, or the keyboard spot + zone. */
   const panelTarget = (at: WorkbenchPointer | null): DockDropTarget | null => {
@@ -286,6 +296,10 @@ export function beginPlacement(options: PlacementSessionOptions): () => void {
         insertLine: drop?.line ?? undefined,
         placement: true
       });
+    } else if (kind === 'cell') {
+      const hit = at ? spotAtPointer(measured.spots, at) : activeSpot();
+      if (at) state = { ...state, activeSpotId: hit?.id ?? null };
+      if (controller.drag) controller.setDrag(null);
     } else if (at) {
       state = { ...state, activeSpotId: navGap(at)?.id ?? null };
     }
@@ -294,6 +308,11 @@ export function beginPlacement(options: PlacementSessionOptions): () => void {
 
   /** Place at the pointer (a click) or on the keyboard spot. */
   const commit = (at: WorkbenchPointer | null): DockDropCommitResult => {
+    if (kind === 'cell') {
+      const spot = cellSpot(at);
+      if (!spot || spot.invalid || !spot.cell) return false;
+      return options.commitCell ? options.commitCell(spot.cell, at) : false;
+    }
     if (kind === 'panel') {
       const target = panelTarget(at);
       return target && options.commitPanel ? options.commitPanel(target) : false;
@@ -404,7 +423,8 @@ export function beginPlacement(options: PlacementSessionOptions): () => void {
   let started = false;
   const unsubscribe = controller.subscribe((c) => {
     if (!active || !started) return;
-    if (!c.editMode || !c.placement) end('pass');
+    // A cell placement is app-level (the Quick Build flyout works outside Customize); the rest are edit-mode only.
+    if ((kind !== 'cell' && !c.editMode) || !c.placement) end('pass');
   });
 
   function teardown() {

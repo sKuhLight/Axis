@@ -7,6 +7,36 @@ import type { BeCtl, BeKind } from './catalog';
 
 export type FindFilter = 'all' | 'unused';
 
+/** A served `paramScope` as key sets: the params the current type does not show, and the ones no page of
+ *  any variant shows. */
+export interface CatalogScope {
+  inactive: ReadonlySet<number>;
+  extra: ReadonlySet<number>;
+}
+
+export type ScopeTag = 'inactive' | 'extra';
+
+/** How a scoped row says why the current type does not show the control (D11). */
+export const SCOPE_NOTE: Readonly<Record<ScopeTag, string>> = {
+  inactive: 'Not used by this type',
+  extra: 'Not in the device editor'
+};
+
+/** The scope tag of a catalog key (`k<id>` / `e<id>`), or undefined when it is on the current type's pages. */
+export function scopeTag(key: string, scope: CatalogScope | null | undefined): ScopeTag | undefined {
+  if (!scope) return undefined;
+  const m = /^[ke](\d+)$/.exec(key);
+  if (!m) return undefined;
+  const id = Number(m[1]);
+  if (scope.inactive.has(id)) return 'inactive';
+  if (scope.extra.has(id)) return 'extra';
+  return undefined;
+}
+
+const scopeRank = (tag: ScopeTag | undefined): number => (tag === 'inactive' ? 1 : tag === 'extra' ? 2 : 0);
+/** stable: active first, then inactive, then extra */
+const byScope = <T>(rows: T[], tagOf: (row: T) => ScopeTag | undefined): T[] => rows.sort((a, b) => scopeRank(tagOf(a)) - scopeRank(tagOf(b)));
+
 export interface FindRow {
   key: string;
   label: string;
@@ -17,6 +47,8 @@ export interface FindRow {
   onCurrent: boolean;
   /** It can be pinned to a workbench panel. */
   pinnable: boolean;
+  /** The current type does not show it (a scoped default hides it from the board). */
+  scope?: ScopeTag;
 }
 
 export interface FindGroup {
@@ -69,9 +101,10 @@ export function pagesOf(board: BeBoard | null, key: string): string[] {
   return regions(board).filter((pg) => pageItems(board, pg).some((it) => !isDivider(it) && it.key === key));
 }
 
-/** The popover's groups: matching controls (all, or only those on no page), in catalog order. `current` =
- *  the page `onCurrent` speaks of (default: the board's current page). */
-export function findGroups(catalog: readonly BeCtl[], board: BeBoard | null, query: string, filter: FindFilter = 'all', current: string = board?.page ?? ''): FindGroup[] {
+/** The popover's groups: matching controls (all, or only those on no page), in catalog order — a scoped
+ *  catalog lists the current type's controls first, then the inactive and the never-in-editor ones.
+ *  `current` = the page `onCurrent` speaks of (default: the board's current page). */
+export function findGroups(catalog: readonly BeCtl[], board: BeBoard | null, query: string, filter: FindFilter = 'all', current: string = board?.page ?? '', scope: CatalogScope | null = null): FindGroup[] {
   const rows = new Map<FindGroup['id'], FindRow[]>();
   for (const c of catalog) {
     if (!matchesQuery(c.label, query)) continue;
@@ -79,10 +112,11 @@ export function findGroups(catalog: readonly BeCtl[], board: BeBoard | null, que
     if (filter === 'unused' && pages.length) continue;
     const g = groupOf(c.kind);
     const list = rows.get(g) ?? [];
-    list.push({ key: c.key, label: c.label, kind: c.kind, pages, onCurrent: pages.includes(current), pinnable: isPinnableKind(c) });
+    const tag = scopeTag(c.key, scope);
+    list.push({ key: c.key, label: c.label, kind: c.kind, pages, onCurrent: pages.includes(current), pinnable: isPinnableKind(c), ...(tag ? { scope: tag } : {}) });
     rows.set(g, list);
   }
-  return GROUPS.filter((g) => rows.get(g.id)?.length).map((g) => ({ ...g, rows: rows.get(g.id)! }));
+  return GROUPS.filter((g) => rows.get(g.id)?.length).map((g) => ({ ...g, rows: byScope(rows.get(g.id)!, (r) => r.scope) }));
 }
 
 /** First row of the groups (keyboard default), or null. */
@@ -107,7 +141,9 @@ export function itemIdOn(board: BeBoard | null, page: string, key: string): stri
 
 /** The flat "Show all" results: every matching control except the EQ graph (as the results view
  *  always did); an empty query lists every control. The popover's filter carries over ("unused" = on
- *  no page of the board). */
-export function flatMatches(catalog: readonly BeCtl[], query: string, filter: FindFilter = 'all', board: BeBoard | null = null): BeCtl[] {
-  return catalog.filter((c) => c.kind !== 'eq' && c.kind !== 'graph' && matchesQuery(c.label, query) && (filter !== 'unused' || !pagesOf(board, c.key).length));
+ *  no page of the board). A scope lists the current type's controls first, then the inactive and the
+ *  never-in-editor ones. */
+export function flatMatches(catalog: readonly BeCtl[], query: string, filter: FindFilter = 'all', board: BeBoard | null = null, scope: CatalogScope | null = null): BeCtl[] {
+  const out = catalog.filter((c) => c.kind !== 'eq' && c.kind !== 'graph' && matchesQuery(c.label, query) && (filter !== 'unused' || !pagesOf(board, c.key).length));
+  return scope ? byScope(out, (c) => scopeTag(c.key, scope)) : out;
 }

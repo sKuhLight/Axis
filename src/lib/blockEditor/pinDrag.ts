@@ -44,11 +44,13 @@ export function edgeRegionAt(x: number, y: number, rect: PinRect, band: number =
   return null;
 }
 
-/** Arguments of the workbench pin action (`axis.pinSelectedParameters`) for one control. Without a
- *  target — a click on ⚡ — this is the default the arrange ⌖ of the previous editor used: a NEW custom
- *  panel named after the control, docked on the right. A custom panel target appends the control there. */
-export function pinActionArgs(c: { id: number; label: string }, target?: { panelId: string | null } | null): { paramId: number; title: string; panelId?: string } {
-  return { paramId: c.id, title: c.label, ...(target?.panelId ? { panelId: target.panelId } : {}) };
+/** Arguments of the workbench pin action (`axis.pinSelectedParameters`) for one control. NO `title` by
+ *  default: a plain ⚡ / control-menu pin collects into the single Quick Controls panel (that action's
+ *  titleless branch creates it once). A custom-panel target appends there; only an explicit `title` (the
+ *  "pin this page" path builds its own args) names a new panel. `label` is accepted for callers but is
+ *  NOT put in the args — the action resolves the source by `paramId`. */
+export function pinActionArgs(c: { id: number; label?: string; boundParamId?: number }, target?: { panelId: string | null } | null, title?: string): { paramId: number; panelId?: string; title?: string } {
+  return { paramId: c.boundParamId ?? c.id, ...(target?.panelId ? { panelId: target.panelId } : {}), ...(title ? { title } : {}) };
 }
 
 /** A new "Controls" tab in a panel stack (`index` = position in its tabs). */
