@@ -1,15 +1,16 @@
-// Block Editor Arrange bar: ONE row of tools — the selection's tools (a control: View, Size S/M/L, Pin, the
-// grid swipe control, Remove; a divider: its label, Rotate, Remove) · Undo · + Add · + Divider h / v ·
-// Close gaps · Tidy up · Auto-pack · Add fixed area (only while the board has none) · Page ▾ · ✓ Done. What
-// does not fit the row moves into a "⋯" menu at its end instead of wrapping onto a second row (the board
-// keeps its height). Pure (arrangeBar.test.ts):
-// the selection model, the fit, and the overflow menu's rows.
+// Block Editor Arrange bar: ONE row of tools — the selection's tools (a control: View, Style on an eq tile,
+// Size S/M/L, Pin, the grid swipe control, Remove; a divider: its label, Rotate, Remove) · Undo · + Add ·
+// + Divider h / v · Close gaps · Tidy up · Auto-pack · Group by block (only where the surface offers it: the
+// Quick Controls panel) · Add fixed area (only while the board has none) · Page ▾ · ✓ Done. What does not fit
+// the row moves into a "⋯" menu at its end instead of wrapping onto a second row (the board keeps its height).
+// Pure (arrangeBar.test.ts): the selection model, the fit, and the overflow menu's rows.
 
 import type { WorkbenchMenuItem } from '../workbench';
 import { BE_PRESETS, isDivider, type BeDividerKind, type BeItem, type BeView } from './boardModel';
 import type { BeCtl } from './catalog';
 import { DIVIDER_NAME, UNDO_KEYS } from './arrangeModel';
 import { rowClass, sizeChoices, sizeSubmenu, swipeRow, viewSubmenu, type SizeChoice } from './controlMenu';
+import { EQ_TILE_STYLES, EQ_TILE_STYLE_NAME, eqStyleChoices, eqStyleOf, type EqTileStyle } from './eqTileStyle';
 
 // ── the selection ────────────────────────────────────────────────────────────────────────────────
 
@@ -22,6 +23,10 @@ export type ArrangeSel =
       view: BeView;
       /** The views of the control's kind (more than one = the View choice is offered). */
       views: readonly BeView[];
+      /** The render styles of an eq tile (empty for every other control). */
+      styles: readonly EqTileStyle[];
+      /** The tile's render style (`styles.length` > 0 only for an eq tile). */
+      style: EqTileStyle;
       w: number;
       h: number;
       /** S / M / L of the current view (a custom current size listed last). */
@@ -56,6 +61,8 @@ export function arrangeSelection(s: SelectionInput): ArrangeSel | null {
     name: c.label,
     view: it.view,
     views: c.views,
+    styles: c.kind === 'eq' ? EQ_TILE_STYLES : [],
+    style: eqStyleOf((it as { eqStyle?: unknown }).eqStyle),
     w: it.w,
     h: it.h,
     sizes: (BE_PRESETS[it.view] ?? []).length ? sizeChoices(it.view, it.w, it.h) : [],
@@ -72,6 +79,7 @@ export type BarPart =
   | 'hint'
   | 'sel-name'
   | 'sel-view'
+  | 'sel-style'
   | 'sel-size'
   | 'sel-pin'
   | 'sel-swipe'
@@ -84,6 +92,7 @@ export type BarPart =
   | 'close-gaps'
   | 'tidy'
   | 'autopack'
+  | 'group'
   | 'fixed'
   | 'page'
   | 'done';
@@ -96,6 +105,7 @@ export const BAR_DROP: Readonly<Record<BarPart, { order: number; menu: boolean }
   autopack: { order: 3, menu: true },
   fixed: { order: 3.5, menu: true },
   tidy: { order: 4, menu: true },
+  group: { order: 4.5, menu: true },
   'close-gaps': { order: 5, menu: true },
   divider: { order: 6, menu: true },
   'sel-name': { order: 7, menu: false },
@@ -103,6 +113,7 @@ export const BAR_DROP: Readonly<Record<BarPart, { order: number; menu: boolean }
   'sel-swipe': { order: 9, menu: true },
   'sel-pin': { order: 10, menu: true },
   'sel-size': { order: 11, menu: true },
+  'sel-style': { order: 11.5, menu: true },
   'sel-view': { order: 12, menu: true },
   'div-label': { order: 13, menu: true },
   'div-rotate': { order: 14, menu: true },
@@ -113,18 +124,26 @@ export const BAR_DROP: Readonly<Record<BarPart, { order: number; menu: boolean }
 };
 
 /** The parts the bar has right now, in row order. `addFixed`: the board has no fixed area yet. */
-export function barParts(sel: ArrangeSel | null, addFixed = false): BarPart[] {
+/** The parts a surface actually offers: the bar's own list minus the ones it hides (a panel has no pages
+ *  and no fixed area, so its bar never shows "Page" / "Add fixed area"). */
+export function visibleBarParts(parts: readonly BarPart[], hide: readonly BarPart[] = []): BarPart[] {
+  return hide.length ? parts.filter((p) => !hide.includes(p)) : [...parts];
+}
+
+export function barParts(sel: ArrangeSel | null, addFixed = false, group = false): BarPart[] {
   const out: BarPart[] = ['tag'];
   if (!sel) out.push('hint');
   else if (sel.kind === 'control') {
     out.push('sel-name');
     if (sel.views.length > 1) out.push('sel-view');
+    if (sel.styles.length) out.push('sel-style');
     if (sel.sizes.length) out.push('sel-size');
     if (sel.pinnable) out.push('sel-pin');
     if (sel.swipe != null) out.push('sel-swipe');
     out.push('sel-remove');
   } else out.push('sel-name', 'div-label', 'div-rotate', 'sel-remove');
   out.push('undo', 'add', 'divider', 'close-gaps', 'tidy', 'autopack');
+  if (group) out.push('group');
   if (addFixed) out.push('fixed');
   out.push('page', 'done');
   return out;
@@ -174,10 +193,14 @@ export interface BarState {
   target: string;
   /** The selection sits in the fixed area. */
   selFixed: boolean;
+  /** "Group by block" is on (only a surface that offers the toggle says so). */
+  grouped?: boolean;
 }
 
 export interface BarActions {
   view(v: BeView): void;
+  /** An eq tile's render style (one undoable arrange step). */
+  style(style: EqTileStyle): void;
   size(w: number, h: number): void;
   pin(): void;
   swipe(): void;
@@ -195,6 +218,8 @@ export interface BarActions {
   autoPack(on: boolean): void;
   /** Give the board a fixed area. */
   addFixed(): void;
+  /** Toggle "Group by block" (a surface that offers it). */
+  group(on: boolean): void;
 }
 
 const cls = rowClass('be-ab');
@@ -215,6 +240,18 @@ export function buildBarOverflow(parts: readonly BarPart[], s: BarState, a: BarA
     switch (p) {
       case 'sel-view':
         if (sel?.kind === 'control') rows.push(viewSubmenu(sel.view, sel.views, (v) => a.view(v), cls));
+        break;
+      case 'sel-style':
+        if (sel?.kind === 'control' && sel.styles.length)
+          rows.push({
+            id: 'style',
+            kind: 'submenu',
+            label: 'Style',
+            hint: EQ_TILE_STYLE_NAME[sel.style],
+            className: cls('style'),
+            run: noop,
+            items: eqStyleChoices(sel.style, (style) => a.style(style), cls)
+          });
         break;
       case 'sel-size':
         if (sel?.kind === 'control') rows.push(sizeSubmenu(sel.view, sel.w, sel.h, (w, h) => a.size(w, h), cls));
@@ -257,6 +294,9 @@ export function buildBarOverflow(parts: readonly BarPart[], s: BarState, a: BarA
         break;
       case 'autopack':
         rows.push(boardRow({ id: 'autopack', label: 'Auto-pack', hint: s.autoPack ? 'on' : 'off', className: cls('autopack', s.autoPack ? 'on' : ''), run: () => a.autoPack(!s.autoPack) }));
+        break;
+      case 'group':
+        rows.push(boardRow({ id: 'group', label: 'Group by block', hint: s.grouped ? 'on' : 'off', className: cls('group', s.grouped ? 'on' : ''), run: () => a.group(!s.grouped) }));
         break;
       case 'fixed':
         rows.push(boardRow({ id: 'fixed', label: 'Add fixed area', className: cls('fixed'), run: () => a.addFixed() }));

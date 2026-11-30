@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { bootBlockEditorMock } from './support/blockEditorMock';
+import { DYNACAB_EID, DYNACAB2_EID } from './support/graphBlocks';
 
 // DynaCab mic graphic (item 4): the CAB block's DynaCab page carries a `dynaCab` visual — the mic on the
 // cab, positioned by the block's own Position / Distance controls and captioned with the selected cab and
@@ -10,65 +11,152 @@ const tile = (page: Page) => page.locator('[data-be-key="graph:dynaCab"]');
 const graph = (page: Page) => page.locator('[data-be-graph="dynaCab"]');
 const caption = (page: Page) => graph(page).locator('[data-be-graph-caption]');
 
-async function openCab(page: Page): Promise<void> {
-  await page.locator('[data-idx="2,2"].cell.block').click();
+async function openCab(page: Page, eid: number = DYNACAB_EID): Promise<void> {
+  const cell = eid === DYNACAB2_EID ? '[data-idx="3,2"].cell.block' : '[data-idx="2,2"].cell.block';
+  await page.locator(cell).click();
   await expect(board(page)).toBeVisible();
   await expect(tile(page)).toBeVisible();
 }
 
+/** The mic dot's current x inside the graphic (the dot sits at Position). */
+async function dotX(page: Page): Promise<number> {
+  const box = (await graph(page).locator('circle[fill="var(--accent)"]').first().boundingBox())!;
+  return box.x + box.width / 2;
+}
+
+/** Drag the mic dot to a norm along the cone (the hit band spans the cone's x range). */
+async function dragDotTo(page: Page, norm: number): Promise<void> {
+  const hit = graph(page).locator('.be-dynahit');
+  const box = (await hit.boundingBox())!;
+  const from = await dotX(page);
+  const y = box.y + box.height / 2;
+  await page.mouse.move(from, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * (0.18 + 0.62 * norm), y, { steps: 8 });
+  await page.mouse.up();
+}
+
+
 test.describe('DynaCab mic and cab alignment', () => {
-  test('the cab silhouette and the mic sit on the DynaCab page, named by the block’s cab and mic, following the controls', async ({ page }) => {
+  test('the cone and the mic dot sit on the DynaCab page; dragging the dot writes Position', async ({ page }) => {
     await bootBlockEditorMock(page, { graphs: true });
     await openCab(page);
 
-    // anchored on the DynaCab page, in the layout's graph slot, as a read-only graph tile
     await expect(page.locator('section[data-be-page="DynaCab"] [data-be-key="graph:dynaCab"]')).toHaveCount(1);
     await expect(tile(page)).toHaveAttribute('data-be-view', 'graph');
     await expect(graph(page)).toHaveAttribute('role', 'img');
-    await expect(graph(page)).toHaveAttribute('aria-label', /^DynaCab mic: 4x12 UK, Condenser 57, position /);
+    await expect(graph(page)).toHaveAttribute('aria-label', /^DynaCab mic: .*4x12 UK.*Condenser 57.*position /);
     await expect(caption(page)).toContainText('4x12 UK');
     await expect(caption(page)).toContainText('Condenser 57');
     await expect(caption(page)).toContainText('position');
     await expect(caption(page)).toContainText('distance');
 
-    // the sketch: the cab body (a filled area), two speakers, the grille line, the mic head (filled) and its stand
-    expect(await graph(page).locator('path.be-garea').count()).toBe(2);
-    expect(await graph(page).locator('path.be-gline').count()).toBe(6);
-
-    // the mic head and its guide follow the position / distance controls
-    const micPath = async () => graph(page).locator('path.be-gline.t-main').first().getAttribute('d');
     const captionBefore = await caption(page).innerText();
-    const before = { d: await micPath(), y: await graph(page).locator('line.be-gl').first().getAttribute('y1') };
-    const position = page.locator('section[data-be-page="DynaCab"] [data-be-key="k93"] .be-dial');
-    await position.focus();
-    for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowUp');
-    await expect.poll(micPath).not.toBe(before.d);
-    await expect.poll(() => graph(page).locator('line.be-gl').first().getAttribute('y1')).not.toBe(before.y);
+    const knob = page.locator('section[data-be-page="DynaCab"] [data-be-key="k93"] .be-dial');
+    const valueBefore = await knob.getAttribute('aria-valuenow');
+    await dragDotTo(page, 0.85);
     await expect.poll(() => caption(page).innerText()).not.toBe(captionBefore);
-    // drawing wrote nothing to the device
-    expect(await page.evaluate(() => document.querySelectorAll('[data-be-board]').length)).toBeGreaterThan(0);
+    await expect(graph(page)).toHaveAttribute('aria-label', /position 0\.(7|8|9)/);
+    await expect(knob).not.toHaveAttribute('aria-valuenow', valueBefore!);
   });
 
-  test('the cab alignment markers share one fitted scale that only steps when a value leaves it', async ({ page }) => {
+  test('dragging slot 1 leaves slot 2 alone (per-slot isolation)', async ({ page }) => {
     await bootBlockEditorMock(page, { graphs: true });
+    await openCab(page, DYNACAB2_EID);
+    await expect.poll(() => caption(page).innerText()).toMatch(/position 0\.80/);
+
+    await openCab(page, DYNACAB_EID);
+    await dragDotTo(page, 0.9);
+    expect(await caption(page).innerText()).toMatch(/position 0\.(7|8|9)/);
+
+    await openCab(page, DYNACAB2_EID);
+    // slot 2 still holds its own Position: slot 1\'s drag never touched it
+    await expect.poll(() => caption(page).innerText()).toMatch(/position 0\.80/);
+  });
+  test('the cab alignment graph draws the two served IR traces (slot 1 and slot 2) and asks for both', async ({ page }) => {
+    const mock = await bootBlockEditorMock(page, { graphs: true });
     await openCab(page);
+    // the Align tile is on another, off-screen page: no trace is requested until it is on screen
+    await page.waitForTimeout(600);
+    expect(mock.curveReads).toEqual([]);
     await page.locator('[data-be-tab="Align"]').click();
     const align = page.locator('[data-be-key="graph:cabAlign"]');
     await expect(align).toBeVisible();
     const g = align.locator('[data-be-graph="cabAlign"]');
-    await expect(g).toHaveAttribute('aria-label', /^Cab alignment: cab 1 /);
-    await expect(align.locator('[data-be-graph-caption]')).toContainText('Δ 0.1');
-    // both markers, ending at different heights so an equal pair still shows both
-    await expect(g.locator('line.be-gspike')).toHaveCount(2);
-    const tops = await g.locator('line.be-gspike').evaluateAll((els) => els.map((e) => e.getAttribute('y2')));
-    expect(new Set(tops).size).toBe(2);
-    // one tick row, not a moving scale: turning Distance 1 a little keeps every tick where it was
-    const ticks = async () => g.locator('.be-gtick.x').evaluateAll((els) => els.map((e) => `${e.getAttribute('style')}|${e.textContent}`));
-    const before = await ticks();
-    const d1 = page.locator('section[data-be-page="Align"] [data-be-key="k16"] .be-dial');
-    await d1.focus();
-    for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowUp');
-    await expect.poll(() => g.locator('[data-be-graph-caption]').innerText()).not.toContain('Δ 0.1');
-    expect(await ticks()).toEqual(before);
+    // both traces arrive from the block's curve endpoint (slot 0 and 1), each as its own series
+    await expect.poll(() => mock.curveReads).toEqual(expect.arrayContaining([`${DYNACAB_EID}:0`, `${DYNACAB_EID}:1`]));
+    await expect(g).toHaveAttribute('aria-label', /^Cab alignment: slot 1 and slot 2 IR traces, 128 samples each/);
+    await expect(align.locator('[data-be-graph-legend]')).toHaveText(['SLOT 1', 'SLOT 2']);
+    await expect(align.locator('path.be-gline.t-main')).toHaveCount(1);
+    await expect(align.locator('path.be-gline.t-alt')).toHaveCount(1);
+    // the caption names both slots and the served view span (the block's Zoom enum, raw 0 here)
+    await expect(align.locator('[data-be-graph-caption]')).toContainText('SLOT 1');
+    await expect(align.locator('[data-be-graph-caption]')).toContainText('SLOT 2');
+    await expect(align.locator('[data-be-graph-caption]')).toContainText('2.67 ms view');
+    // no delay markers any more
+    await expect(g.locator('line.be-gspike')).toHaveCount(0);
+    // a bipolar waveform around the centre line: the path has 128 points
+    const d = await align.locator('path.be-gline.t-main').getAttribute('d');
+    expect(d!.split('L').length).toBe(128);
   });
+
+  test('a /device poll neither wipes the drawn traces nor re-reads them', async ({ page }) => {
+    // the poll tick (performance mode, 5 s) replaces editor.caps with a fresh, equal object
+    await page.addInitScript(() => window.localStorage.setItem('axs.telemetry.pollingMode', 'performance'));
+    const mock = await bootBlockEditorMock(page, { graphs: true });
+    let deviceReads = 0;
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname === '/api/device') deviceReads++;
+    });
+    await openCab(page);
+    await page.locator('[data-be-tab="Align"]').click();
+    const align = page.locator('[data-be-key="graph:cabAlign"]');
+    const main = align.locator('path.be-gline.t-main');
+    await expect(main).toHaveCount(1);
+    await page.waitForTimeout(500); // let a throttled re-read land before the baseline
+    const readsBefore = mock.curveReads.length;
+    const dBefore = await main.getAttribute('d');
+    // the plot must never go empty while the poll lands (a caps-churn wipe would unmount the path)
+    await page.evaluate(() => {
+      const w = window as unknown as { __alignEmpty: number };
+      w.__alignEmpty = 0;
+      const host = document.querySelector('[data-be-key="graph:cabAlign"]');
+      const obs = new MutationObserver(() => {
+        if (host && !host.querySelector('path.be-gline.t-main')) w.__alignEmpty++;
+      });
+      if (host) obs.observe(host, { childList: true, subtree: true });
+    });
+    const seen = deviceReads;
+    await expect.poll(() => deviceReads, { timeout: 20000 }).toBeGreaterThan(seen);
+    await page.waitForTimeout(600); // past the read throttle: a churn-triggered re-read would have landed
+    expect(mock.curveReads.length).toBe(readsBefore); // the poll is not a reason to read the traces again
+    expect(await page.evaluate(() => (window as unknown as { __alignEmpty: number }).__alignEmpty)).toBe(0);
+    await expect(main).toHaveCount(1);
+    expect(await main.getAttribute('d')).toBe(dBefore);
+  });
+
+  test('a cab whose slots serve no trace shows "No IR trace" (never a fake plot)', async ({ page }) => {
+    const mock = await bootBlockEditorMock(page, { graphs: true, noCurves: true });
+    await openCab(page);
+    await page.locator('[data-be-tab="Align"]').click();
+    const g = page.locator('[data-be-graph="cabAlign"]');
+    await expect(g.locator('.be-gempty')).toHaveText('No IR trace');
+    await expect(g).toHaveAttribute('aria-label', /no IR trace/);
+    await expect(g.locator('path.be-gline')).toHaveCount(0);
+    // the request was made; the empty state is the served answer, not "no read yet"
+    await expect.poll(() => mock.curveReads).toEqual(expect.arrayContaining([`${DYNACAB_EID}:0`, `${DYNACAB_EID}:1`]));
+  });
+
+  test('the second cab serves its own trace set (the tile follows the open block)', async ({ page }) => {
+    const mock = await bootBlockEditorMock(page, { graphs: true });
+    await openCab(page, DYNACAB2_EID);
+    await page.locator('[data-be-tab="Align"]').click();
+    const align = page.locator('[data-be-key="graph:cabAlign"]');
+    await expect(align).toBeVisible();
+    await expect.poll(() => mock.curveReads).toEqual(expect.arrayContaining([`${DYNACAB2_EID}:0`, `${DYNACAB2_EID}:1`]));
+    // its Zoom enum is raw 1: the wide view
+    await expect(align.locator('[data-be-graph-caption]')).toContainText('10.7 ms view');
+    await expect(align.locator('[data-be-graph-legend]')).toHaveText(['SLOT 1', 'SLOT 2']);
+  });
+
 });

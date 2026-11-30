@@ -14,6 +14,7 @@ import {
   bypassModeInMenu,
   bypassModeMenu,
   bypassModeText,
+  chipReadableWidth,
   formatBypassModeLabel,
   headerFit,
   headerOrder,
@@ -21,7 +22,8 @@ import {
   oneRowMinWidth,
   stateLabels,
   typeChip,
-  type BlockStateInput
+  type BlockStateInput,
+  cabSlotName
 } from './headerModel';
 import type { BlockState } from '../types';
 
@@ -33,18 +35,41 @@ describe('headerRows / oneRowMinWidth', () => {
     expect(headerRows(939, 'top')).toBe(2);
     expect(headerRows(390, 'top')).toBe(2);
   });
-  it('reserves room for a readable chip, state, icon search and close button', () => {
+  it('reserves room for a readable chip, the narrow state group, icon search and close button', () => {
+    const p = HEADER_PARTS;
     const side = oneRowMinWidth({ nav: 'side' });
-    expect(side).toBeGreaterThan(600);
+    // below HEADER_NARROW_W the state group reads its short labels: its narrower budget is the threshold
+    expect(side).toBe(p.pad + CHIP_READABLE_W + p.gap + p.spacerMin + p.gap + p.more + p.gap + STATE_NARROW_W + p.gap + p.more);
+    expect(side).toBeLessThan(HEADER_NARROW_W);
     expect(side).toBeLessThan(oneRowMinWidth({ nav: 'top' }));
     expect(headerRows(side, 'side')).toBe(1);
     expect(headerRows(side - 1, 'side')).toBe(2);
     expect(headerRows(side, 'side', true)).toBe(2);
-    expect(oneRowMinWidth({ nav: 'side', hasEnd: true })).toBe(side + HEADER_PARTS.gap + HEADER_PARTS.end);
+    expect(oneRowMinWidth({ nav: 'side', hasEnd: true })).toBe(side + p.gap + p.end);
   });
   it('an unmeasured editor gets two rows', () => {
     expect(headerRows(0, 'top')).toBe(2);
     expect(headerRows(Number.NaN, 'side')).toBe(2);
+  });
+  it('a cab block wraps no earlier than a plain block (its slots ride inside the chip)', () => {
+    const side = oneRowMinWidth({ nav: 'side' });
+    const cab = oneRowMinWidth({ nav: 'side', cabSlots: true });
+    // the slot names are the elastic part; the compact slot chip never pushes the header to a second row
+    expect(cab).toBe(side);
+    expect(headerRows(side, 'side', false, false, true)).toBe(1);
+    expect(headerRows(side - 1, 'side', false, false, true)).toBe(2);
+    // one readable-chip budget for both: a cab's compact slots fit inside it
+    expect(chipReadableWidth()).toBe(CHIP_READABLE_W);
+    expect(chipReadableWidth()).toBe(172);
+    const w = 600;
+    expect(bypassModeInMenu(w, { cabSlots: false })).toBe(false);
+    expect(bypassModeInMenu(w, { cabSlots: true })).toBe(false);
+    // the Bypass mode control moves into ⋯ at the same widths for a cab as for a plain block
+    for (const o of [{ cabSlots: false }, { cabSlots: true }] as const) {
+      expect(bypassModeInMenu(534, o), JSON.stringify(o)).toBe(false);
+      expect(bypassModeInMenu(533, o), JSON.stringify(o)).toBe(true);
+    }
+    expect(bypassModeInMenu(500, { cabSlots: true })).toBe(true);
   });
 });
 
@@ -268,9 +293,28 @@ describe('typeChip', () => {
     expect(c.name).toBe('—');
     expect(typeChip({ ...base, typeName: null }).name).toBe('Amp');
   });
-  it('a cab shows its slot summary and opens the cab picker', () => {
-    const c = typeChip({ ...base, family: 'Cab', pack: 'Cab', isCab: true, cabSummary: 'Factory 1 4x12', channel: 'A' });
-    expect(c).toMatchObject({ sub: 'Cab IR · DynaCab', name: 'Factory 1 4x12', action: 'cab', channel: 'A' });
-    expect(typeChip({ ...base, isCab: true, cabSummary: null }).name).toBe('Browse cabinet library');
+  it('a cab identifies the block and leaves the slot names to its inline row', () => {
+    const c = typeChip({ ...base, family: 'Cabinet', pack: 'Cab', isCab: true, cabSummary: 'Factory 1 4x12', channel: 'A' });
+    // one element: the chip names the type; the two slot buttons inside it own the IR names
+    expect(c).toMatchObject({ sub: 'Cab IR · DynaCab', name: 'Cabinet', action: null, channel: 'A' });
+    expect(c.name).not.toContain('Slot 1');
+    expect(c.title).toContain('Factory 1 4x12');
+    // no served slots yet: still a type, the tooltip says how to choose
+    const empty = typeChip({ ...base, family: '', isCab: true, cabSummary: null });
+    expect(empty.name).toBe('Cabinet');
+    expect(empty.title).toBe('Cabinet — choose the IRs in the slots');
+  });
+});
+
+
+
+
+
+describe('cab slot labels (M13)', () => {
+  it('takes the full label for the tooltip and falls back to Empty', () => {
+    expect(cabSlotName({ slot: 1, label: '4x12 V30', bank: 'FACTORY 1', name: '4x12 V30' })).toBe('4x12 V30');
+    expect(cabSlotName({ slot: 1, label: '  ', name: '4x12 V30' })).toBe('Empty');
+    expect(cabSlotName({ slot: 1, label: '', name: 'Empty' })).toBe('Empty');
+    expect(cabSlotName(undefined)).toBe('Empty');
   });
 });

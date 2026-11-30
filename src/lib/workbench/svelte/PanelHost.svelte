@@ -11,7 +11,9 @@
   {#if !panel.collapsed}
     <div class="aw-panel-body">
       {#if Component}
-        <Component panel={panel} dispatch={(command: WorkbenchCommand) => controller.dispatch(command)} editMode={$controller.editMode} />
+        {#key panel.id}
+          <Component panel={panel} dispatch={(command: WorkbenchCommand) => controller.dispatch(command)} editMode={$controller.editMode} />
+        {/key}
       {/if}
     </div>
   {/if}

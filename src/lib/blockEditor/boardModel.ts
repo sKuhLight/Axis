@@ -13,7 +13,10 @@
 // that changes nothing hands back the very same reference so callers can skip a save or a render.
 // No Svelte, no DOM — unit-tested in node (boardModel.test.ts).
 
-import { isGraphKey } from '../blockVisuals';
+import { CONTROL_CELLS, FIXED_DEFAULT, FIXED_MAX, FIXED_MIN, MAXC as SHARED_MAXC } from './boardMetrics';
+import { GRAPH_KEY_PREFIX, isGraphKey } from '../blockVisuals';
+import { eqViewForKey } from './eqStyles';
+import { normalizeEqTileStyle, eqStyleOf, isEqTileStyle, type EqTileStyle } from './eqTileStyle';
 import type { SurfaceBoard } from '../deviceLayoutBoard';
 
 // ── types ────────────────────────────────────────────────────────────────────────────────────────
@@ -51,6 +54,14 @@ export interface BeControl extends BeRect {
   /** Catalog key (`k<paramId>`, `e<paramId>`, `eq`, `bypass`, `meter`, `wave`, `graph:<visual key>`). */
   key: string;
   view: BeView;
+  /** EQ render style of an eq tile (M10 H): absent = the curve (the default). */
+  eqStyle?: EqTileStyle;
+  /** A pinned panel control's block + parameter identity (the Quick Controls panel): the catalog entry's
+   *  `BeCtl.id` is a panel-local number, so this is what actually names the device parameter. */
+  effectId?: number;
+  paramId?: number;
+  /** The block's device slug (a panel item and a favourite both carry it). */
+  slug?: string;
   /** Source row of a device-layout board; keeps rows together when the page reflows. */
   row?: number;
 }
@@ -58,6 +69,9 @@ export interface BeDivider extends BeRect {
   id: string;
   kind: BeDividerKind;
   label?: string;
+  /** A Quick Controls panel's AUTO group divider (M16): the block key whose controls sit in its band. A user
+   *  divider has none, so it keeps splitting the band's parts without ever moving a group. */
+  group?: string;
 }
 export type BeItem = BeControl | BeDivider;
 
@@ -66,6 +80,22 @@ export interface BeFixedArea {
   /** Width in cells (2..8; a knob is 2 cells wide). */
   cols: number;
   items: BeItem[];
+}
+
+/** Where a stored board came from: the user's own edit, or an unchanged board carried over from `be1`. */
+export type BeBoardOriginKind = 'custom' | 'unknown';
+/** The selection and revision a custom board was edited against. */
+export interface BeBoardOriginBase {
+  /** `selection.id` (or `legacySelectionId(variantSig)` on the legacy path). */
+  selection: string;
+  /** The served revision ('' on the legacy path). */
+  revision: string;
+  engine: 'source' | 'legacy';
+}
+export interface BeBoardOrigin {
+  kind: BeBoardOriginKind;
+  /** Absent for a board carried over from `be1` (its base is unknown). */
+  base?: BeBoardOriginBase;
 }
 
 export interface BeBoard {
@@ -77,6 +107,8 @@ export interface BeBoard {
   fixed?: BeFixedArea;
   /** Fingerprint of the device-layout variant a Default board was seeded from. */
   variantSig?: string;
+  /** Provenance of a device-scoped (`be2`) board; absent on the older keys and on seeds. */
+  origin?: BeBoardOrigin;
 }
 
 /** The pre-rework board shape (no `v`, one control = one cell). */
@@ -104,13 +136,13 @@ export const pageInText = (page: string): string => (page === FIXED_PAGE ? 'the 
 // ── size table ───────────────────────────────────────────────────────────────────────────────────
 
 /** Maximum page width in cells (12 knobs). */
-export const MAXC = 24;
+export const MAXC = SHARED_MAXC;
 /** Maximum page height in cells; positions are clamped so no page can grow without bound. */
 export const MAX_ROWS = 512;
 /** Width limits of the fixed area in cells, and the width a new one gets (two knobs). */
-export const FIXED_MIN_COLS = 2;
-export const FIXED_MAX_COLS = 8;
-export const FIXED_DEFAULT_COLS = 4;
+export const FIXED_MIN_COLS = FIXED_MIN;
+export const FIXED_MAX_COLS = FIXED_MAX;
+export const FIXED_DEFAULT_COLS = FIXED_DEFAULT;
 
 export interface BeSpec {
   w: number;
@@ -121,28 +153,35 @@ export interface BeSpec {
   maxH: number;
 }
 
-/** Default size and limits per view / divider kind, in cells. */
+/** Default size and limits per view / divider kind, in cells.
+ *
+ *  WP10 (P10): the minimums are as low as the SOURCE boards need (a device slot is 2×3 cells, but the
+ *  editor's own footprints are smaller: a `knobMini` row is one cell tall, the PEQ's response graph and a
+ *  stamped EQ slot two). Derived from `sourceSweep.test.ts`; never below 1. */
 export const BE_SPEC: Readonly<Record<BeView | BeDividerKind, BeSpec>> = {
-  knob: { w: 2, h: 2, minW: 2, maxW: 6, minH: 2, maxH: 6 },
+  knob: { w: CONTROL_CELLS.w, h: CONTROL_CELLS.h, minW: 2, maxW: 6, minH: 1, maxH: 6 },
   fader: { w: 2, h: 4, minW: 1, maxW: 3, minH: 3, maxH: 8 },
   slider: { w: 6, h: 1, minW: 3, maxW: 20, minH: 1, maxH: 2 },
   number: { w: 2, h: 2, minW: 2, maxW: 4, minH: 1, maxH: 2 },
   button: { w: 2, h: 2, minW: 2, maxW: 4, minH: 1, maxH: 2 },
   switch: { w: 2, h: 2, minW: 1, maxW: 3, minH: 1, maxH: 3 },
   select: { w: 2, h: 2, minW: 2, maxW: 6, minH: 1, maxH: 2 },
-  eq: { w: 8, h: 4, minW: 6, maxW: 24, minH: 3, maxH: 8 },
+  eq: { w: 8, h: 4, minW: 6, maxW: 24, minH: 2, maxH: 8 },
   // The EQ style variants share the eq tile's footprint exactly (see eqStyles.ts): switching a view
   // never resizes or moves the tile.
-  eqIn: { w: 8, h: 4, minW: 6, maxW: 24, minH: 3, maxH: 8 },
-  eqOut: { w: 8, h: 4, minW: 6, maxW: 24, minH: 3, maxH: 8 },
-  eqPeq: { w: 8, h: 4, minW: 6, maxW: 24, minH: 3, maxH: 8 },
+  eqIn: { w: 8, h: 4, minW: 6, maxW: 24, minH: 2, maxH: 8 },
+  eqOut: { w: 8, h: 4, minW: 6, maxW: 24, minH: 2, maxH: 8 },
+  eqPeq: { w: 8, h: 4, minW: 6, maxW: 24, minH: 2, maxH: 8 },
   action: { w: 2, h: 1, minW: 2, maxW: 6, minH: 1, maxH: 2 },
   // Upright by default (a block can report several bars, e.g. L/R); a wide, one-cell-high shape gives the
   // lying read-out variant.
   meter: { w: 2, h: 4, minW: 1, maxW: 24, minH: 1, maxH: 8 },
   wave: { w: 8, h: 4, minW: 6, maxW: 24, minH: 3, maxH: 8 },
-  // read-only graph display (dynamics curve, LFO scope, filter response, …): one phone row wide by default
-  graph: { w: 8, h: 4, minW: 4, maxW: 24, minH: 3, maxH: 8 },
+  // read-only graph display (dynamics curve, LFO scope, filter response, …): one phone row wide by default.
+  // The 2-cell minimum lets a declared layout size make it one device slot tall (the Cab curve) and lets a
+  // user shrink it that far too; the DEFAULT stays 4 cells. WP10: a source graph slot can be two cells tall
+  // (the Cab > Align alignment graph), so the floor is 2.
+  graph: { w: 8, h: 4, minW: 2, maxW: 24, minH: 2, maxH: 8 },
   hdiv: { w: 6, h: 1, minW: 2, maxW: MAXC, minH: 1, maxH: 1 },
   vdiv: { w: 1, h: 4, minW: 1, maxW: 1, minH: 2, maxH: 24 }
 };
@@ -171,7 +210,7 @@ export const BE_PRESETS: Readonly<Record<BeView, readonly BePreset[]>> = {
   action: [P(2, 1, 'S'), P(3, 1, 'M'), P(2, 2, 'L')],
   meter: [P(1, 4, 'S'), P(2, 4, 'M'), P(2, 6, 'L')],
   wave: [P(8, 4, 'S'), P(12, 4, 'M'), P(16, 6, 'L')],
-  graph: [P(6, 3, 'S'), P(8, 4, 'M'), P(12, 6, 'L')]
+  graph: [P(6, 4, 'S'), P(8, 4, 'M'), P(12, 6, 'L')]
 };
 
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
@@ -645,9 +684,10 @@ export function resizeItem(board: BeBoard, id: string, w: number, h: number): Be
   return ok(replaceItem(board, f.page, id, { ...it, w: s.w, h: s.h }));
 }
 
-/** Change a control's view; it takes the new view's default size (no wider than the fixed area there).
- *  When that does not fit where the control sits, it moves to the next free spot on the same page
- *  (`moved: true`). */
+/** Change a control's view; it takes the new view's default size (no wider than the fixed area there) —
+ *  unless the two views share the same size limits (the four EQ style views do): then the tile keeps its
+ *  footprint, so switching the EQ a tile draws never resizes or moves it. When that does not fit where the
+ *  control sits, it moves to the next free spot on the same page (`moved: true`). */
 export function setView(board: BeBoard, id: string, view: BeView): BeOpResult {
   const f = locate(board, id);
   if (!f) return fail(board, 'missing');
@@ -655,7 +695,10 @@ export function setView(board: BeBoard, id: string, view: BeView): BeOpResult {
   if (isDivider(it) || !isBeView(view)) return fail(board, 'invalid');
   if (it.view === view) return ok(board);
   const cols = pageCols(board, f.page);
-  const next = sizedFor<BeControl>({ ...it, view, w: BE_SPEC[view].w, h: BE_SPEC[view].h }, cols);
+  const a = BE_SPEC[it.view];
+  const b = BE_SPEC[view];
+  const keep = a.w === b.w && a.h === b.h && a.minW === b.minW && a.maxW === b.maxW && a.minH === b.minH && a.maxH === b.maxH;
+  const next = sizedFor<BeControl>({ ...it, view, w: keep ? it.w : b.w, h: keep ? it.h : b.h }, cols);
   if (!next) return fail(board, 'bounds');
   const list = pageItems(board, f.page);
   if (fits(list, it.x, it.y, next.w, next.h, id, cols)) return ok(replaceItem(board, f.page, id, next));
@@ -663,8 +706,7 @@ export function setView(board: BeBoard, id: string, view: BeView): BeOpResult {
   return ok(replaceItem(board, f.page, id, { ...next, x: p.x, y: p.y }), { moved: true });
 }
 
-/** Give an item a new size (a size preset of the control menu), clamped to its view's limits. When the new
- *  size does not fit where the item sits, it moves to the nearest free spot on the same page
+/** Give an item a new size (a size preset of the control menu), clamped to its view's limits. When the new *  size does not fit where the item sits, it moves to the nearest free spot on the same page
  *  (`moved: true`) instead of being refused (as setView does for a new view). */
 export function sizeItem(board: BeBoard, id: string, w: number, h: number): BeOpResult {
   const f = locate(board, id);
@@ -678,6 +720,20 @@ export function sizeItem(board: BeBoard, id: string, w: number, h: number): BeOp
   if (fits(list, it.x, it.y, s.w, s.h, id, cols)) return ok(replaceItem(board, f.page, id, { ...it, w: s.w, h: s.h }));
   const p = findNear(list, s.w, s.h, it.x, it.y, id, cols);
   return ok(replaceItem(board, f.page, id, { ...it, w: s.w, h: s.h, x: p.x, y: p.y }), { moved: true });
+}
+
+/** Set an eq tile's render style (M10 H). The curve is the default and stored as no field; an unknown style
+ *  is refused. Nothing moves or resizes: every style shares the tile's footprint. */
+export function setEqStyle(board: BeBoard, id: string, style: EqTileStyle): BeOpResult {
+  const f = locate(board, id);
+  if (!f) return fail(board, 'missing');
+  const it = f.item;
+  if (isDivider(it) || !isBeView(it.view) || !isEqTileStyle(style)) return fail(board, 'invalid');
+  const next = normalizeEqTileStyle(style);
+  if (eqStyleOf(it.eqStyle) === (next ?? 'curve')) return ok(board);
+  const out: BeControl = { ...it, ...(next ? { eqStyle: next } : {}) };
+  if (!next) delete out.eqStyle;
+  return ok(replaceItem(board, f.page, id, out));
 }
 
 /** Move an item to the first free spot of another page or of the fixed area ("Move to page"). Refuses a
@@ -1005,6 +1061,24 @@ export const BLOCK_LEVEL_KEYS: ReadonlySet<string> = new Set(['meter', 'wave', '
  *  params — kept while a re-read has not brought it back yet, like the meter). */
 export const isBlockLevelKey = (key: string): boolean => BLOCK_LEVEL_KEYS.has(key) || isGraphKey(key);
 
+/**
+ * A stored EQ graph display retired from the catalog (`graph:inputEq`, `graph:outputEq`, `graph:eq`, …):
+ * older catalogs listed every served visual as a read-only `graph:<key>` tile, including the EQ ones the eq
+ * tile now draws itself. Such an item becomes the EDITABLE eq tile in that visual's style view — the same
+ * key/view `resolveControl` gives the layout's keyed EQ slot — so a stored board keeps its slot instead of
+ * losing the item to a page hole. Null when the key is not a retired EQ graph, the catalog still lists that
+ * graph entry, or there is no `eq` tile to migrate to (nothing to put there).
+ */
+function migrateEqGraphKey(key: string, valid: ReadonlySet<string>, viewsByKey?: ReadonlyMap<string, readonly BeView[]>): { key: 'eq'; view: BeView } | null {
+  if (!isGraphKey(key) || valid.has(key) || !valid.has('eq')) return null;
+  const view = eqViewForKey(key.slice(GRAPH_KEY_PREFIX.length));
+  if (!view) return null;
+  // same rule as the layout: only a style the eq tile actually offers (no invented view)
+  const allowed = viewsByKey?.get('eq');
+  if (allowed?.length && !allowed.includes(view)) return null;
+  return { key: 'eq', view };
+}
+
 export interface NormalizeOptions {
   /** Allowed views per catalog key; a stored view outside the list falls back to the first one. */
   viewsByKey?: ReadonlyMap<string, readonly BeView[]>;
@@ -1035,6 +1109,14 @@ function cleanControl(it: BeControl, viewsByKey: ReadonlyMap<string, readonly Be
     h: s.h
   };
   if (typeof it.row === 'number' && Number.isFinite(it.row)) out.row = int(it.row);
+  const style = normalizeEqTileStyle((it as { eqStyle?: unknown }).eqStyle);
+  if (style) out.eqStyle = style;
+  const rawEffectId = (it as { effectId?: unknown }).effectId;
+  const rawParamId = (it as { paramId?: unknown }).paramId;
+  if (typeof rawEffectId === 'number' && Number.isFinite(rawEffectId) && rawEffectId >= 0) out.effectId = int(rawEffectId);
+  if (typeof rawParamId === 'number' && Number.isFinite(rawParamId) && rawParamId >= 0) out.paramId = int(rawParamId);
+  const slug = (it as { slug?: unknown }).slug;
+  if (typeof slug === 'string' && slug.trim()) out.slug = slug.trim();
   return out;
 }
 function cleanDivider(it: BeDivider, cols: number): BeDivider {
@@ -1054,6 +1136,9 @@ function cleanDivider(it: BeDivider, cols: number): BeDivider {
   };
   const label = typeof it.label === 'string' ? it.label.trim() : '';
   if (label) out.label = label;
+  // the Quick Controls panel's auto group divider marker (M16)
+  const group = (it as { group?: unknown }).group;
+  if (typeof group === 'string' && group.trim()) out.group = group.trim();
   return out;
 }
 
@@ -1061,8 +1146,13 @@ function cleanDivider(it: BeDivider, cols: number): BeDivider {
  *  - pages: unique, every page in `pageOrder` has a list, stray lists are appended, never zero pages,
  *    `page` points at an existing page, the reserved name `__proto__` is dropped;
  *  - controls whose key is no longer in the catalog are dropped (unless listed in `keepKeys`);
+ *  - a retired EQ graph display (`graph:<eq visual key>`: older catalogs listed the served EQ as a
+ *    read-only graph) becomes the editable `eq` tile in that visual's style view, in place — unless the page
+ *    already holds a real `eq` item, in which case the duplicate is dropped (the real tile wins wherever it
+ *    sits in the stored list);
  *  - a key appears once per page — a duplicate on the same page (the previous editor could create one
- *    by dragging past a page edge) is dropped, the first occurrence wins;
+ *    by dragging past a page edge) is dropped, the first occurrence wins (the real eq tile over a migrated
+ *    retired graph is the one exception above);
  *  - sizes are clamped to the view's limits, positions to the 24-cell page and `MAX_ROWS`;
  *  - ids are unique across the board; a missing or repeated id is replaced by one derived from the
  *    page index and key (deterministic, so reloading the same input gives the same ids);
@@ -1071,7 +1161,7 @@ function cleanDivider(it: BeDivider, cols: number): BeDivider {
  *  - the fixed area is reconciled the same way in its own coordinates (a key once in it, whatever the pages
  *    hold; ids unique across pages and area; no source rows): its width is clamped to 2..8 cells and widened
  *    to its widest item's minimum, an emptied area stays;
- *  - `variantSig` is kept.
+ *  - `variantSig` and `origin` are kept.
  *  Idempotent: normalizing a normalized board yields a deep-equal board. */
 export function normalizeBoard(raw: BeBoard, catalogKeys: Iterable<string>, opts: NormalizeOptions = {}): BeBoard {
   const valid = catalogKeys instanceof Set ? (catalogKeys as Set<string>) : new Set(catalogKeys);
@@ -1103,15 +1193,24 @@ export function normalizeBoard(raw: BeBoard, catalogKeys: Iterable<string>, opts
   const cleanList = (src: unknown, pi: number | 'f', cols: number): BeItem[] => {
     const placed: BeItem[] = [];
     const keys = new Set<string>();
-    for (const it of Array.isArray(src) ? (src as BeItem[]) : []) {
+    const list: BeItem[] = Array.isArray(src) ? (src as BeItem[]) : [];
+    // A retired graph slot migrates onto the eq tile. When the page ALSO stored the real eq tile, that one
+    // wins wherever it sits in the list (deterministic: the migrated duplicate is dropped, never the real
+    // tile — the stored order decides nothing here).
+    const realEq = valid.has('eq') && list.some((it) => it && typeof it === 'object' && !isDivider(it) && (it as { key?: unknown }).key === 'eq');
+    for (const it of list) {
       if (!it || typeof it !== 'object') continue;
       let item: BeItem;
       if (isDivider(it)) item = cleanDivider(it, cols);
       else {
         const key = (it as { key?: unknown }).key;
-        if (typeof key !== 'string' || !(valid.has(key) || keep?.has(key)) || keys.has(key)) continue;
-        keys.add(key);
-        item = cleanControl(it, opts.viewsByKey, cols);
+        if (typeof key !== 'string') continue;
+        const migrated = migrateEqGraphKey(key, valid, opts.viewsByKey);
+        if (migrated && realEq) continue;
+        const finalKey = migrated ? migrated.key : key;
+        if (!(valid.has(finalKey) || (!migrated && keep?.has(key))) || keys.has(finalKey)) continue;
+        keys.add(finalKey);
+        item = cleanControl(migrated ? { ...it, key: finalKey, view: migrated.view } : it, opts.viewsByKey, cols);
         if (pi === 'f') delete item.row;
       }
       if (!item.id || usedIds.has(item.id)) item = { ...item, id: derivedId(pi, item) };
@@ -1139,6 +1238,18 @@ export function normalizeBoard(raw: BeBoard, catalogKeys: Iterable<string>, opts
     out.fixed = { cols, items: cleanList(rawFixed.items, 'f', cols) };
   }
   if (typeof raw.variantSig === 'string') out.variantSig = raw.variantSig;
+  // provenance is kept (never derived here): a reload must not turn a custom board into an unknown one
+  if (raw.origin && typeof raw.origin === 'object') {
+    const o = raw.origin as { kind?: unknown; base?: unknown };
+    if (o.kind === 'custom' || o.kind === 'unknown') {
+      const origin: BeBoardOrigin = { kind: o.kind };
+      const b = o.base as { selection?: unknown; revision?: unknown; engine?: unknown } | null | undefined;
+      if (b && typeof b === 'object' && typeof b.selection === 'string' && typeof b.revision === 'string' && (b.engine === 'source' || b.engine === 'legacy')) {
+        origin.base = { selection: b.selection, revision: b.revision, engine: b.engine };
+      }
+      out.origin = origin;
+    }
+  }
   return out;
 }
 

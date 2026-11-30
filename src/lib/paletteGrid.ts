@@ -35,3 +35,31 @@ export function paletteRowMove(index: number, count: number, columns: number, ke
   const prev = rows[r - 1];
   return prev ? prev[Math.min(c, prev.length - 1)] : 0;
 }
+
+/** What a key does to a palette's highlighted item. */
+export type PaletteKeyAction = { type: 'move'; hi: number } | { type: 'pick'; hi: number } | { type: 'close' } | null;
+
+/**
+ * The palette key rule, shared by every surface with a palette search field (the shell and the docked
+ * Quick Build panel): ↑↓ move by a row (through `paletteRowMove`, so full-width breaks hold), ←→ move by
+ * one item while the search is empty and the grid is wider than one column, Enter picks the highlighted
+ * item, Escape closes. Everything else is null (the caller leaves the event alone). `hi` is clamped to the
+ * list throughout — an empty list never highlights an item.
+ */
+export function paletteKeyAction(
+  key: string,
+  hi: number,
+  count: number,
+  columns: number,
+  query: string,
+  breaks: readonly number[] = []
+): PaletteKeyAction {
+  if (key === 'ArrowDown' || key === 'ArrowUp') return { type: 'move', hi: paletteRowMove(hi, count, columns, key, breaks) };
+  if (columns > 1 && !query && (key === 'ArrowRight' || key === 'ArrowLeft')) {
+    const at = Math.max(0, Math.min(Math.max(0, count - 1), hi));
+    return { type: 'move', hi: key === 'ArrowRight' ? Math.min(Math.max(0, count - 1), at + 1) : Math.max(0, at - 1) };
+  }
+  if (key === 'Enter') return count > 0 ? { type: 'pick', hi: Math.max(0, Math.min(count - 1, hi)) } : null;
+  if (key === 'Escape') return { type: 'close' };
+  return null;
+}

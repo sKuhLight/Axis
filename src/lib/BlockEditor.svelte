@@ -6,9 +6,10 @@
   import { trackDeviceClass } from './blockEditor/deviceClass.svelte';
   import { blockStateView, type BeBlockChrome } from './blockEditor/headerModel';
   import { eqStylesFromVisuals } from './blockEditor/eqStyles';
+import { cabSlotsOf, cabSummaryOf } from './cabState';
   import { type EQBand } from './EQGraph.svelte';
   import { geqFreqs, shapeFromLabel } from './eq';
-  import type { CabState, CabSlot } from './types';
+  import type { CabState } from './types';
 
   const editor = getEditorSurface();
 
@@ -42,17 +43,15 @@
       })
       .catch(() => (cabState = null));
   });
-  const cabSlotLabel = (s: CabSlot, dyna: boolean) => (dyna ? s.dyna.label : `${s.bank.label} ${s.irName}`);
-  const cabSummary = $derived.by(() => {
-    const cs = cabState;
-    if (!cs?.slots.length) return null;
-    const dyna = cs.mode.value === 1;
-    if (cs.slots.length === 1) return cabSlotLabel(cs.slots[0], dyna);
-    return cs.slots.map((s) => `Slot ${s.slot}: ${cabSlotLabel(s, dyna)}`).join('   ');
-  });
-  // EQ bands from the live params (PEQ: freq 0-4 / Q 5-9 / gain 10-14; GEQ: fixed-freq gains 0-9)
+  // the summary / slot labels come from the normalised cab state (a partial / failed read gives null / Empty)
+  const cabSummary = $derived(cabSummaryOf(cabState));
+  /** The cab slots' current contents, for the header's CAB 1 / CAB 2 pickers. */
+  const cabSlots = $derived(cabSlotsOf(cabState));
+  // EQ bands from the live params — the LEGACY fallback only: the PEQ (freq 0-4 / Q 5-9 / gain 10-14) and
+  // GEQ (fixed-freq gains 0-9) fixed ids are used when the server serves no eq visual for the block.
+  const eqStyles = $derived.by(() => eqStylesFromVisuals(editor.blockVisuals ?? [], editor.params, editor.enums));
   const eqBands = $derived.by((): EQBand[] => {
-    if (!isEQ) return [];
+    if (eqStyles.length || !isEQ) return [];
     const byId = new Map(editor.params.filter((p) => p.id != null).map((p) => [p.id as number, p]));
     if (sel?.pack === 'Geq') {
       // band frequencies depend on the selected GEQ model (10-band vs 7-band, Mark, …)
@@ -77,11 +76,8 @@
     }
     return out;
   });
-  // The block's served EQ styles (Input EQ / Output EQ / PEQ): style views on the one eq tile. The PEQ and
-  // GEQ blocks draw their own bands through the plain `eq` view, so they keep it alone.
-  const eqStyles = $derived.by(() => (isEQ ? [] : eqStylesFromVisuals(editor.blockVisuals ?? [], editor.params, editor.enums)));
   const eqTitleText = $derived(
-    isEQ ? editor.blockType?.name || (sel?.pack === 'Geq' ? 'Graphic EQ' : 'Parametric EQ') : eqStyles[0]?.title ?? 'EQ'
+    eqStyles[0]?.title ?? (isEQ ? editor.blockType?.name || (sel?.pack === 'Geq' ? 'Graphic EQ' : 'Parametric EQ') : 'EQ')
   );
   // cab IR picker owns mode/bank/IR/dyna params — hide them from the generic surface catalog
   const CAB_PICKER_IDS = [0, 1, 2, 3, 4, 5, 6, 7, 31, 85, 86];
@@ -112,10 +108,12 @@
       pack: sel.pack,
       isCab,
       cabSummary,
+      ...(isCab ? { cabSlots } : {}),
       channel: sel.channel,
       bypassed: !!sel.bypassed,
       blockState: bs,
       onType: () => (isCab ? editor.openCabPicker() : editor.openRetype()),
+      ...(isCab ? { onCab: (slot: 0 | 1) => editor.openCabPicker(slot) } : {}),
       onChannel: (ch) => void editor.setChannel(ch),
       onBypass: () => void editor.toggleBypass(),
       onSceneIgnore: (on) => {
@@ -193,8 +191,8 @@
       <BeSurface
         slug={sel.pack ?? sel.display ?? 'block'}
         accent={cat.accent}
-        eqBands={isEQ ? eqBands : []}
-        eqStyles={isEQ ? [] : eqStyles}
+        eqBands={eqBands}
+        eqStyles={eqStyles}
         eqGainRange={sel.pack === 'Geq' ? 12 : 20}
         eqTitle={eqTitleText}
         hideIds={isCab ? CAB_PICKER_IDS : []}

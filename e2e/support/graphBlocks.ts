@@ -15,7 +15,11 @@ export const LOOPER_EID = 116;
 export const EQ_EID = 117;
 /** A CAB block in DynaCab mode: the mic graphic (`dynaCab`) plus the position / distance controls. */
 export const DYNACAB_EID = 118;
-export const GRAPH_EIDS: ReadonlySet<number> = new Set([COMP_EID, TREM_EID, FILTER_EID, GATE_EID, DELAY_EID, CTRL_EID, LOOPER_EID, EQ_EID, DYNACAB_EID]);
+/** The second CAB (slot 2): another block instance with its own mic position. */
+export const DYNACAB2_EID = 119;
+/** A Drive (FUZZ) with a Graphic EQ page: ten fixed-centre sliders the eq tile takes the place of. */
+export const DRIVE_EID = 120;
+export const GRAPH_EIDS: ReadonlySet<number> = new Set([COMP_EID, TREM_EID, FILTER_EID, GATE_EID, DELAY_EID, CTRL_EID, LOOPER_EID, EQ_EID, DYNACAB_EID, DYNACAB2_EID, DRIVE_EID]);
 /** The device tempo the mock serves (GET /tempo). */
 export const GRAPH_BPM = 90;
 
@@ -29,11 +33,31 @@ export const GRAPH_CELLS = [
   { row: 1, col: 5, effectId: CTRL_EID, name: 'Controllers', slug: 'Controllers', isShunt: false, routeFlag: 0, fromRows: [] },
   { row: 2, col: 0, effectId: LOOPER_EID, name: 'Looper 1', slug: 'Looper', isShunt: false, routeFlag: 0, fromRows: [] },
   { row: 2, col: 1, effectId: EQ_EID, name: 'EQ 1', slug: 'Filter', isShunt: false, routeFlag: 0, fromRows: [] },
-  { row: 2, col: 2, effectId: DYNACAB_EID, name: 'Cab 1', slug: 'Cab', isShunt: false, routeFlag: 0, fromRows: [] }
+  { row: 2, col: 2, effectId: DYNACAB_EID, name: 'Cab 1', slug: 'Cab', isShunt: false, routeFlag: 0, fromRows: [] },
+  { row: 3, col: 2, effectId: DYNACAB2_EID, name: 'Cab 2', slug: 'Cab', isShunt: false, routeFlag: 0, fromRows: [] },
+  { row: 3, col: 0, effectId: DRIVE_EID, name: 'Drive 1', slug: 'Drive', isShunt: false, routeFlag: 0, fromRows: [] }
 ];
 
 /** The compressor's live gain reduction while metering is on (6 dB). */
 export const GRAPH_MONITORS = [{ effectId: COMP_EID, family: 'COMP', paramName: 'X_GAIN_REDUCTION', role: 'gainReduction', norm: 0.85, db: -6 }];
+
+/**
+ * A synthetic block-graph trace for `GET /preset/blocks/:eid/curve?slot=N` (cap `graphCurves`): 128 values
+ * shaped like a decaying cabinet IR head — two zero samples, then a damped oscillation. Each slot (and each
+ * cab block) gets its own numbers, so a wrong slot or a stale block is visible in the test. Null for a
+ * block/slot that serves none (the panel draws its empty state).
+ */
+export function cabTrace(eid: number, slot: number): { eid: number; slot: number; values: number[] } | null {
+  if (eid !== DYNACAB_EID && eid !== DYNACAB2_EID) return null;
+  if (slot !== 0 && slot !== 1) return null;
+  const base = eid === DYNACAB_EID ? 1 : 0.7;
+  const phase = slot === 0 ? 0.9 : 1.7;
+  const values = Array.from({ length: 128 }, (_, i) => {
+    if (i < 2) return 0; // the device's two-sample lead-in
+    return Number((base * Math.sin((i - 2) * phase) * Math.exp(-(i - 2) / 42)).toFixed(4));
+  });
+  return { eid, slot, values };
+}
 
 type Knob = { id: number; name: string; value: number; norm: number; min: number; max: number; unit?: string; log?: boolean };
 /** A knob holding `value` on its min..max range (the board shows norm → value). */
@@ -114,8 +138,35 @@ export function graphBlockParams(eid: number, o: { sustainOnly: boolean }): Reco
             { key: 'high', freq: 24, shape: 'highcut' }
           ] },
           { key: 'outputEq', kind: 'eq', title: 'Output EQ', mode: 'graphic', roles: {}, bands: gains.map((hz, i) => ({ key: `o${i}`, centerHz: hz, gain: i })) },
-          { key: 'peq', kind: 'eq', title: 'PEQ', mode: 'parametric', roles: {}, bands: [0, 1, 2, 3, 4].map((i) => ({ key: `p${i}`, freq: 30 + i, q: 35 + i, gain: 40 + i, shape: 'bell' })) }
+          { key: 'peq', kind: 'eq', title: 'PEQ', mode: 'parametric', roles: {}, bands: [0, 1, 2, 3, 4].map((i) => ({ key: `p${i}`, freq: 30 + i, q: 35 + i, gain: 40 + i, side: i < 2 ? 'low' : 'high' })) }
         ]
+      );
+    }
+    case DRIVE_EID: {
+      // a Drive's Graphic EQ: ten fixed-centre sliders the eq tile replaces with its plain `eq` view
+      const hz = [100, 160, 250, 400, 640, 1000, 1600, 2500, 4000, 6400];
+      return out(
+        {
+          block: 'Drive',
+          slug: 'drive',
+          page: 1,
+          named: [
+            ...hz.map((f, i) => knob(i, `${f} Hz`, 0, -12, 12, 'dB')),
+            knob(30, 'Level', 0, -20, 20, 'dB'),
+            knob(4, 'Mix', 100, 0, 100, '%')
+          ],
+          enums: [],
+          type: { value: 86, name: 'Swedish Metal' }
+        },
+        {
+          family: 'FUZZ',
+          variantName: 'Swedish Metal',
+          pages: [{
+            name: 'Graphic EQ',
+            rows: [row(...hz.map((f, i) => c(String(f), i, 'slider'))), row(c('Level', 30), c('Mix', 4))]
+          }]
+        },
+        [{ key: 'eq', kind: 'eq', title: 'EQ', mode: 'graphic', roles: {}, bands: hz.map((f, i) => ({ key: `FUZZ_EQ${i + 1}`, gain: i, centerHz: f, label: String(f), shape: 'bell' })) }]
       );
     }
     case COMP_EID: {
@@ -204,7 +255,7 @@ export function graphBlockParams(eid: number, o: { sustainOnly: boolean }): Reco
           slug: 'cab',
           page: 1,
           named: [knob(93, 'Position', 0.35, 0, 1), knob(97, 'Distance', 0.4, 0, 1), knob(16, 'Distance 1', 0.2, 0, 1), knob(17, 'Distance 2', 0.3, 0, 1)],
-          enums: [enm(85, 'Cab', ['4x12 UK', '2x12 USA'], 0), enm(89, 'Mic', ['Condenser 57', 'Ribbon 121'], 0)],
+          enums: [enm(85, 'Cab', ['4x12 UK', '2x12 USA'], 0), enm(89, 'Mic', ['Condenser 57', 'Ribbon 121'], 0), enm(40, 'Zoom', ['2.67 ms', '10.7 ms'], 0)],
           type: null
         },
         {
@@ -212,7 +263,30 @@ export function graphBlockParams(eid: number, o: { sustainOnly: boolean }): Reco
           variantName: 'DynaCab',
           pages: [
             { name: 'DynaCab', rows: [row(c('Position', 93), c('Distance', 97), slot('dynaCab'))] },
-            { name: 'Align', rows: [row(c('Distance 1', 16), c('Distance 2', 17), slot('cabAlign'))] }
+            { name: 'Align', rows: [row(c('Zoom', 40, 'toggle'), c('Distance 1', 16), c('Distance 2', 17), slot('cabAlign'))] }
+          ]
+        },
+        [
+          { key: 'dynaCab', kind: 'dynaCab', title: 'DynaCab mic', roles: { position: 93, distance: 97, cabType: 85, mic: 89 } },
+          { key: 'cabAlign', kind: 'cabAlign', title: 'Cab alignment', roles: { delay1: 16, delay2: 17 } }
+        ]
+      );
+    case DYNACAB2_EID:
+      return out(
+        {
+          block: 'Cab',
+          slug: 'cab',
+          page: 1,
+          named: [knob(93, 'Position', 0.8, 0, 1), knob(97, 'Distance', 0.2, 0, 1), knob(16, 'Distance 1', 0.2, 0, 1), knob(17, 'Distance 2', 0.3, 0, 1)],
+          enums: [enm(85, 'Cab', ['4x12 UK', '2x12 USA'], 1), enm(89, 'Mic', ['Condenser 57', 'Ribbon 121'], 1), enm(40, 'Zoom', ['2.67 ms', '10.7 ms'], 1)],
+          type: null
+        },
+        {
+          family: 'CABINET',
+          variantName: 'DynaCab',
+          pages: [
+            { name: 'DynaCab', rows: [row(c('Position', 93), c('Distance', 97), slot('dynaCab'))] },
+            { name: 'Align', rows: [row(c('Zoom', 40, 'toggle'), c('Distance 1', 16), c('Distance 2', 17), slot('cabAlign'))] }
           ]
         },
         [

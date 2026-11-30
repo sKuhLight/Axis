@@ -45,15 +45,24 @@ describe('⚡ press', () => {
   });
 });
 
-describe('pinActionArgs (default pin target)', () => {
-  it('without a target: a new custom panel named after the control (the old ⌖ default)', () => {
-    expect(pinActionArgs({ id: 1, label: 'Bass' })).toEqual({ paramId: 1, title: 'Bass' });
-    expect(pinActionArgs({ id: 1, label: 'Bass' }, null)).toEqual({ paramId: 1, title: 'Bass' });
-    // the "New custom panel" row of the pin targets is the same default
-    expect(pinActionArgs({ id: 1, label: 'Bass' }, { panelId: null })).toEqual({ paramId: 1, title: 'Bass' });
+describe('pinActionArgs (the pin action arguments)', () => {
+  it('carries NO title by default: a plain pin collects into Quick Controls', () => {
+    expect(pinActionArgs({ id: 1 })).toEqual({ paramId: 1 });
+    expect(pinActionArgs({ id: 1, label: 'Bass' })).toEqual({ paramId: 1 });
+    expect(pinActionArgs({ id: 1 }, null)).toEqual({ paramId: 1 });
+    // the "New custom panel" row of the pin targets is the same default (the action collects/creates)
+    expect(pinActionArgs({ id: 1 }, { panelId: null })).toEqual({ paramId: 1 });
   });
-  it('a custom panel target appends the control to that panel', () => {
-    expect(pinActionArgs({ id: 4, label: 'Presence' }, { panelId: 'p7' })).toEqual({ paramId: 4, title: 'Presence', panelId: 'p7' });
+  it('a custom panel target appends the control there (still no title)', () => {
+    expect(pinActionArgs({ id: 4 }, { panelId: 'p7' })).toEqual({ paramId: 4, panelId: 'p7' });
+  });
+  it('only an explicit title names a new panel (the pin-page path)', () => {
+    expect(pinActionArgs({ id: 4 }, null, 'Amp · Speaker')).toEqual({ paramId: 4, title: 'Amp · Speaker' });
+    expect(pinActionArgs({ id: 4 }, { panelId: 'p7' }, 'Amp · Speaker')).toEqual({ paramId: 4, panelId: 'p7', title: 'Amp · Speaker' });
+  });
+  it('a bound pseudo action pins its BOUND parameter, never the pseudo id', () => {
+    expect(pinActionArgs({ id: 65286, boundParamId: 7 }, { panelId: 'p7' })).toEqual({ paramId: 7, panelId: 'p7' });
+    expect(pinActionArgs({ id: 65286, boundParamId: 7 })).toEqual({ paramId: 7 });
   });
 });
 

@@ -10,6 +10,7 @@
 
 import { layoutForPage, PAD_Y, SEC_HEAD, visiblePages, type BeNav, type BeSection, type PageLayout, type PageLayoutInput } from './boardGeometry';
 import { hasPage, pageItems, regions, writePage, type BeBoard, type BeItem } from './boardModel';
+import { labelFontPx } from './boardMetrics';
 
 // ── strip chrome (top navigation) ────────────────────────────────────────────────────────────────
 
@@ -212,8 +213,9 @@ export const NUDGE_STEP = 0.02;
 /** Pixel extent of `n` cells. */
 export const pxOf = (n: number, c: number, g: number): number => n * c + (n - 1) * g;
 
-/** Label font size for a cell size (10–12 px). */
-export const labelPx = (c: number): number => Math.max(10, Math.min(12, Math.round(c * 0.28)));
+/** Label font size for a cell size (10–12 px): the shared divider-label metric plus the 1.5 px the
+ *  `.be-divlbl` rule subtracts. */
+export const labelPx = (c: number): number => labelFontPx(c) + 1.5;
 
 /** Knob dial diameter for a tile: fills the tile, leaving room for the label below. */
 export function dialSize(pxW: number, pxH: number, label: number): number {
@@ -625,7 +627,9 @@ export function pagePinIds(items: readonly BeItem[], catalog: ReadonlyMap<string
   return ids;
 }
 
-/** Controls that can be pinned to a workbench panel: real parameters that are knobs, toggles or selects. */
-export function isPinnableKind(c: { id: number; kind: string }): boolean {
+/** Controls that can be pinned to a workbench panel: real knobs/toggles/selects, and a pseudo `action`
+ *  (a one-row button/pill whose corner ⚡ the layout suppresses) when it presses a real parameter. */
+export function isPinnableKind(c: { id: number; kind: string; boundParamId?: number }): boolean {
+  if (c.kind === 'action') return c.boundParamId != null && c.boundParamId >= 0;
   return c.id >= 0 && (c.kind === 'cont' || c.kind === 'toggle' || c.kind === 'select');
 }

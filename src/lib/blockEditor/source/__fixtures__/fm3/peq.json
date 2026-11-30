@@ -1,0 +1,1643 @@
+{
+  "_meta": {
+    "codecVersion": "0.4.3",
+    "familyRevision": "3e4900b3354db240",
+    "schema": 1,
+    "resolver": 1,
+    "case": "fm3/peq",
+    "firmware": {
+      "major": 12,
+      "minor": 0
+    }
+  },
+  "block": "Parametric EQ",
+  "blockState": {
+    "bypassMode": {
+      "options": [
+        {
+          "label": "THRU",
+          "muting": false,
+          "value": 0
+        },
+        {
+          "label": "MUTE",
+          "muting": true,
+          "value": 1
+        }
+      ],
+      "paramId": 22,
+      "value": 0
+    },
+    "sceneIgnore": {
+      "paramId": 32,
+      "supported": true,
+      "value": 0
+    }
+  },
+  "enums": [
+    {
+      "id": 15,
+      "name": "Type 1",
+      "options": [
+        {
+          "label": "Shelving",
+          "value": 0
+        },
+        {
+          "label": "Peaking",
+          "value": 1
+        },
+        {
+          "label": "Blocking",
+          "value": 2
+        },
+        {
+          "label": "Shelving 2",
+          "value": 3
+        },
+        {
+          "label": "Peaking 2",
+          "value": 4
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 16,
+      "name": "Type 2",
+      "options": [
+        {
+          "label": "Peaking",
+          "value": 0
+        },
+        {
+          "label": "Shelving",
+          "value": 1
+        },
+        {
+          "label": "Shelving 2",
+          "value": 2
+        },
+        {
+          "label": "Peaking 2",
+          "value": 3
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 17,
+      "name": "Type 3",
+      "options": [
+        {
+          "label": "Peaking",
+          "value": 0
+        },
+        {
+          "label": "Peaking 2",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 18,
+      "name": "Type 4",
+      "options": [
+        {
+          "label": "Peaking",
+          "value": 0
+        },
+        {
+          "label": "Shelving",
+          "value": 1
+        },
+        {
+          "label": "Shelving 2",
+          "value": 2
+        },
+        {
+          "label": "Peaking 2",
+          "value": 3
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 19,
+      "name": "Type 5",
+      "options": [
+        {
+          "label": "Shelving",
+          "value": 0
+        },
+        {
+          "label": "Peaking",
+          "value": 1
+        },
+        {
+          "label": "Blocking",
+          "value": 2
+        },
+        {
+          "label": "Shelving 2",
+          "value": 3
+        },
+        {
+          "label": "Peaking 2",
+          "value": 4
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 22,
+      "name": "Bypass Mode",
+      "options": [
+        {
+          "label": "THRU",
+          "value": 0
+        },
+        {
+          "label": "MUTE",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 25,
+      "name": "S1",
+      "options": [
+        {
+          "label": "OFF",
+          "value": 0
+        },
+        {
+          "label": "ON",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 26,
+      "name": "S2",
+      "options": [
+        {
+          "label": "OFF",
+          "value": 0
+        },
+        {
+          "label": "ON",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 27,
+      "name": "S3",
+      "options": [
+        {
+          "label": "OFF",
+          "value": 0
+        },
+        {
+          "label": "ON",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 28,
+      "name": "S4",
+      "options": [
+        {
+          "label": "OFF",
+          "value": 0
+        },
+        {
+          "label": "ON",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 29,
+      "name": "S5",
+      "options": [
+        {
+          "label": "OFF",
+          "value": 0
+        },
+        {
+          "label": "ON",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 30,
+      "name": "Slope 1",
+      "options": [
+        {
+          "label": "6 dB/OCT",
+          "value": 0
+        },
+        {
+          "label": "12 dB/OCT",
+          "value": 1
+        },
+        {
+          "label": "18 dB/OCT",
+          "value": 2
+        },
+        {
+          "label": "24 dB/OCT",
+          "value": 3
+        },
+        {
+          "label": "30 dB/OCT",
+          "value": 4
+        },
+        {
+          "label": "36 dB/OCT",
+          "value": 5
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 31,
+      "name": "Slope 5",
+      "options": [
+        {
+          "label": "6 dB/OCT",
+          "value": 0
+        },
+        {
+          "label": "12 dB/OCT",
+          "value": 1
+        },
+        {
+          "label": "18 dB/OCT",
+          "value": 2
+        },
+        {
+          "label": "24 dB/OCT",
+          "value": 3
+        },
+        {
+          "label": "30 dB/OCT",
+          "value": 4
+        },
+        {
+          "label": "36 dB/OCT",
+          "value": 5
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 32,
+      "name": "Scene Ignore",
+      "options": [
+        {
+          "label": "OFF",
+          "value": 0
+        },
+        {
+          "label": "ON",
+          "value": 1
+        }
+      ],
+      "value": 0
+    }
+  ],
+  "layout": {
+    "editorName": "ParametricEQ",
+    "family": "PEQ",
+    "pages": [
+      {
+        "geometry": {
+          "canvas": {
+            "h": 378,
+            "w": 972,
+            "x": 300,
+            "y": 18
+          },
+          "issues": [
+            {
+              "issue": "outside-canvas",
+              "oid": "PEQ:parametriceq:x-peq/p.0.5"
+            },
+            {
+              "issue": "outside-canvas",
+              "oid": "PEQ:parametriceq:x-peq/p.0.11"
+            },
+            {
+              "issue": "outside-canvas",
+              "oid": "PEQ:parametriceq:x-peq/p.0.17"
+            },
+            {
+              "issue": "outside-canvas",
+              "oid": "PEQ:parametriceq:x-peq/p.0.23"
+            },
+            {
+              "issue": "outside-canvas",
+              "oid": "PEQ:parametriceq:x-peq/p.0.30"
+            },
+            {
+              "issue": "no-anchor",
+              "oid": "PEQ:parametriceq:x-peq/p.1.4"
+            },
+            {
+              "issue": "no-anchor",
+              "oid": "PEQ:parametriceq:x-peq/p.1.5"
+            }
+          ],
+          "parameters": {
+            "cols": 0,
+            "dx": 85,
+            "dy": 180,
+            "rows": 2,
+            "x": 305,
+            "y": 50
+          },
+          "schema": 1,
+          "status": "complete"
+        },
+        "id": "PEQ:parametriceq:x-peq",
+        "layoutName": "LAYOUT_MIXER0",
+        "name": "PEQ",
+        "rows": [
+          {
+            "controls": [
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 311,
+                    "y": 178
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Frequency 1",
+                "oid": "PEQ:parametriceq:x-peq/p.0.0",
+                "ord": 0,
+                "paramId": 0,
+                "paramName": "PEQ_FREQ1",
+                "placement": {
+                  "positionExact": "311,178"
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 76,
+                    "w": 80,
+                    "x": 311,
+                    "y": 300
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Type 1",
+                "oid": "PEQ:parametriceq:x-peq/p.0.1",
+                "ord": 1,
+                "paramId": 15,
+                "paramName": "PEQ_TYPE1",
+                "placement": {
+                  "positionExact": "311,300"
+                },
+                "rawWidget": "dropdownMini",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 396,
+                    "y": 178
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Gain 1",
+                "oid": "PEQ:parametriceq:x-peq/p.0.2",
+                "ord": 2,
+                "paramId": 10,
+                "paramName": "PEQ_GAIN1",
+                "placement": {
+                  "positionExact": "396,178"
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "fw": {
+                  "gtet": "1,4"
+                },
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 396,
+                    "y": 178
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Slope 1",
+                "oid": "PEQ:parametriceq:x-peq/p.0.3",
+                "ord": 3,
+                "paramId": 30,
+                "paramName": "PEQ_LOWSLOPE",
+                "placement": {
+                  "positionExact": "396,178"
+                },
+                "rawWidget": "dropdownCompact3",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "knob",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 76,
+                    "w": 80,
+                    "x": 396,
+                    "y": 300
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Q1",
+                "oid": "PEQ:parametriceq:x-peq/p.0.4",
+                "ord": 4,
+                "paramId": 5,
+                "paramName": "PEQ_Q1",
+                "placement": {
+                  "positionExact": "396,300"
+                },
+                "rawWidget": "knobMini",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "issue": "outside-canvas",
+                  "kind": "button",
+                  "rect": {
+                    "h": 28,
+                    "w": 28,
+                    "x": 384,
+                    "y": 380
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "S1",
+                "oid": "PEQ:parametriceq:x-peq/p.0.5",
+                "ord": 5,
+                "paramId": 25,
+                "paramName": "PEQ_SOLO1",
+                "placement": {
+                  "positionExact": "384,380"
+                },
+                "rawWidget": "btnSquareReverse",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "separator",
+                  "orientation": "vertical",
+                  "rect": {
+                    "h": 185,
+                    "w": 2,
+                    "x": 490,
+                    "y": 184
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Seperator",
+                "oid": "PEQ:parametriceq:x-peq/p.0.6",
+                "ord": 6,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "490,184"
+                },
+                "rawWidget": "labelSeperator",
+                "span": {
+                  "height": 185
+                },
+                "widget": "label"
+              },
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 505,
+                    "y": 178
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Frequency 2",
+                "oid": "PEQ:parametriceq:x-peq/p.0.7",
+                "ord": 7,
+                "paramId": 1,
+                "paramName": "PEQ_FREQ2",
+                "placement": {
+                  "positionExact": "505,178"
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 76,
+                    "w": 80,
+                    "x": 505,
+                    "y": 300
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Type 2",
+                "oid": "PEQ:parametriceq:x-peq/p.0.8",
+                "ord": 8,
+                "paramId": 16,
+                "paramName": "PEQ_TYPE2",
+                "placement": {
+                  "positionExact": "505,300"
+                },
+                "rawWidget": "dropdownMini",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 590,
+                    "y": 178
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Gain 2",
+                "oid": "PEQ:parametriceq:x-peq/p.0.9",
+                "ord": 9,
+                "paramId": 11,
+                "paramName": "PEQ_GAIN2",
+                "placement": {
+                  "positionExact": "590,178"
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "knob",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 76,
+                    "w": 80,
+                    "x": 590,
+                    "y": 300
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Q2",
+                "oid": "PEQ:parametriceq:x-peq/p.0.10",
+                "ord": 10,
+                "paramId": 6,
+                "paramName": "PEQ_Q2",
+                "placement": {
+                  "positionExact": "590,300"
+                },
+                "rawWidget": "knobMini",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "issue": "outside-canvas",
+                  "kind": "button",
+                  "rect": {
+                    "h": 28,
+                    "w": 28,
+                    "x": 578,
+                    "y": 380
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "S2",
+                "oid": "PEQ:parametriceq:x-peq/p.0.11",
+                "ord": 11,
+                "paramId": 26,
+                "paramName": "PEQ_SOLO2",
+                "placement": {
+                  "positionExact": "578,380"
+                },
+                "rawWidget": "btnSquareReverse",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "separator",
+                  "orientation": "vertical",
+                  "rect": {
+                    "h": 185,
+                    "w": 2,
+                    "x": 684,
+                    "y": 184
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Seperator",
+                "oid": "PEQ:parametriceq:x-peq/p.0.12",
+                "ord": 12,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "684,184"
+                },
+                "rawWidget": "labelSeperator",
+                "span": {
+                  "height": 185
+                },
+                "widget": "label"
+              },
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 699,
+                    "y": 178
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Frequency 3",
+                "oid": "PEQ:parametriceq:x-peq/p.0.13",
+                "ord": 13,
+                "paramId": 2,
+                "paramName": "PEQ_FREQ3",
+                "placement": {
+                  "positionExact": "699,178"
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 76,
+                    "w": 80,
+                    "x": 699,
+                    "y": 300
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Type 3",
+                "oid": "PEQ:parametriceq:x-peq/p.0.14",
+                "ord": 14,
+                "paramId": 17,
+                "paramName": "PEQ_TYPE3",
+                "placement": {
+                  "positionExact": "699,300"
+                },
+                "rawWidget": "dropdownMini",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 784,
+                    "y": 178
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Gain 3",
+                "oid": "PEQ:parametriceq:x-peq/p.0.15",
+                "ord": 15,
+                "paramId": 12,
+                "paramName": "PEQ_GAIN3",
+                "placement": {
+                  "positionExact": "784,178"
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "knob",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 76,
+                    "w": 80,
+                    "x": 784,
+                    "y": 300
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Q3",
+                "oid": "PEQ:parametriceq:x-peq/p.0.16",
+                "ord": 16,
+                "paramId": 7,
+                "paramName": "PEQ_Q3",
+                "placement": {
+                  "positionExact": "784,300"
+                },
+                "rawWidget": "knobMini",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "issue": "outside-canvas",
+                  "kind": "button",
+                  "rect": {
+                    "h": 28,
+                    "w": 28,
+                    "x": 772,
+                    "y": 380
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "S3",
+                "oid": "PEQ:parametriceq:x-peq/p.0.17",
+                "ord": 17,
+                "paramId": 27,
+                "paramName": "PEQ_SOLO3",
+                "placement": {
+                  "positionExact": "772,380"
+                },
+                "rawWidget": "btnSquareReverse",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "separator",
+                  "orientation": "vertical",
+                  "rect": {
+                    "h": 185,
+                    "w": 2,
+                    "x": 878,
+                    "y": 184
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Seperator",
+                "oid": "PEQ:parametriceq:x-peq/p.0.18",
+                "ord": 18,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "878,184"
+                },
+                "rawWidget": "labelSeperator",
+                "span": {
+                  "height": 185
+                },
+                "widget": "label"
+              },
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 893,
+                    "y": 178
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Frequency 4",
+                "oid": "PEQ:parametriceq:x-peq/p.0.19",
+                "ord": 19,
+                "paramId": 3,
+                "paramName": "PEQ_FREQ4",
+                "placement": {
+                  "positionExact": "893,178"
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 76,
+                    "w": 80,
+                    "x": 893,
+                    "y": 300
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Type 4",
+                "oid": "PEQ:parametriceq:x-peq/p.0.20",
+                "ord": 20,
+                "paramId": 18,
+                "paramName": "PEQ_TYPE4",
+                "placement": {
+                  "positionExact": "893,300"
+                },
+                "rawWidget": "dropdownMini",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 978,
+                    "y": 178
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Gain 4",
+                "oid": "PEQ:parametriceq:x-peq/p.0.21",
+                "ord": 21,
+                "paramId": 13,
+                "paramName": "PEQ_GAIN4",
+                "placement": {
+                  "positionExact": "978,178"
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "knob",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 76,
+                    "w": 80,
+                    "x": 978,
+                    "y": 300
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Q4",
+                "oid": "PEQ:parametriceq:x-peq/p.0.22",
+                "ord": 22,
+                "paramId": 8,
+                "paramName": "PEQ_Q4",
+                "placement": {
+                  "positionExact": "978,300"
+                },
+                "rawWidget": "knobMini",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "issue": "outside-canvas",
+                  "kind": "button",
+                  "rect": {
+                    "h": 28,
+                    "w": 28,
+                    "x": 966,
+                    "y": 380
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "S4",
+                "oid": "PEQ:parametriceq:x-peq/p.0.23",
+                "ord": 23,
+                "paramId": 28,
+                "paramName": "PEQ_SOLO4",
+                "placement": {
+                  "positionExact": "966,380"
+                },
+                "rawWidget": "btnSquareReverse",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "separator",
+                  "orientation": "vertical",
+                  "rect": {
+                    "h": 185,
+                    "w": 2,
+                    "x": 1072,
+                    "y": 184
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Seperator",
+                "oid": "PEQ:parametriceq:x-peq/p.0.24",
+                "ord": 24,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "1072,184"
+                },
+                "rawWidget": "labelSeperator",
+                "span": {
+                  "height": 185
+                },
+                "widget": "label"
+              },
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1087,
+                    "y": 178
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Frequency 5",
+                "oid": "PEQ:parametriceq:x-peq/p.0.25",
+                "ord": 25,
+                "paramId": 4,
+                "paramName": "PEQ_FREQ5",
+                "placement": {
+                  "positionExact": "1087,178"
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 76,
+                    "w": 80,
+                    "x": 1087,
+                    "y": 300
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Type 5",
+                "oid": "PEQ:parametriceq:x-peq/p.0.26",
+                "ord": 26,
+                "paramId": 19,
+                "paramName": "PEQ_TYPE5",
+                "placement": {
+                  "positionExact": "1087,300"
+                },
+                "rawWidget": "dropdownMini",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1172,
+                    "y": 178
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Gain 5",
+                "oid": "PEQ:parametriceq:x-peq/p.0.27",
+                "ord": 27,
+                "paramId": 14,
+                "paramName": "PEQ_GAIN5",
+                "placement": {
+                  "positionExact": "1172,178"
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "fw": {
+                  "gtet": "1,4"
+                },
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1172,
+                    "y": 178
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Slope 5",
+                "oid": "PEQ:parametriceq:x-peq/p.0.28",
+                "ord": 28,
+                "paramId": 31,
+                "paramName": "PEQ_HIGHSLOPE",
+                "placement": {
+                  "positionExact": "1172,178"
+                },
+                "rawWidget": "dropdownCompact3",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "knob",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 76,
+                    "w": 80,
+                    "x": 1172,
+                    "y": 300
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Q5",
+                "oid": "PEQ:parametriceq:x-peq/p.0.29",
+                "ord": 29,
+                "paramId": 9,
+                "paramName": "PEQ_Q5",
+                "placement": {
+                  "positionExact": "1172,300"
+                },
+                "rawWidget": "knobMini",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "issue": "outside-canvas",
+                  "kind": "button",
+                  "rect": {
+                    "h": 28,
+                    "w": 28,
+                    "x": 1160,
+                    "y": 380
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "S5",
+                "oid": "PEQ:parametriceq:x-peq/p.0.30",
+                "ord": 30,
+                "paramId": 29,
+                "paramName": "PEQ_SOLO5",
+                "placement": {
+                  "positionExact": "1160,380"
+                },
+                "rawWidget": "btnSquareReverse",
+                "widget": "button"
+              }
+            ],
+            "index": 0,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "graph",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 157,
+                    "w": 649,
+                    "x": 305,
+                    "y": 20
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "graphKey": "eq",
+                "label": "Graph",
+                "oid": "PEQ:parametriceq:x-peq/p.1.0",
+                "ord": 0,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "305,20"
+                },
+                "rawWidget": "graph_peq",
+                "size": {
+                  "h": 1,
+                  "w": 8
+                },
+                "widget": "graph"
+              },
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 960,
+                    "y": 38
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Level",
+                "oid": "PEQ:parametriceq:x-peq/p.1.1",
+                "ord": 1,
+                "paramId": 20,
+                "paramName": "PEQ_LEVEL",
+                "placement": {
+                  "positionExact": "960,38"
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1052,
+                    "y": 38
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Balance",
+                "oid": "PEQ:parametriceq:x-peq/p.1.2",
+                "ord": 2,
+                "paramId": 21,
+                "paramName": "PEQ_PAN",
+                "placement": {
+                  "positionExact": "1052,38"
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 60,
+                    "w": 105,
+                    "x": 1144,
+                    "y": 38
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Bypass Mode",
+                "oid": "PEQ:parametriceq:x-peq/p.1.3",
+                "ord": 3,
+                "paramId": 22,
+                "paramName": "PEQ_BYPASSMODE",
+                "placement": {
+                  "positionExact": "1144,38"
+                },
+                "rawWidget": "dropdownCompact",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "issue": "no-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": null,
+                  "region": "page"
+                },
+                "label": "Bypass",
+                "oid": "PEQ:parametriceq:x-peq/p.1.4",
+                "ord": 4,
+                "paramId": 24,
+                "paramName": "PEQ_BYPASS",
+                "placement": {
+                  "positionExact": "1160,108"
+                },
+                "rawWidget": "btnBypass",
+                "widget": "button"
+              },
+              {
+                "fw": {
+                  "gtet": "5,3"
+                },
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "issue": "no-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": null,
+                  "region": "page"
+                },
+                "label": "Scene\nIgnore",
+                "oid": "PEQ:parametriceq:x-peq/p.1.5",
+                "ord": 5,
+                "paramId": 32,
+                "paramName": "PEQ_SCENEIGNORE",
+                "placement": {
+                  "positionExact": "1160,140"
+                },
+                "rawWidget": "btnIgnoreScene",
+                "widget": "button"
+              }
+            ],
+            "index": 1,
+            "section": "parameters"
+          }
+        ],
+        "template": {
+          "name": "LAYOUT_MIXER0",
+          "parameters": {
+            "dx": 85,
+            "dy": 180,
+            "x": 305,
+            "y": 50
+          }
+        }
+      }
+    ],
+    "revision": "3295cbf533f95e50",
+    "selection": {
+      "firmware": {
+        "major": 12,
+        "minor": 0
+      },
+      "firmwareSource": "running",
+      "id": "b34c8965bfeced4b",
+      "selectors": {},
+      "variantName": "ParametricEQ",
+      "variantValue": null
+    },
+    "source": {
+      "codecVersion": "0.4.3",
+      "device": "fm3",
+      "editor": "FM3-Edit",
+      "editorVersion": "1.07.15",
+      "revision": "3e4900b3354db240",
+      "schema": 1
+    },
+    "variantName": "ParametricEQ",
+    "variantValue": null
+  },
+  "named": [
+    {
+      "id": 0,
+      "log": true,
+      "max": 2000,
+      "min": 20,
+      "name": "Frequency 1",
+      "norm": 0,
+      "value": 20
+    },
+    {
+      "id": 1,
+      "log": true,
+      "max": 10000,
+      "min": 100,
+      "name": "Frequency 2",
+      "norm": 0,
+      "value": 100
+    },
+    {
+      "id": 2,
+      "log": true,
+      "max": 10000,
+      "min": 100,
+      "name": "Frequency 3",
+      "norm": 0,
+      "value": 100
+    },
+    {
+      "id": 3,
+      "log": true,
+      "max": 10000,
+      "min": 100,
+      "name": "Frequency 4",
+      "norm": 0,
+      "value": 100
+    },
+    {
+      "id": 4,
+      "log": true,
+      "max": 20000,
+      "min": 200,
+      "name": "Frequency 5",
+      "norm": 0,
+      "value": 200
+    },
+    {
+      "id": 5,
+      "log": true,
+      "max": 10,
+      "min": 0.1,
+      "name": "Q1",
+      "norm": 0,
+      "value": 0.1
+    },
+    {
+      "id": 6,
+      "log": true,
+      "max": 10,
+      "min": 0.1,
+      "name": "Q2",
+      "norm": 0,
+      "value": 0.1
+    },
+    {
+      "id": 7,
+      "log": true,
+      "max": 10,
+      "min": 0.1,
+      "name": "Q3",
+      "norm": 0,
+      "value": 0.1
+    },
+    {
+      "id": 8,
+      "log": true,
+      "max": 10,
+      "min": 0.1,
+      "name": "Q4",
+      "norm": 0,
+      "value": 0.1
+    },
+    {
+      "id": 9,
+      "log": true,
+      "max": 10,
+      "min": 0.1,
+      "name": "Q5",
+      "norm": 0,
+      "value": 0.1
+    },
+    {
+      "id": 10,
+      "max": 20,
+      "min": -20,
+      "name": "Gain 1",
+      "norm": 0,
+      "value": -20
+    },
+    {
+      "id": 11,
+      "max": 20,
+      "min": -20,
+      "name": "Gain 2",
+      "norm": 0,
+      "value": -20
+    },
+    {
+      "id": 12,
+      "max": 20,
+      "min": -20,
+      "name": "Gain 3",
+      "norm": 0,
+      "value": -20
+    },
+    {
+      "id": 13,
+      "max": 20,
+      "min": -20,
+      "name": "Gain 4",
+      "norm": 0,
+      "value": -20
+    },
+    {
+      "id": 14,
+      "max": 20,
+      "min": -20,
+      "name": "Gain 5",
+      "norm": 0,
+      "value": -20
+    },
+    {
+      "id": 20,
+      "max": 20,
+      "min": -80,
+      "name": "Level",
+      "norm": 0,
+      "value": -80
+    },
+    {
+      "id": 21,
+      "max": 100,
+      "min": -100,
+      "name": "Balance",
+      "norm": 0,
+      "unit": "%",
+      "value": -100
+    }
+  ],
+  "page": 54,
+  "paramScope": {
+    "extra": [],
+    "inactive": []
+  },
+  "slug": "peq",
+  "type": null,
+  "visuals": [
+    {
+      "bands": [
+        {
+          "freq": 0,
+          "gain": 10,
+          "key": "band1",
+          "q": 5,
+          "shapes": [
+            "lowshelf",
+            "bell",
+            "lowcut",
+            "lowshelf",
+            "bell"
+          ],
+          "side": "low",
+          "slope": 30,
+          "slopeDbPerOct": [
+            6,
+            12,
+            18,
+            24,
+            30,
+            36
+          ],
+          "type": 15
+        },
+        {
+          "freq": 1,
+          "gain": 11,
+          "key": "band2",
+          "q": 6,
+          "shapes": [
+            "bell",
+            "lowshelf",
+            "lowshelf",
+            "bell"
+          ],
+          "side": "low",
+          "type": 16
+        },
+        {
+          "freq": 2,
+          "gain": 12,
+          "key": "band3",
+          "q": 7,
+          "shapes": [
+            "bell",
+            "bell"
+          ],
+          "type": 17
+        },
+        {
+          "freq": 3,
+          "gain": 13,
+          "key": "band4",
+          "q": 8,
+          "shapes": [
+            "bell",
+            "highshelf",
+            "highshelf",
+            "bell"
+          ],
+          "side": "high",
+          "type": 18
+        },
+        {
+          "freq": 4,
+          "gain": 14,
+          "key": "band5",
+          "q": 9,
+          "shapes": [
+            "highshelf",
+            "bell",
+            "highcut",
+            "highshelf",
+            "bell"
+          ],
+          "side": "high",
+          "slope": 31,
+          "slopeDbPerOct": [
+            6,
+            12,
+            18,
+            24,
+            30,
+            36
+          ],
+          "type": 19
+        }
+      ],
+      "key": "eq",
+      "kind": "eq",
+      "mode": "parametric",
+      "roles": {},
+      "title": "EQ"
+    }
+  ]
+}

@@ -61,9 +61,12 @@ describe('axisCanonicalWidgets', () => {
     expect(entries.find((entry) => entry.key === 'builtin:axis.search')).toMatchObject({ placement: 'hidden' });
     expect(entries.find((entry) => entry.key === 'builtin:axis.gridMap')).toMatchObject({ placement: 'absent' });
     expect(entries.filter((entry) => entry.source === 'template').map((entry) => entry.title)).toEqual([
+      'Block favourite',
       'Grid Controls',
       'History',
+      'Metronome',
       'Preset',
+      'Quick Build',
       'Status',
       'Tuner + Tempo'
     ]);

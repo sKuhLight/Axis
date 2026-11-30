@@ -1,3 +1,4 @@
+// LEGACY: frozen; used for previous-seed recognition, degraded pages and old servers. Do not extend.
 // Device-layout placement: one page of the server's device layout (rows of controls, each with optional
 // placement data) → board items in cell units, so the default board looks like the device editor's page.
 //
@@ -11,6 +12,11 @@
 //      Only the exact controls of the first exact control's section are positioned; everything else (the
 //      page's controls without a position, the exact ones of later sections, alternates) flows below,
 //      row by row (3.).
+//      The page's own template (`template` = the served PageLayout grid, M4b) is authoritative where it
+//      exists: its `dx` is the column pitch, `x` the grid origin (a control left of it opens a leading
+//      gutter of at most two slots, F-13) and a `col` control is an anchor on its row's line (F-01). The
+//      vertical pitch stays the page's measured one where it exists — the template's `dy` is the knob-row
+//      pitch, while device pages pack sub-rows more finely (Cab > Align, Amp > Speaker).
 //      The pixel slot is measured per axis from the distances between neighbouring exact controls: the
 //      smallest distance that recurs (a cluster of ≥ 2 values within 12 %), so one odd distance can't set
 //      the scale; distances under 30 px never count (overlapping alternates, decorations). Horizontally
@@ -67,10 +73,9 @@
 // Pure (layoutPlacement.test.ts).
 
 import { isForeignControl, resolveControl, type LayoutOwner } from '../deviceLayoutBoard';
-import type { LayoutControl, LayoutPage, LayoutRow } from '../types';
+import type { LayoutControl, LayoutPage, LayoutPageGrid, LayoutRow } from '../types';
 import {
   bbox,
-  BE_SPEC,
   isBlockLevelKey,
   findNear,
   fits,
@@ -85,6 +90,8 @@ import {
   type BeRect,
   type BeView
 } from './boardModel';
+import { SLOT } from './boardMetrics';
+import { legacySpec } from './legacyMinimums';
 import type { BeCtl } from './catalog';
 import { namedAfterOther } from './headerControls';
 
@@ -97,8 +104,7 @@ export interface PitchPx {
   y: number;
 }
 
-/** Cells per knob slot (one knob = 2×2 cells). */
-export const SLOT = 2;
+export { SLOT } from './boardMetrics';
 /** A typical device-editor knob slot in pixels (a knob line is about 1.2 slots tall); used only where a
  *  layout has nothing to measure. */
 export const DEFAULT_PITCH_PX: PitchPx = { x: 88, y: 106 };
@@ -185,6 +191,60 @@ export interface LayoutEntry extends ParsedPlacement {
   pageLevel?: boolean;
   /** tile: the control is named after another block (headerControls `namedAfterOther`). */
   other?: boolean;
+  /** tile: the control's declared size in CELLS (from the layout's slot `size`, clamped by the view); absent =
+   *  the view's own default size. */
+  size?: { w: number; h: number };
+  /** The position is the page template's column, not a device `positionExact` (M4b): it anchors, but it is not
+   *  evidence of a positioned page on its own (Controllers > Tempo/Pitch). */
+  fromCol?: true;
+}
+
+/**
+ * A control's DECLARED size in cells (M4a `size`, in device slots): slots × `SLOT`, clamped to the view's
+ * own min/max, and never under 2 cells tall for a graph / meter (a served `h: 1` on a visual would make a
+ * one-line plot). Undefined when the control declares nothing — the caller then uses the view default.
+ */
+export function declaredCells(ctl: Pick<LayoutControl, 'size'>, view: BeView, minH = 0): { w: number; h: number } | undefined {
+  const s = ctl.size;
+  if (!s || !(s.w >= 1) || !(s.h >= 1)) return undefined;
+  const spec = legacySpec(view); // FROZEN pre-WP10 minimums: a legacy board must keep its stored shape
+  const w = clamp(Math.round(s.w) * SLOT, spec.minW, Math.min(spec.maxW, MAXC));
+  const tallVisual = view === 'graph' || view === 'meter';
+  const h = clamp(Math.round(s.h) * SLOT, spec.minH, spec.maxH);
+  return { w, h: Math.max(tallVisual ? 2 : 0, minH, h) };
+}
+
+/** A control's size in cells: its declared size when it has one, else the view's default. */
+export function controlCells(ctl: Pick<LayoutControl, 'size'>, view: BeView, minH = 0): { w: number; h: number } {
+  const spec = legacySpec(view);
+  return declaredCells(ctl, view, minH) ?? { w: Math.min(spec.w, MAXC), h: Math.max(spec.h, minH) };
+}
+
+/** An entry's size in cells: its declared size when it has one, else the view's default. */
+export const entryCells = (e: LayoutEntry): { w: number; h: number } =>
+  e.size ?? { w: Math.min(legacySpec(e.view!).w, MAXC), h: legacySpec(e.view!).h };
+
+/**
+ * Entries with the page template's columns turned into device positions (M4b, F-01): a `col` tile becomes
+ * its column on the page grid, on the device line of its layout row (the row's exact controls, else one
+ * pitch below the row above). Only such synthesized anchors are marked `fromCol`.
+ */
+export function templateEntries(entries: readonly LayoutEntry[], tpl: LayoutPageGrid): LayoutEntry[] {
+  const rows = new Map<number, LayoutEntry[]>();
+  for (const e of entries) rows.set(e.row, [...(rows.get(e.row) ?? []), e]);
+  const line = new Map<number, number>();
+  let next = tpl.y;
+  for (const row of [...rows.keys()].sort((a, b) => a - b)) {
+    const exact = rows.get(row)!.filter((e) => e.exact);
+    const y = exact.length ? Math.min(...exact.map((e) => e.exact!.y)) : next;
+    line.set(row, y + 1); // a pixel below a title line: the controls of the row, not the title itself
+    next = y + tpl.dy;
+  }
+  return entries.map((e) =>
+    e.kind === 'tile' && !e.exact && e.col != null
+      ? { ...e, exact: { x: tpl.x + e.col * tpl.dx, y: line.get(e.row) ?? tpl.y }, fromCol: true as const }
+      : e
+  );
 }
 
 /** One row of a page as it is laid out: a layout row, or the page-level controls as a row of their own. */
@@ -248,7 +308,9 @@ export function pageEntries(
   rows: readonly PlacedRow[] | undefined,
   byKey: ReadonlyMap<string, BeCtl>,
   owner: LayoutOwner = {},
-  skip: ReadonlySet<string> = NONE
+  skip: ReadonlySet<string> = NONE,
+  /** A control the open block's current values hide (F-03): it leaves no slot, like `skip`. */
+  drop?: (ctl: LayoutControl) => boolean
 ): LayoutEntry[] {
   const out: LayoutEntry[] = [];
   const seen = new Set<string>();
@@ -268,6 +330,11 @@ export function pageEntries(
         out.push({ ...base, kind: 'sep' });
         continue;
       }
+      if (drop?.(ctl)) {
+        // A condition-hidden control is GONE, not a gap: its neighbours close up around it.
+        out.push({ ...base, kind: 'gone' });
+        continue;
+      }
       const r = resolveControl(ctl, byKey, owner);
       const cat = r === 'gap' ? undefined : byKey.get(r.key);
       if (r !== 'gap' && skip.has(r.key)) {
@@ -280,7 +347,7 @@ export function pageEntries(
       }
       seen.add(r.key);
       const view: BeView = isBeView(r.view) && cat.views.includes(r.view) ? r.view : cat.view;
-      out.push({ ...base, kind: 'tile', key: r.key, view, ...(namedAfterOther(ctl.paramName, owner.family) ? { other: true } : {}) });
+      out.push({ ...base, kind: 'tile', key: r.key, view, size: declaredCells(ctl, view, cat.minH), ...(namedAfterOther(ctl.paramName, owner.family) ? { other: true } : {}) });
     }
   });
   return out;
@@ -289,7 +356,7 @@ export function pageEntries(
 // ── pitch ────────────────────────────────────────────────────────────────────────────────────────
 
 /** Views the size of one knob slot or smaller; they set the grid (larger views are placed after them). */
-export const isStandardView = (v: BeView): boolean => BE_SPEC[v].w <= SLOT && BE_SPEC[v].h <= SLOT;
+export const isStandardView = (v: BeView): boolean => legacySpec(v).w <= SLOT && legacySpec(v).h <= SLOT;
 
 /** The horizontal run a device slot has: from its exact x to the next exact control on the same line (to the
  *  page's right edge when there is none), in cells. Never under one knob slot. */
@@ -306,6 +373,43 @@ export function slotSpanCells(exactX: number, lineXs: readonly number[], pitchX:
 export function seedLargeWidth(x: number, w: number, minW: number, slotCells: number, maxC = MAXC): number {
   const page = Math.max(minW, maxC - Math.min(Math.max(0, x), Math.max(0, maxC - minW)));
   return Math.max(minW, Math.min(w, slotCells, page, maxC));
+}
+
+/** One device line beside a large view's slot: its left edge (px), its width (cells) and its top (px). */
+export interface SlotLine {
+  x: number;
+  w: number;
+  y: number;
+}
+
+/** Cells → pixels on the page's horizontal grid. */
+const spanPx = (cells: number, pitchX: number): number => (cells / SLOT) * pitchX;
+
+/** The vertical run a device slot has: from its exact y down to the next device line below it, in cells.
+ *  Only lines whose x range overlaps the slot's own (`slotX`, `slotW` cells) cap it (WP9): a knob far off to
+ *  the right no longer flattens a wide graph. Never under `minH`. */
+export function slotSpanHeight(exactY: number, lines: readonly SlotLine[], pitchX: number, pitchY: number, minH: number, slotX: number, slotW: number): number {
+  const slotRight = slotX + spanPx(slotW, pitchX);
+  const next = lines.reduce((m, line) => {
+    const overlaps = line.x < slotRight && line.x + spanPx(line.w, pitchX) > slotX;
+    return overlaps && line.y > exactY + 1 && line.y < m ? line.y : m;
+  }, Infinity);
+  if (!Number.isFinite(next) || !(pitchY > 0)) return Infinity;
+  return Math.max(minH, Math.round(((next - exactY) / pitchY) * SLOT));
+}
+
+/** The vertical run as versions before WP9 measured it: ANY device line below caps the height, whether or
+ *  not it overlaps the slot. Only to recognise an untouched stored Default board (`legacyPreWp9`). */
+export function slotSpanHeightAnyLine(exactY: number, lineYs: readonly number[], pitchY: number, minH: number): number {
+  const next = lineYs.reduce((m, y) => (y > exactY + 1 && y < m ? y : m), Infinity);
+  if (!Number.isFinite(next) || !(pitchY > 0)) return Infinity;
+  return Math.max(minH, Math.round(((next - exactY) / pitchY) * SLOT));
+}
+
+/** A large view's SEED height (the vertical counterpart of `seedLargeWidth`): its declared/default height,
+ *  narrowed to the rows its device slot actually has, so a graph no longer blocks the rows under it (F-12). */
+export function seedLargeHeight(h: number, minH: number, slotCells: number): number {
+  return Math.max(minH, Math.min(h, slotCells));
 }
 
 /** For every point: the distance to its nearest neighbour further along `axis` within `tol` pixels on the
@@ -408,11 +512,18 @@ export interface MeasuredPitch {
 /** Measure one page's pixel slot from its exact controls. */
 export function measurePitch(samples: readonly PitchSample[]): MeasuredPitch {
   const d = horizontalDistances(samples);
-  const x = preferFinerSlot(recurringDistance(d.knobX), recurringDistance(d.stdX));
-  const xLoose = d.knobX.length ? median(d.knobX) : d.stdX.length ? median(d.stdX) : null;
+  const knob = recurringDistance(d.knobX);
+  let x = preferFinerSlot(knob, recurringDistance(d.stdX));
+  // F-11: a slot under MIN_SLOT_PX is only credible when a knob-backed distance backs it (small square
+  // buttons sit that close); otherwise it is no slot at all and the layout pitch is used.
+  if (x != null && x < MIN_SLOT_PX && knob == null) x = null;
+  const xLoose = plausible(d.knobX.length ? median(d.knobX) : d.stdX.length ? median(d.stdX) : null);
   const y = x != null ? recurringDistance(verticalDistances(samples, x)) : null;
   return { x, y, xLoose };
 }
+
+/** The measured fallback: a slot below `MIN_SLOT_PX` is not a plausible device slot (F-11). */
+const plausible = (px: number | null | undefined): number | null => (px != null && px >= MIN_SLOT_PX ? px : null);
 
 /** The layout-wide slot: every page's neighbour distances pooled. It only counts when at least three
  *  distances from at least two pages back it (one page's odd spacing — two cab sections side by side —
@@ -460,10 +571,16 @@ export interface PlacePageOptions {
   pageIndex: number;
   /** The layout-wide pixel slot, where one could be measured. */
   layoutPitch?: { x: number | null; y: number | null } | null;
+  /** The page's OWN template grid (the served `PageLayout`, M4a): its pitch WINS over the measurement, and a
+   *  `col` becomes an anchor (`slot = row`-based x). */
+  template?: LayoutPageGrid | null;
   titles?: TitleMode;
   sections?: SectionMode;
   /** false: lay the page out by rows even when it has exact positions. */
   positions?: boolean;
+  /** Measure a large view's height as versions before WP9 did (any device line below, not only overlapping
+   *  ones) — recognition of an untouched stored Default (`legacyPreWp9`). */
+  legacySlotSpanHeight?: boolean;
 }
 
 export interface PagePlacement {
@@ -476,22 +593,26 @@ export interface PagePlacement {
 export const itemId = (pageIndex: number, key: string): string => `w${pageIndex}.${key}`;
 const dividerId = (pageIndex: number, n: number): string => `w${pageIndex}.div${n}`;
 
-const sizeOf = (view: BeView): { w: number; h: number } => ({ w: Math.min(BE_SPEC[view].w, MAXC), h: BE_SPEC[view].h });
+const sizeOf = (view: BeView): { w: number; h: number } => ({ w: Math.min(legacySpec(view).w, MAXC), h: legacySpec(view).h });
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 
 /** "parameters" → "Parameters". */
 export const sectionTitle = (s: string): string => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
-/** A page is positioned when at least two of its controls are exact and they are at least half of them. */
-export function isPositionedPage(entries: readonly LayoutEntry[]): boolean {
+/** A page is positioned when at least two of its controls are exact and they are at least half of them.
+ *  With the page's template (`PageLayout`) a `col` is a device position too: it counts as an anchor, so a
+ *  mixed exact + col page (Delay > EQ) takes the positioned path. The two exact anchors stay required —
+ *  a page of columns only has no device line to anchor against (Controllers > Tempo/Pitch). */
+export function isPositionedPage(entries: readonly LayoutEntry[], template?: LayoutPageGrid | null): boolean {
   const tiles = entries.filter((e) => e.kind === 'tile');
-  const exact = tiles.filter((e) => e.exact).length;
-  return exact >= 2 && exact * 2 >= tiles.length;
+  const exact = tiles.filter((e) => e.exact && !e.fromCol).length;
+  const anchored = template ? tiles.filter((e) => e.exact || e.col != null).length : tiles.filter((e) => e.exact).length;
+  return exact >= 2 && anchored >= 2 && anchored * 2 >= tiles.length;
 }
 
 /** Lay out one page (positions when the page has them and they pass the safety net, else rows). */
 export function layoutPage(entries: readonly LayoutEntry[], opts: PlacePageOptions): PagePlacement {
-  if (opts.positions !== false && isPositionedPage(entries)) {
+  if (opts.positions !== false && isPositionedPage(entries, opts.template)) {
     const items = new PagePlacer(entries, opts).positioned();
     if (items) return { items, positioned: true };
   }
@@ -503,7 +624,7 @@ export function placeLayoutPage(entries: readonly LayoutEntry[], opts: PlacePage
   return layoutPage(entries, opts).items;
 }
 
-export type PageMode = 'positioned' | 'positioned-compact' | 'positioned-plain' | 'rows' | 'rows-compact' | 'rows-plain' | 'rows-only' | 'compact';
+export type PageMode = 'positioned' | 'positioned-compact' | 'positioned-plain' | 'rows' | 'rows-compact' | 'rows-plain' | 'rows-only' | 'compact' | 'recipe';
 
 /** Lay out one page within a height budget (in cells): the first of these that fits — with positions
  *  (titles may insert lines, section dividers on lines of their own), then without inserted title lines,
@@ -516,7 +637,7 @@ export function fitLayoutPage(
   rowsOnly: () => BeItem[]
 ): { items: BeItem[]; mode: PageMode } {
   const height = (items: readonly BeItem[]): number => (items.length ? bbox(items).R : 0);
-  if (opts.positions !== false && isPositionedPage(entries)) {
+  if (opts.positions !== false && isPositionedPage(entries, opts.template)) {
     const steps: [PageMode, Partial<PlacePageOptions>][] = [
       ['positioned', { titles: 'insert', sections: 'line' }],
       ['positioned-compact', { titles: 'free', sections: 'line' }],
@@ -557,14 +678,14 @@ export function compactLayoutPage(
     const result = layoutPage(list, compactOptions).items;
     if (within(result) && result.length) return result;
 
-    const spanning = list.filter((e) => e.kind === 'tile' && sizeOf(e.view!).h > SLOT);
+    const spanning = list.filter((e) => e.kind === 'tile' && entryCells(e).h > SLOT);
     if (!spanning.length) return null;
     const spanSet = new Set(spanning);
     const base = layoutPage(list.filter((e) => !spanSet.has(e)), compactOptions).items;
     if (!within(base)) return null;
 
-    for (const e of spanning.sort((a, b) => sizeOf(b.view!).w - sizeOf(a.view!).w)) {
-      const { w, h } = sizeOf(e.view!);
+    for (const e of spanning.sort((a, b) => entryCells(b).w - entryCells(a).w)) {
+      const { w, h } = entryCells(e);
       const old = original.find((it): it is BeControl => isControl(it) && it.key === e.key);
       // Keep the source column where possible. Place wider visuals first so a narrow meter can
       // take one of the remaining gaps rather than blocking a full-width visual.
@@ -629,16 +750,16 @@ function compactGroup(entries: readonly LayoutEntry[], width: number, pageIndex:
   if (!tiles.length || entries.some((e) => e.kind === 'label')) return null;
   const items: BeControl[] = [];
   let shortWidth = width;
-  for (const e of tiles.filter((e) => sizeOf(e.view!).h > SLOT)) {
-    const { w, h } = sizeOf(e.view!);
+  for (const e of tiles.filter((e) => entryCells(e).h > SLOT)) {
+    const { w, h } = entryCells(e);
     shortWidth -= w;
     if (shortWidth < 0 || h > 2 * SLOT) return null;
     items.push({ id: itemId(pageIndex, e.key!), key: e.key!, view: e.view!, x: shortWidth, y: 0, w, h, row: 0 });
   }
   let x = 0;
   let row = 0;
-  for (const e of tiles.filter((e) => sizeOf(e.view!).h <= SLOT)) {
-    const { w, h } = sizeOf(e.view!);
+  for (const e of tiles.filter((e) => entryCells(e).h <= SLOT)) {
+    const { w, h } = entryCells(e);
     if (w > shortWidth) return null;
     if (x + w > shortWidth) {
       x = 0;
@@ -749,8 +870,13 @@ class PagePlacer {
     private readonly entries: readonly LayoutEntry[],
     private readonly opts: PlacePageOptions
   ) {
+    const tpl = opts.template ?? null;
     const lp = opts.layoutPitch ?? null;
-    this.flowPitch = { x: lp?.x ?? DEFAULT_PITCH_PX.x, y: lp?.y ?? verticalSlot(lp?.x ?? DEFAULT_PITCH_PX.x, lp) };
+    // The page's own template pitch wins over the layout-wide measurement (F-01): rows are nudged on the
+    // page's grid, not on an inferred one.
+    this.flowPitch = tpl
+      ? { x: tpl.dx, y: tpl.dy }
+      : { x: lp?.x ?? DEFAULT_PITCH_PX.x, y: lp?.y ?? verticalSlot(lp?.x ?? DEFAULT_PITCH_PX.x, lp) };
     this.titles = opts.titles ?? 'insert';
     this.sections = opts.sections ?? 'line';
   }
@@ -769,7 +895,7 @@ class PagePlacer {
   }
   /** At (x,y) when free, else at the nearest free spot. */
   private putNear(e: LayoutEntry, x: number, y: number, row: number): BeControl {
-    const { w, h } = sizeOf(e.view!);
+    const { w, h } = entryCells(e);
     const sx = clamp(x, 0, MAXC - w);
     const sy = clamp(y, 0, MAX_ROWS - h);
     const at = fits(this.placed, sx, sy, w, h) ? { x: sx, y: sy } : findNear(this.placed, w, h, sx, sy);
@@ -790,11 +916,11 @@ class PagePlacer {
   private finish(): BeItem[] {
     this.closeIndent();
     if (this.sectionDividers.length) {
-      const C = clamp(bbox(this.placed.filter(isControl)).C, BE_SPEC.hdiv.minW, MAXC);
+      const C = clamp(bbox(this.placed.filter(isControl)).C, legacySpec('hdiv').minW, MAXC);
       for (const d of this.sectionDividers) {
         const others = this.placed.filter((it) => it !== d);
         let w = C;
-        while (w > BE_SPEC.hdiv.minW && !fits(others, d.x, d.y, w, 1)) w--;
+        while (w > legacySpec('hdiv').minW && !fits(others, d.x, d.y, w, 1)) w--;
         d.w = w;
       }
     }
@@ -837,7 +963,7 @@ class PagePlacer {
   private sectionBreak(section: string): void {
     const label = sectionTitle(section);
     if (this.sections === 'gap') {
-      const C = clamp(bbox(this.placed.filter(isControl)).C, BE_SPEC.hdiv.minW, MAXC);
+      const C = clamp(bbox(this.placed.filter(isControl)).C, legacySpec('hdiv').minW, MAXC);
       if (this.line > 0 && fits(this.placed, 0, this.line - 1, C, 1)) {
         const d = this.newDivider('hdiv', { x: 0, y: this.line - 1, w: C, h: 1 }, label);
         this.placed.push(d);
@@ -889,7 +1015,7 @@ class PagePlacer {
         continue;
       }
       for (const t of titles) t.next ??= e;
-      const { w } = sizeOf(e.view!);
+      const { w } = entryCells(e);
       const x = e.col != null ? e.col * SLOT : cursor;
       const dx = nudge(e.dx, this.flowPitch.x);
       const dy = nudge(e.dy, this.flowPitch.y);
@@ -904,7 +1030,7 @@ class PagePlacer {
     let shift = 0;
     let subH = 1;
     const targets = plan.map((p) => {
-      const { w, h } = sizeOf(p.e.view!);
+      const { w, h } = entryCells(p.e);
       let x = p.x - shift;
       if (x + p.dx + w > MAXC && x > 0) {
         sub += subH;
@@ -961,7 +1087,7 @@ class PagePlacer {
     at.forEach((t, i) => {
       const cap = at[i + 1]?.x ?? MAXC;
       const w = titleWidth(t.x, under, cap);
-      if (w < BE_SPEC.hdiv.minW) return;
+      if (w < legacySpec('hdiv').minW) return;
       const r = { x: clamp(t.x, 0, MAXC - w), y, w, h: 1 };
       if (fits(this.placed, r.x, r.y, r.w, r.h)) this.placed.push(this.newDivider('hdiv', r, t.text));
     });
@@ -973,7 +1099,7 @@ class PagePlacer {
     let sub = y;
     let subH = h0;
     for (const e of list) {
-      const { w } = sizeOf(e.view!);
+      const { w } = entryCells(e);
       if (x + w > MAXC) {
         sub += subH;
         subH = 1;
@@ -993,13 +1119,21 @@ class PagePlacer {
   /** The page with its device positions (see the header), or null when the safety net turns it down. */
   positioned(): BeItem[] | null {
     const lp = this.opts.layoutPitch ?? null;
+    const tpl = this.opts.template ?? null;
     const exactTiles = this.entries.filter((e) => e.kind === 'tile' && e.exact);
     if (exactTiles.length < 2) return null;
     const section = exactTiles[0]!.section;
     const cands = exactTiles.filter((e) => e.section === section);
-    const own = measurePitch(pitchSamples(cands));
-    const px = own.x ?? lp?.x ?? own.xLoose ?? DEFAULT_PITCH_PX.x;
-    const py = own.y ?? verticalSlot(px, lp);
+    // The page template names the grid (origin + pitch) and wins over the measurement (F-01); without one
+    // the exact controls set it, as before.
+    const samples = cands.filter((e) => !e.fromCol);
+    const own = measurePitch(pitchSamples(samples));
+    // F-01: the page template's horizontal pitch and origin are authoritative (the editor's column grid);
+    // vertically the page's own recurring line distance is used first — the template's `dy` is the KNOB
+    // row pitch, and pages that pack sub-rows at a finer distance (Cab > Align, Speaker) collide on it.
+    const px = tpl?.dx ?? own.x ?? lp?.x ?? own.xLoose ?? DEFAULT_PITCH_PX.x;
+    const py = own.y ?? tpl?.dy ?? verticalSlot(px, lp);
+    const ox = tpl?.x ?? Math.min(...samples.map((e) => e.exact!.x));
 
     // alternates: an anchor (nearly) on an earlier one — within half a slot, but never as far as two
     // controls the device shows side by side (square buttons, mini sliders sit 36–40 px apart)
@@ -1011,25 +1145,41 @@ class PagePlacer {
     const stdCount = kept.filter((e) => isStandardView(e.view!)).length;
     if (kept.length < 2 || !stdCount) return null;
 
-    // anchors in cells, wrapped by slot when wider than the page
-    const ox = Math.min(...kept.map((e) => e.exact!.x));
-    const oy = Math.min(...kept.map((e) => e.exact!.y));
-    const anchors: Anchor[] = kept.map((e) => {
+    // The template names the vertical origin too; without one the page's first exact line is it (as before).
+    const oy = tpl?.y ?? Math.min(...kept.map((e) => e.exact!.y));
+
+    // anchors in cells on the page's grid, wrapped by slot when wider than the page
+    const raw: Anchor[] = kept.map((e) => {
       const view = e.view!;
-      const { w, h } = sizeOf(view);
-      const x = Math.max(0, Math.round(((e.exact!.x - ox) / px) * SLOT));
-      const y = clamp(Math.round(((e.exact!.y - oy) / py) * SLOT), 0, MAX_ROWS - h);
-      // A graph / EQ / meter / waveform is seeded within its stamped slot's own run and the page's width,
-      // so a wide visual never has to be pushed left or grow over the controls beside it.
-      const lineXs = kept.filter((k) => Math.abs(k.exact!.y - e.exact!.y) <= LINE_TOL_PX).map((k) => k.exact!.x);
-      const width = isStandardView(view) ? w : seedLargeWidth(x, w, BE_SPEC[view].minW, slotSpanCells(e.exact!.x, lineXs, px));
-      return { e, w: width, h, x, y };
+      const base = entryCells(e);
+      const x = Math.round(((e.exact!.x - ox) / px) * SLOT);
+      const y = clamp(Math.round(((e.exact!.y - oy) / py) * SLOT), 0, MAX_ROWS - base.h);
+      let { w, h } = base;
+      if (!isStandardView(view)) {
+        // A graph / EQ / meter / waveform is seeded within its stamped slot's own run and the page's width,
+        // so a wide visual never has to be pushed left, grow over the controls beside it, or block the rows
+        // under it.
+        const lineXs = kept.filter((k) => Math.abs(k.exact!.y - e.exact!.y) <= LINE_TOL_PX).map((k) => k.exact!.x);
+        const others = kept.filter((k) => k !== e);
+        w = seedLargeWidth(Math.max(0, x), w, legacySpec(view).minW, slotSpanCells(e.exact!.x, lineXs, px));
+        const lines: SlotLine[] = others.map((k) => ({ x: k.exact!.x, w: entryCells(k).w, y: k.exact!.y }));
+        const capped = this.opts.legacySlotSpanHeight
+          ? slotSpanHeightAnyLine(e.exact!.y, others.map((k) => k.exact!.y), py, legacySpec(view).minH)
+          : slotSpanHeight(e.exact!.y, lines, px, py, legacySpec(view).minH, e.exact!.x, w);
+        h = seedLargeHeight(h, legacySpec(view).minH, capped);
+      }
+      return { e, w, h, x, y: clamp(y, 0, MAX_ROWS - h) };
     });
-    wrapAnchors(anchors, readingOrder);
-    for (const a of anchors) {
+    // F-13: a page-level control left of the grid origin opens a leading gutter (at most two slots); every
+    // anchor moves right by it instead of the control wrapping to a line below.
+    const gutter = clamp(-Math.min(0, ...raw.map((a) => a.x)), 0, 2 * SLOT);
+    if (gutter) for (const a of raw) a.x += gutter;
+    wrapAnchors(raw, readingOrder);
+    for (const a of raw) {
       a.x = clamp(a.x, 0, MAXC - a.w);
       a.y = clamp(a.y, 0, MAX_ROWS - a.h);
     }
+    const anchors = raw;
     const at = new Map<LayoutEntry, BeControl>();
 
     // standard-size controls at their anchors (reading order); too many blocked → rows
@@ -1074,7 +1224,7 @@ class PagePlacer {
   /** A larger view from (x0, anchor line): rightwards on its line, then the following lines (from its
    *  anchor column, then from the left); at every spot height is given up first, then width. */
   private putLarge(a: Anchor, x0: number): BeControl {
-    const spec = BE_SPEC[a.e.view!];
+    const spec = legacySpec(a.e.view!);
     const last = Math.max(bbox(this.placed).R, a.y) + 1;
     for (let y = a.y; y <= last; y++) {
       const xs: number[] = [];
@@ -1138,7 +1288,7 @@ class PagePlacer {
       const onTop = cells.filter((c) => c.y === top);
       const x = Math.min(...onTop.map((c) => c.x));
       const w = titleWidth(x, onTop, MAXC);
-      if (w < BE_SPEC.hdiv.minW) continue;
+      if (w < legacySpec('hdiv').minW) continue;
       if (top > 0 && fits(this.placed, x, top - 1, w, 1)) {
         this.placed.push(this.newDivider('hdiv', { x, y: top - 1, w, h: 1 }, t.text));
         continue;
@@ -1179,7 +1329,7 @@ class PagePlacer {
         const x = L.x + L.w;
         const strip = this.placed.filter((c): c is BeControl => isControl(c) && c.y >= L.y && c.x < R.x + R.w && c.x + c.w > L.x);
         const bottom = Math.max(L.y + Math.max(L.h, R.h), ...strip.map((c) => c.y + c.h));
-        const spec = BE_SPEC.vdiv;
+        const spec = legacySpec('vdiv');
         let r: BeRect | null = null;
         for (let h = clamp(bottom - L.y, spec.minH, spec.maxH); h >= spec.minH && !r; h--) {
           if (fits([...this.placed, ...planned.map((p, i) => ({ ...p, id: `p${i}` }))], x, L.y, 1, h)) r = { x, y: L.y, w: 1, h };
@@ -1203,6 +1353,6 @@ function titleWidth(x: number, under: readonly BeRect[], cap: number): number {
     if (c.x > end) break;
     end = Math.max(end, c.x + c.w);
   }
-  if (end === x) end = x + BE_SPEC.hdiv.w;
-  return clamp(Math.min(end, cap) - x, 0, MAXC - Math.min(x, MAXC - BE_SPEC.hdiv.minW));
+  if (end === x) end = x + legacySpec('hdiv').w;
+  return clamp(Math.min(end, cap) - x, 0, MAXC - Math.min(x, MAXC - legacySpec('hdiv').minW));
 }

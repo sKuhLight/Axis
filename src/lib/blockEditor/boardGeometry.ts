@@ -33,6 +33,8 @@ export const PAD_X = 14;
 export const PAD_Y = 16;
 /** Two rows of standard two-cell controls. */
 export const PAGE_REFERENCE_ROWS = 4;
+/** Page width of the reference scale (one full page). */
+export const PAGE_REFERENCE_COLS = MAXC;
 /** Height of a page's section heading in the side navigation. */
 export const SEC_HEAD = 28;
 /** Narrowest editor that may use the side navigation; below it the top navigation is forced. */
@@ -62,13 +64,28 @@ export function fitBoardCell(density: BeDensity, widthFit: number, heightFit = I
   return Math.max(cmin, Math.min(cmax, Math.floor(Math.min(widthFit, heightFit) * scale)));
 }
 
-export function referenceHeightCell(height: number, gap: number): number {
-  return (height - (PAGE_REFERENCE_ROWS - 1) * gap) / PAGE_REFERENCE_ROWS;
+/** Cell height fitted to the reference rows: the height budget shared by `rows` rows (default: the
+ *  two-row reference of a standard page). */
+export function referenceHeightCell(height: number, gap: number, rows = PAGE_REFERENCE_ROWS): number {
+  const n = Math.max(1, Math.round(rows));
+  return (height - (n - 1) * gap) / n;
 }
 
-export function minimumBoardHeight(density: BeDensity, nav: BeNav): number {
+/** Smallest container height that still fits the reference rows at the smallest cell. */
+export function minimumBoardHeight(density: BeDensity, nav: BeNav, rows = PAGE_REFERENCE_ROWS): number {
   const { cmin, gap } = DENSITY[density];
-  return PAGE_REFERENCE_ROWS * cmin + (PAGE_REFERENCE_ROWS - 1) * gap + 2 * PAD_Y + (nav === 'side' ? SEC_HEAD : 0);
+  const n = Math.max(1, Math.round(rows));
+  return n * cmin + (n - 1) * gap + 2 * PAD_Y + (nav === 'side' ? SEC_HEAD : 0);
+}
+
+/** Minimum height of the editor's panel / docked region: always the LEGACY reference rows
+ *  (PAGE_REFERENCE_ROWS), on the source path too, plus the editor's own chrome and the container's
+ *  overhead. The source board's tallest served page (its rows, passed to `layoutForPage` as
+ *  `referenceRows`) is a FIT input only: counted as a floor it raised the panel to a multiple of the
+ *  legacy minimum (six rows already: FM3 AMP capture; taller pages more), so it could not be dragged
+ *  smaller (WP10 F2). Below the fitted height the board scrolls vertically, like a tall legacy page. */
+export function minimumPanelHeight(density: BeDensity, nav: BeNav, chrome = 0, overhead = 0): number {
+  return minimumBoardHeight(density, nav, PAGE_REFERENCE_ROWS) + Math.max(0, chrome) + Math.max(0, overhead);
 }
 
 export interface PageLayoutInput {
@@ -85,6 +102,11 @@ export interface PageLayoutInput {
   spareRows?: number;
   /** Cell already fitted to the combined page and Fixed width. */
   sharedCell?: number;
+  /** Rows of the reference height budget (default: a standard two-row page, PAGE_REFERENCE_ROWS). The
+   *  source board passes the tallest served page's rows, so every page keeps one cell size. */
+  referenceRows?: number;
+  /** Columns of the reference width budget (default: one full page, MAXC). */
+  referenceCols?: number;
   /** Phone layout (device class `phone`, never while arranging): the page re-wrapped to PHONE_COLS cells,
    *  the cell from the width alone. */
   phone?: boolean;
@@ -134,8 +156,9 @@ export function layoutForPage(input: PageLayoutInput, list: readonly BeItem[]): 
   }
   const bb = bbox(list);
   const strip = input.nav === 'top';
-  const ref = (A.Wa - (MAXC - 1) * g) / MAXC;
-  const c = input.editMode && input.frozenCell ? input.frozenCell : input.sharedCell ?? fitBoardCell(input.density, ref, referenceHeightCell(A.Ha, g));
+  const refCols = Math.max(1, Math.round(input.referenceCols ?? PAGE_REFERENCE_COLS));
+  const ref = (A.Wa - (refCols - 1) * g) / refCols;
+  const c = input.editMode && input.frozenCell ? input.frozenCell : input.sharedCell ?? fitBoardCell(input.density, ref, referenceHeightCell(A.Ha, g, input.referenceRows));
   let reflow = false;
   let pos: Record<string, BeRect> | undefined;
   if (!input.editMode && !strip && bb.C * (c + g) - g > A.Wa) reflow = true;

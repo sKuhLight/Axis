@@ -8,9 +8,11 @@
   import { untrack } from 'svelte';
   import type { BlockVisual } from '../types';
   import { getBeHost } from './beHost';
+  import BeDynaCab from './BeDynaCab.svelte';
   import {
     gainReductionDb,
     GR_FALLBACK_MIN_DB,
+    graphGrStrip,
     graphPlot,
     grPeak,
     grPeakShown,
@@ -23,7 +25,7 @@
     type GrPeak
   } from './visuals/graphModel';
 
-  let { visual, itemId, pxW, pxH, edit = false }: { visual: BlockVisual; itemId: string; pxW: number; pxH: number; edit?: boolean } = $props();
+  let { visual, itemId, pxW, pxH, cellsW = 0, edit = false }: { visual: BlockVisual; itemId: string; pxW: number; pxH: number; /** Tile width in cells (the GR bar only at >= 12). */ cellsW?: number; edit?: boolean } = $props();
 
   const host = getBeHost();
   const uid = $props.id();
@@ -31,10 +33,33 @@
   let onScreen = $state(false);
 
   const plot = $derived(
-    graphPlot(visual, { knob: host.knob, enm: host.enm, typeName: host.typeName, bpm: host.bpm, hasTempo: host.hasTempo })
+    graphPlot(visual, {
+      knob: host.knob,
+      enm: host.enm,
+      typeName: host.typeName,
+      bpm: host.bpm,
+      hasTempo: host.hasTempo,
+      // the surface's served traces (cab Align): a signal read inside the derived, never a network read here
+      curve: (slot) => host.curve?.(visual, slot) ?? null,
+      zoom: host.zoomRaw?.() ?? null
+    })
   );
+  /** Named traces (the Align graph's slot 1 / slot 2) drawn as a legend above the plot. */
+  const legends = $derived(plot.series.filter((s) => !!s.label));
   const small = $derived(pxH < 120 || pxW < 170);
+  /** The gain-reduction bar earns its width only on a wide tile; narrower tiles get a 3 px strip. */
+  const wideGr = $derived(!graphGrStrip(cellsW));
   const tooltip = $derived([visual.title, ...plot.notes].join('\n'));
+  /** V2: the description line is one row of 10 px mono text. It is cut to the tile's inner width (a `flex: none`
+   *  row used to spill across the page under the tile) and hidden entirely when the tile is too short. */
+  const captionMax = $derived(Math.max(0, Math.floor((pxW - 16) / 6.2)));
+  const captionText = $derived(
+    !plot.caption || pxH < 56 || captionMax < 2
+      ? ''
+      : plot.caption.length <= captionMax
+        ? plot.caption
+        : `${plot.caption.slice(0, captionMax - 1)}…`
+  );
 
   // ── LFO playhead: registered with the shared clock while it can move and is on screen ──
   const moving = $derived(!!plot.playhead && host.animate && onScreen && !edit);
@@ -57,6 +82,14 @@
     });
     io.observe(el);
     return () => io.disconnect();
+  });
+
+  // The cab Align graph's traces are fetched BY THE SURFACE while this tile is on screen (cap
+  // `graphCurves`); the subscription is what sets and clears the request, never a render-time read.
+  $effect(() => {
+    const el = root;
+    if (visual.kind !== 'cabAlign' || !el || !host.observeGraphCurves) return;
+    return host.observeGraphCurves(el, visual);
   });
 
   const monitors = $derived(host.mons);
@@ -86,6 +119,9 @@
   const toneClass = (t: GraphTone) => `t-${t}`;
 </script>
 
+{#if visual.kind === 'dynaCab'}
+  <BeDynaCab {visual} edit={edit} />
+{:else}
 <div
   bind:this={root}
   class="be-graph"
@@ -99,10 +135,6 @@
   data-be-graph-kind={visual.kind}
   data-be-playhead={moving ? 'on' : 'off'}
 >
-  <div class="be-gtitle">
-    <span class="be-gname">{visual.title}</span>
-    {#if plot.badge}<span class="be-gbadge" data-be-graph-badge>{plot.badge}</span>{/if}
-  </div>
   <div class="be-gplot">
     <svg class="be-gsvg" viewBox="0 0 {VB_W} {VB_H}" preserveAspectRatio="none" aria-hidden="true">
       {#if !small}
@@ -122,19 +154,34 @@
       {#each plot.yTicks as t (t.pos)}<span class="be-gtick y" style:top={pctY(t.pos)}>{t.label}</span>{/each}
     {/if}
     {#each plot.vlines.filter((l) => l.label) as l, i (i)}<span class="be-gmark {toneClass(l.tone)}" style:left={pctX(l.x)}>{l.label}</span>{/each}
+    {#each legends as s, i (i)}<span class="be-glegend {toneClass(s.tone)}" style:top="{4 + i * 11}px" data-be-graph-legend>{s.label}</span>{/each}
     {#if plot.empty}<div class="be-gempty">{plot.empty}</div>{/if}
     {#if dot}<span class="be-gdot" data-be-graph-dot style:left={pctX(dot.x)} style:top={pctY(dot.y)}></span>{/if}
     {#if plot.gr && grDb != null}
-      <div class="be-ggr" data-be-graph-gr title="Live gain reduction">
-        <div class="be-ggrfill" style:height="{Math.round((grDb / grScale) * 100)}%"></div>
-        {#if peakDb != null && peakDb > 0}<div class="be-ggrpeak" style:top="{Math.round((peakDb / grScale) * 100)}%"></div>{/if}
-        <span class="be-ggrtxt">−{grDb.toFixed(1)}</span>
+      <div class="be-ggr" class:strip={!wideGr} data-be-graph-gr title="Live gain reduction">
+        <div
+          class="be-ggrfill"
+          style:height="{wideGr ? Math.round((grDb / grScale) * 100) : 100}%"
+          style:width={wideGr ? undefined : `${Math.round((grDb / grScale) * 100)}%`}
+        ></div>
+        {#if wideGr && peakDb != null && peakDb > 0}<div class="be-ggrpeak" style:top="{Math.round((peakDb / grScale) * 100)}%"></div>{/if}
+        {#if wideGr}<span class="be-ggrtxt">−{grDb.toFixed(1)}</span>{/if}
       </div>
     {/if}
   </div>
-  {#if !small || !plot.empty}<div class="be-gcap" data-be-graph-caption>{plot.caption}</div>{/if}
+  <!-- the graph name sits BELOW the plot on the parameter label's slot; the caption/value line and the badge follow -->
+  <div class="be-gfoot" data-be-graph-foot>
+    <div class="be-gname" data-be-graph-name>{visual.title}</div>
+    {#if captionText || plot.badge || (!small && !plot.empty)}
+      <div class="be-gcaprow">
+        {#if captionText}<div class="be-gcap" data-be-graph-caption title={plot.caption}>{captionText}</div>{/if}
+        {#if plot.badge}<span class="be-gbadge" data-be-graph-badge>{plot.badge}</span>{/if}
+      </div>
+    {/if}
+  </div>
   {#if description}<span id="{uid}-notes" class="be-gsr" data-be-graph-notes>{description}</span>{/if}
 </div>
+{/if}
 
 <style>
   .be-graph {
@@ -151,21 +198,32 @@
     color: var(--textdim);
     user-select: none;
   }
-  .be-graph.edit .be-gtitle {
-    padding-left: 18px;
-  }
-  .be-gtitle {
+  .be-gfoot {
     flex: none;
     display: flex;
-    align-items: center;
-    gap: 6px;
+    flex-direction: column;
+    gap: 1px;
     min-width: 0;
-    font: 600 11px/1.2 var(--font-ui);
+    max-width: 100%;
+    overflow: hidden;
   }
+  /* same slot/metrics as a parameter label (BeControl .be-lbl): 600 var(--lf)/1.15, centred, ellipsis */
   .be-gname {
+    font: 600 var(--lf, 10px) / 1.15 var(--font-ui);
+    color: var(--textdim);
+    text-align: center;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .be-gcaprow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
   }
   .be-gbadge {
     flex: none;
@@ -266,6 +324,25 @@
   .be-gmark.t-alt {
     color: var(--amber);
   }
+  /* named traces (the Align graph's slot 1 / slot 2): a small stacked legend, top-left */
+  .be-glegend {
+    position: absolute;
+    left: 4px;
+    padding: 0 3px;
+    border-radius: 2px;
+    background: var(--input);
+    font: 700 8px/1 var(--font-mono);
+    letter-spacing: 0.06em;
+    color: var(--textdim);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .be-glegend.t-main {
+    color: var(--accent);
+  }
+  .be-glegend.t-alt {
+    color: var(--amber);
+  }
   .be-gempty {
     position: absolute;
     inset: 0;
@@ -285,6 +362,22 @@
     background: var(--accentbright);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
     pointer-events: none;
+  }
+  .be-ggr.strip {
+    top: auto;
+    right: 4px;
+    bottom: 3px;
+    left: 4px;
+    width: auto;
+    height: 3px;
+    border: 0;
+    border-radius: 2px;
+  }
+  .be-ggr.strip .be-ggrfill {
+    top: auto;
+    bottom: 0;
+    height: 100% !important;
+    border-radius: 2px;
   }
   .be-ggr {
     position: absolute;
@@ -321,7 +414,9 @@
     white-space: nowrap;
   }
   .be-gcap {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
     font: 500 10px/1.2 var(--font-mono);
     color: var(--textfaint);
     white-space: nowrap;
@@ -329,12 +424,15 @@
     text-overflow: ellipsis;
     text-align: center;
   }
-  .be-graph.small .be-gtitle {
-    font-size: 10px;
+  .be-graph.small .be-gname {
+    font-size: max(9px, calc(var(--lf, 10px) - 1px));
   }
-  /* read by assistive tech only (the graph's description) */
+  /* read by assistive tech only (the graph's description). font-size/line-height 0 keeps the text node's
+     layout box at zero size: the description must never measure (or paint) outside the tile. */
   .be-gsr {
     position: absolute;
+    top: 0;
+    left: 0;
     width: 1px;
     height: 1px;
     margin: -1px;
@@ -342,6 +440,8 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+    font-size: 0;
+    line-height: 0;
     border: 0;
   }
 </style>

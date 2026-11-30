@@ -1,3 +1,4 @@
+// LEGACY: frozen; used for previous-seed recognition, degraded pages and old servers. Do not extend.
 // Default Block Editor board (v2, cell units) from the server's device layout.
 //
 // Pages become pages; inside a page the controls take the device editor's positions where the layout
@@ -22,21 +23,23 @@
 // Pure (deviceLayoutBoardV2.test.ts).
 
 import { layoutVariantSig, resolveControl, withoutCrossBlockRefs, type LayoutOwner } from '../deviceLayoutBoard';
-import type { DeviceLayout, LayoutPage } from '../types';
+import type { DeviceLayout, LayoutControl, LayoutPage, ParamScope } from '../types';
 import { PAGE_REFERENCE_ROWS } from './boardGeometry';
-import { bbox, BE_SPEC, findFree, isBeView, MAXC, type BeBoard, type BeControl, type BeItem, type BeView } from './boardModel';
+import { bbox, findFree, isBeView, MAXC, type BeBoard, type BeControl, type BeItem, type BeView } from './boardModel';
+import { legacySpec } from './legacyMinimums';
 import type { BeCtl } from './catalog';
 import { EQ_STYLE_VIEW, eqStyleForVisual } from './eqStyles';
 import { packFixed, pickFixed } from './fixedSeed';
 import { headerKeys, type HeaderBlockState } from './headerControls';
-import { compactLayoutPage, fitLayoutPage, GAP_CELLS, itemId, measureLayoutPitch, pageEntries, pageRows, pitchSamples, rowKeys, type PageMode, type PlacedRow } from './layoutPlacement';
+import { recipeFor, eqPageRecipe, type EqRecipeBand } from './pageRecipes';
+import { compactLayoutPage, controlCells, fitLayoutPage, GAP_CELLS, itemId, layoutPage, measureLayoutPitch, pageEntries, pageRows, pitchSamples, rowKeys, templateEntries, type PageMode, type PlacedRow } from './layoutPlacement';
 
 export { GAP_CELLS, itemId };
 
 /** Lines a page may take for titles and dividers over the tallest page by rows only. */
 export const TITLE_LINES = 2;
 
-const sizeFor = (view: BeView): { w: number; h: number } => ({ w: Math.min(BE_SPEC[view].w, MAXC), h: BE_SPEC[view].h });
+const sizeFor = (c: BeCtl): { w: number; h: number } => ({ w: Math.min(c.w, MAXC), h: c.h });
 
 /** Left→right sweep in catalog order, wrapping to another page if the control would exceed maxR. */
 function packSequential(ctls: readonly BeCtl[], pageIndex: number, maxC: number, maxR: number): BeControl[][] {
@@ -45,7 +48,7 @@ function packSequential(ctls: readonly BeCtl[], pageIndex: number, maxC: number,
   let y = 0;
   let rowH = 1;
   for (const c of ctls) {
-    const { w, h } = sizeFor(c.view);
+    const { w, h } = sizeFor(c);
     if (x + w > maxC) {
       y += rowH;
       x = 0;
@@ -65,8 +68,10 @@ function packSequential(ctls: readonly BeCtl[], pageIndex: number, maxC: number,
 }
 
 /** One page by rows only (no placement data, no dividers), a gap = one knob slot. A control in `skip` leaves
- *  no slot, nor does a gap left of the first control of such a row. */
-function rowFlowPage(rows: readonly PlacedRow[], byKey: ReadonlyMap<string, BeCtl>, pageIndex: number, owner: LayoutOwner, skip: ReadonlySet<string>): BeControl[] {
+ *  no slot, nor does a gap left of the first control of such a row. A control in `hidden` (M4b `visibleIf`)
+ *  is not drawn at all — the rows-only rung must honour the conditions too. `swap` draws the eq tile in place
+ *  of the band control that anchored it (the fallback must not bring the raw band knobs back). */
+function rowFlowPage(rows: readonly PlacedRow[], byKey: ReadonlyMap<string, BeCtl>, pageIndex: number, owner: LayoutOwner, skip: ReadonlySet<string>, hidden?: ReadonlySet<LayoutControl>, swap?: ReadonlyMap<string, BeView>): BeControl[] {
   const items: BeControl[] = [];
   const seen = new Set<string>();
   const own = rowKeys(rows, byKey, owner);
@@ -75,24 +80,29 @@ function rowFlowPage(rows: readonly PlacedRow[], byKey: ReadonlyMap<string, BeCt
     let x = 0;
     let rowH = 1;
     let placed = false;
-    const resolved = (row.controls ?? []).map((ctl) => resolveControl(ctl, byKey, owner));
-    const someGone = resolved.some((r) => r !== 'gap' && skip.has(r.key));
-    for (const r of resolved) {
-      const base = r === 'gap' ? undefined : byKey.get(r.key);
+    const resolved = (row.controls ?? []).filter((ctl) => !hidden?.has(ctl)).map((ctl) => ({ ctl, r: resolveControl(ctl, byKey, owner) }));
+    const someGone = resolved.some(({ r }) => r !== 'gap' && skip.has(r.key));
+    for (const { ctl, r } of resolved) {
+      const swapView = r === 'gap' ? undefined : swap?.get(r.key);
+      const key = swapView ? 'eq' : r === 'gap' ? '' : r.key;
+      const base = key ? byKey.get(key) : undefined;
       if (r !== 'gap' && skip.has(r.key)) continue;
-      if (r === 'gap' || !base || seen.has(r.key) || (row.pageLevel && own.has(r.key))) {
+      if (r === 'gap' || !base || seen.has(key) || (row.pageLevel && own.has(r.key)) || skip.has(key)) {
         if (!row.pageLevel && (placed || !someGone)) x += GAP_CELLS; // keep the slot so neighbours stay aligned
         continue;
       }
-      const view: BeView = isBeView(r.view) && base.views.includes(r.view) ? r.view : base.view;
-      const { w, h } = sizeFor(view);
+      const view: BeView = swapView ?? (isBeView(r.view) && base.views.includes(r.view) ? r.view : base.view);
+      // The eq tile keeps the eq view's own footprint (BE_SPEC.eq, all style views alike): neither the band
+      // control it replaces nor a stamped graph slot's declared size may shrink it. Every other control
+      // keeps its declared size.
+      const { w, h } = swapView || key === 'eq' ? controlCells({}, view, base.minH) : controlCells(ctl, view, base.minH);
       if (x + w > MAXC) {
         gridY += rowH; // wrap onto a new line, still the same layout row
         x = 0;
         rowH = 1;
       }
-      seen.add(r.key);
-      items.push({ id: itemId(pageIndex, r.key), key: r.key, view, x, y: gridY, w, h, row: rowIndex });
+      seen.add(key);
+      items.push({ id: itemId(pageIndex, key), key, view, x, y: gridY, w, h, row: rowIndex });
       x += w;
       rowH = Math.max(rowH, h);
       placed = true;
@@ -124,6 +134,22 @@ export interface DeviceLayoutBoardOptions {
    *  bare paramId) — only to recognise an untouched stored Default board (boardPersistence
    *  `previousSeed`), never for a drawn board. */
   legacyUnguarded?: boolean;
+  /** Controls the open block's live values hide (M4b F-03, `visibleIf`): each leaves NO slot, like a
+   *  header control — never a gap. The identity set comes from `visibility.hiddenLayoutControls`. */
+  hidden?: ReadonlySet<LayoutControl>;
+  /** Marks a board laid out under a different set of hidden controls (the Default board re-seeds when a
+   *  visibleIf flips, e.g. the Cab Zoom). Appended to the variant fingerprint. */
+  variantSuffix?: string;
+  /** Build a pre-M5b default: no Cab page recipes (the two-column Cab page did not exist) — recognition
+   *  only. */
+  legacyNoRecipes?: boolean;
+  /** The served `paramScope` (cap `paramScope`): the default board hides the served params the block's
+   *  current type/variant does not show and lifts only page-level / mixer controls into Fixed. Absent /
+   *  null = today's board (older server, virtual screen, unsettled read). */
+  paramScope?: ParamScope | null;
+  /** Build a pre-WP9 default: the EQ page has no EQ-first recipe and a large view's height is capped by ANY
+   *  device line below it (see `slotSpanHeightAnyLine`). Recognition only. */
+  legacyPreWp9?: boolean;
 }
 
 /** True when the device layout has a control the default board can show (it then comes from the layout;
@@ -167,59 +193,174 @@ export function buildDeviceLayoutBoardV2(
 
   const pages = layout.pages.filter((pg): pg is LayoutPage => !!pg && typeof pg === 'object');
   const previous = !!(opts.rowFlowOnly || opts.withoutFixed);
+  const legacyPreWp9 = !!opts.legacyPreWp9;
+  /** The new default: only the served pages of the current type, and a Fixed area of page-level / mixer
+   *  controls (WP8). Off on a previous-seed build and without a served scope. */
+  const scoped = !!opts.paramScope && !previous;
   const rows = pages.map((pg): readonly PlacedRow[] => (previous ? (pg.rows ?? []) : pageRows(pg)));
   // what is not on the pages: the header's controls, and what the fixed area takes
   const header: ReadonlySet<string> = previous ? new Set<string>() : headerKeys(catalog, { layout, blockState: opts.blockState, effectId: opts.effectId });
   const useMixerRail = !previous && !opts.legacyFixedLayout && !opts.legacyStackedLayout;
-  const picks = previous ? [] : pickFixed(rows.map((r) => pageEntries(r, byKey, owner, header)), useMixerRail);
-  const skip: ReadonlySet<string> = new Set([...header, ...picks.map((p) => p.key)]);
-  const represented = new Set<string>();
-  // Every band gain of a GRAPHIC EQ the block serves (the AMP's Output EQ, a GEQ's ten bands): the EQ tile
-  // draws them, so the gain controls themselves take no place on the page (no fader rows).
-  const eqGains = new Set<string>();
-  /** The style view each dropped fader belongs to (the served visual's Input / Output EQ), when it has one. */
-  const eqGainView = new Map<string, BeView>();
-  for (const c of catalog) {
-    if (c.visual?.kind !== 'eq' || c.visual.mode !== 'graphic') continue;
-    const style = eqStyleForVisual(c.visual);
-    for (const band of c.visual.bands ?? []) {
-      if (band.gain == null) continue;
-      eqGains.add(`k${band.gain}`);
-      if (style) eqGainView.set(`k${band.gain}`, EQ_STYLE_VIEW[style]);
+  // F-03: the fixed-area pick must see the same live-hidden controls as the pages, or a conditional mixer
+  // control would be lifted into the rail and drawn on every page.
+  const drop = previous || !opts.hidden ? undefined : (ctl: LayoutControl) => opts.hidden!.has(ctl);
+  /** Every page's resolved entries, before the fixed pick (the pick and the "on no page" test read them). */
+  const pageLists = rows.map((r) => pageEntries(r, byKey, owner, header, drop));
+  // A live-hidden control must not come back on "More" (it is hidden by the device's own condition, not
+  // merely moved off its page).
+  const hiddenKeys = new Set<string>();
+  for (const h of opts.hidden ?? []) {
+    const r = resolveControl(h, byKey, owner);
+    if (r !== 'gap') hiddenKeys.add(r.key);
+  }
+  const picks = previous ? [] : pickFixed(pageLists, useMixerRail, !scoped);
+  // D8: a scoped default puts a variant selector that sits on no editor page at the TOP of the Fixed area.
+  const vsPid = scoped ? layout.variantSelector?.paramId : undefined;
+  if (vsPid != null) {
+    const key = `e${vsPid}`;
+    const target = byKey.get(key);
+    const onPage = pageLists.some((list) => list.some((e) => e.kind === 'tile' && e.key === key));
+    if (target && !header.has(key) && !hiddenKeys.has(key) && !onPage && !picks.some((p) => p.key === key)) {
+      picks.unshift({ key, view: target.view });
     }
   }
-  // The EQ tile (kind `eq`) is what draws those gains. Where the layout stamps an EQ graph on the page, that
-  // slot already draws them; otherwise the tile takes the first dropped fader's place on the page, so the EQ
-  // stays beside the controls it came from instead of falling onto "More".
+  const skip: ReadonlySet<string> = new Set([...header, ...picks.map((p) => p.key)]);
+  const represented = new Set<string>();
+  // Every band control of an EQ the block serves — gain / frequency / Q and the low / high cuts the visual
+  // has — is drawn by the eq tile on THAT EQ's page, so those controls take no place there (no fader or knob
+  // rows). Graphic AND parametric EQs alike: the tile is their one editable display. A band's TYPE enum is
+  // NOT drawn by the tile (it only reads the current option for the curve shape), so it stays a normal
+  // catalog control where the layout put it — dropping it would leave no way to change the band's shape.
+  // The drop is scoped to one EQ page: a param the visual shares with another page (the amp's Preamp HPF is
+  // the Input EQ's low-cut frequency) stays a normal knob there.
   const eqCtl = catalog.find((c) => c.key === 'eq') ?? null;
-  const eqGraphKeys = new Set(catalog.filter((c) => c.kind === 'graph' && c.visual?.kind === 'eq').map((c) => c.key));
-  /** Pages whose EQ the board draws (an injected `eq` tile or a stamped EQ graph): their height must hold it. */
+  /** One served EQ visual: its style view and the band controls the tile draws for it. */
+  interface EqVisualKeys {
+    view: BeView;
+    keys: ReadonlySet<string>;
+    /** The served bands in band order: their TYPE / SLOPE enum keys and the gain / frequency anchor keys. */
+    bands: readonly { type: string | null; slope: string | null; anchorKeys: readonly string[] }[];
+  }
+  const eqVisuals: EqVisualKeys[] = [];
+  for (const visual of eqCtl?.visuals ?? []) {
+    const style = eqStyleForVisual(visual);
+    // A Q id several bands of the SAME visual share (the delay's DELAY_FILTERQ) is not the tile's to drop:
+    // it stays a knob on the page, so the default board keeps the seed it had.
+    const qIds = (visual.bands ?? []).flatMap((b) => (b.q != null ? [b.q] : []));
+    const sharedQ = new Set(qIds.filter((id) => qIds.indexOf(id) !== qIds.lastIndexOf(id)));
+    const keys = new Set<string>();
+    for (const band of visual.bands ?? []) {
+      if (band.gain == null && band.freq == null) continue; // the tile draws no band without one of the two
+      for (const [prefix, id] of [['k', band.gain], ['k', band.freq], ['k', band.q]] as const) {
+        if (id != null && !(prefix === 'k' && sharedQ.has(id))) keys.add(`${prefix}${id}`);
+      }
+    }
+    // WP9: every served band keeps its column, with its TYPE / SLOPE enums and the gain / frequency keys it
+    // was anchored by (the recipe assigns the remaining controls to the nearest of those by source x).
+    const bands = (visual.bands ?? []).map((band) => ({
+      type: band.type != null ? `e${band.type}` : null,
+      slope: band.slope != null ? `e${band.slope}` : null,
+      anchorKeys: [band.freq, band.gain].flatMap((id) => (id != null ? [`k${id}`] : []))
+    }));
+    if (style && keys.size) eqVisuals.push({ view: EQ_STYLE_VIEW[style], keys, bands });
+  }
+  /** Every band control any served EQ draws (the eq tile's style switch can reach each of them; a page that
+   *  is an EQ page drops them in favour of the tile). */
+  const eqBands = new Set<string>(eqVisuals.flatMap((v) => [...v.keys]));
+  /** Pages whose EQ the board draws (the eq tile at a stamped slot, or in place of its band controls). */
   const eqPages = new Set<number>();
+  /** Per page: the band key the eq tile took over → its style view (the rows-only fallback draws the tile). */
+  const eqSwap: Map<string, BeView>[] = [];
+  /** Per page: the EQ-first recipe the tile's page takes (WP9), when a served EQ took the band controls. */
+  const eqRecipePages: ({ view: BeView; bands: readonly EqRecipeBand[] } | null)[] = [];
   const entries = opts.rowFlowOnly ? [] : rows.map((r, page) => {
-    const pageEntries_ = pageEntries(r, byKey, owner, skip);
-    if (!eqGains.size) return pageEntries_;
-    const stamped = pageEntries_.some((entry) => entry.kind === 'tile' && entry.key != null && eqGraphKeys.has(entry.key));
-    if (stamped && eqCtl) represented.add(eqCtl.key);
+    const pageEntries_ = pageEntries(r, byKey, owner, skip, drop).map((entry) =>
+      // The eq tile's footprint is BE_SPEC.eq, shared by every style view: a stamped slot may declare a
+      // size for its own view (a graph slot is often narrower / shorter than the tile) — the tile never
+      // takes it, or normalizeBoard shrinks it below the eq spec.
+      eqCtl && entry.kind === 'tile' && entry.key === eqCtl.key && entry.size ? { ...entry, size: undefined } : entry
+    );
+    // A stamped eq slot already resolved to the eq tile (`resolveControl`); its page must hold the tile.
+    const stamped = !!eqCtl && pageEntries_.some((entry) => entry.kind === 'tile' && entry.key === eqCtl.key);
     if (stamped) eqPages.add(page);
-    let took = false;
-    return pageEntries_.map((entry) => {
-      if (entry.kind !== 'tile' || !entry.key || !eqGains.has(entry.key)) return entry;
+    const swap = new Map<string, BeView>();
+    eqSwap[page] = swap;
+    eqRecipePages[page] = null;
+    if (!eqCtl || !eqVisuals.length) return pageEntries_;
+    // Which served EQ this page is: the style of its stamped slot, else the visual most of whose band
+    // controls the page lays out (a majority — one shared cut knob does not make a page an EQ page).
+    let target: EqVisualKeys | null = null;
+    if (stamped) {
+      const tile = pageEntries_.find((entry) => entry.kind === 'tile' && entry.key === eqCtl.key);
+      target = eqVisuals.find((v) => v.view === tile?.view) ?? null;
+    } else {
+      let best = 0;
+      for (const v of eqVisuals) {
+        const onPage = pageEntries_.filter((entry) => entry.kind === 'tile' && entry.key != null && v.keys.has(entry.key)).length;
+        // A strict majority of the visual's band controls: exactly half (two shared knobs of a four-key
+        // visual) is not an EQ page — it keeps its knobs.
+        if (!onPage || onPage * 2 <= v.keys.size) continue;
+        if (onPage > best) {
+          best = onPage;
+          target = v;
+        }
+      }
+    }
+    if (!target) return pageEntries_;
+    const eqTarget = target;
+    for (const key of eqTarget.keys) represented.add(key);
+    let took = stamped;
+    const mapped = pageEntries_.map((entry) => {
+      if (entry.kind !== 'tile' || !entry.key || !eqBands.has(entry.key)) return entry;
       represented.add(entry.key);
-      if (!eqCtl || stamped || took || skip.has(eqCtl.key)) return { ...entry, kind: 'gone' as const };
-      // One EQ per page: the first dropped fader's anchor becomes the EQ tile, in the style the fader's
-      // visual has (an output EQ stays an output EQ) when the catalog offers that view.
+      if (took || skip.has(eqCtl.key)) return { ...entry, kind: 'gone' as const };
+      // One eq tile per page: the first dropped band's anchor becomes it, in the style its visual has (an
+      // amp's Input EQ page stays the Input EQ view).
       took = true;
       represented.add(eqCtl.key);
       eqPages.add(page);
-      const styleView = eqGainView.get(entry.key);
-      const view = styleView && eqCtl.views.includes(styleView) ? styleView : eqCtl.view;
-      return { ...entry, key: eqCtl.key, view };
+      const view = eqCtl.views.includes(eqTarget.view) ? eqTarget.view : eqCtl.view;
+      swap.set(entry.key, view);
+      // The tile replaces the BAND control: it must not inherit that control's declared slot size (a Drive
+      // fader declares 1×2 slots = 3×2 cells under the slider view; the eq tile is 8×4). No `size` lets
+      // the eq spec decide, exactly like the rows-only path (rowFlowPage).
+      const { size: _declared, ...anchor } = entry;
+      return { ...anchor, key: eqCtl.key, view };
     });
+    // WP9: an EQ page whose tile took over the band controls (stamped, or in the first band's place) gets
+    // the EQ-first recipe. The anchors are the SOURCE x of the gain / frequency controls the tile removed.
+    if (mapped.some((entry) => entry.kind === 'tile' && entry.key === eqCtl.key)) {
+      const bands: EqRecipeBand[] = eqTarget.bands.map((b) => ({
+        type: b.type,
+        slope: b.slope,
+        anchors: b.anchorKeys.flatMap((key) => pageEntries_.flatMap((e) => (e.kind === 'tile' && e.key === key && e.exact ? [e.exact.x] : [])))
+      }));
+      eqRecipePages[page] = { view: eqCtl.views.includes(eqTarget.view) ? eqTarget.view : eqCtl.view, bands };
+    }
+    return mapped;
   });
+  // M4b: the page template turns `col` rows into device positions (F-01); every page of the drawn board
+  // uses its own grid pitch as the flow pitch too.
+  const templated = entries.map((list, i) => {
+    const t = pages[i]?.template?.parameters;
+    return t ? templateEntries(list, t) : list;
+  });
+  // WS-3: the CABINET Cab page gets its authored two-column recipe; every control the recipe does not
+  // name keeps the served placement (below it), so nothing is dropped.
+  const recipes = opts.legacyNoRecipes ? pages.map(() => null) : pages.map((pg) => recipeFor(pg, catalog));
+  // WP9: an EQ page whose served visual took over the band controls gets the EQ-first recipe (the tile
+  // first at full width, one compact column per band). Off on a previous-seed build and before WP9.
+  const eqRecipes =
+    opts.rowFlowOnly || legacyPreWp9 || opts.legacyNoRecipes
+      ? pages.map(() => null)
+      : pages.map((_, i) => {
+          const info = eqRecipePages[i];
+          return info && templated[i] ? eqPageRecipe({ entries: templated[i]!, catalog, bands: info.bands, view: info.view, width: MAXC }) : null;
+        });
   const layoutPitch = opts.rowFlowOnly ? null : measureLayoutPitch(entries.map(pitchSamples));
   // the height budget (see above): previous defaults kept to their own rows-only height
   const full = opts.rowFlowOnly ? 0 : tallestPage(buildDeviceLayoutBoardV2(layout, catalog, { rowFlowOnly: true, effectId: opts.effectId }));
-  const left = previous ? full : tallest(rows.map((r) => rowFlowPage(r, byKey, 0, owner, skip)));
+  const left = previous ? full : tallest(rows.map((r) => rowFlowPage(r, byKey, 0, owner, skip, opts.hidden)));
   const budget = Math.max(left, Math.min(full, left + TITLE_LINES));
   const useTwoRows = !previous && !opts.legacyFixedLayout;
 
@@ -230,17 +371,52 @@ export function buildDeviceLayoutBoardV2(
     let items: BeItem[];
     let mode: PageMode = 'rows-only';
     const rowsOnly = () => {
-      const hidden = entries[i]?.flatMap((e) => e.kind === 'gone' && e.key != null ? [e.key] : []) ?? [];
-      return rowFlowPage(rows[i]!, byKey, pageIndex, owner, new Set([...skip, ...hidden]));
+      const goneKeys = templated[i]?.flatMap((e) => e.kind === 'gone' && e.key != null ? [e.key] : []) ?? [];
+      return rowFlowPage(rows[i]!, byKey, pageIndex, owner, new Set([...skip, ...goneKeys]), opts.hidden, eqSwap[i]);
     };
     if (opts.rowFlowOnly) items = rowsOnly();
-    else {
-      const options = { pageIndex, layoutPitch };
+    else if (eqRecipes[i]) {
+      // The EQ recipe names every control the page keeps (only the tile and its band columns): the header's
+      // and the fixed rail's controls stay where they are.
+      items = eqRecipes[i]!.filter((it) => !('key' in it && skip.has(it.key))).map((it) => ({ ...it, id: itemId(pageIndex, 'key' in it ? it.key : it.id) }));
+      mode = 'recipe';
+    } else if (recipes[i]) {
+      const recipe = recipes[i]!;
+      const named = new Set(recipe.flatMap((it) => ('key' in it ? [it.key] : [])));
+      // Everything the recipe does not name keeps the served placement, below it — never dropped. A key
+      // the header or the fixed rail already owns stays there (one key, one place). Deliberately only
+      // tiles flow below: page labels / separators are decorations the recipe replaces with its columns.
+      const rest = templated[i]!.filter((e) => e.kind === 'tile' && e.key != null && !named.has(e.key));
+      items = recipe.filter((it) => !('key' in it && skip.has(it.key))).map((it) => ({ ...it, id: itemId(pageIndex, 'key' in it ? it.key : it.id) }));
+      if (rest.length) {
+        const below = layoutPage(rest, { pageIndex, layoutPitch, template: pages[i]?.template?.parameters ?? null, ...(legacyPreWp9 ? { legacySlotSpanHeight: true } : {}) }).items;
+        const dy = bbox(items).R + 1;
+        items = [...items, ...below.map((it) => ({ ...it, y: it.y + dy }))];
+      }
+      mode = 'recipe';
+    } else {
+      const options = { pageIndex, layoutPitch, template: pages[i]?.template?.parameters ?? null, ...(legacyPreWp9 ? { legacySlotSpanHeight: true } : {}) };
       // A page that draws its EQ needs the room for the EQ tile: the fader rows it replaces may be one line.
-      const pageBudget = eqPages.has(i) ? Math.max(budget, BE_SPEC.eq.h + TITLE_LINES) : budget;
-      ({ items, mode } = fitLayoutPage(entries[i]!, options, pageBudget, rowsOnly));
-      if (useTwoRows && bbox(items).R > PAGE_REFERENCE_ROWS) {
-        const compact = fitLayoutPage(entries[i]!, options, PAGE_REFERENCE_ROWS, rowsOnly);
+      let pageBudget = eqPages.has(i) ? Math.max(budget, legacySpec('eq').h + TITLE_LINES) : budget;
+      // A templated page keeps the editor's own geometry even when that is taller than the rows-packed
+      // page the two-row budget is derived from (M4b: the template is authored, not inferred).
+      if (pages[i]?.template?.parameters) {
+        const probe = layoutPage(templated[i]!, { pageIndex, template: pages[i]!.template!.parameters, ...(legacyPreWp9 ? { legacySlotSpanHeight: true } : {}) });
+        if (probe.positioned) pageBudget = Math.max(pageBudget, bbox(probe.items).R);
+      }
+      ({ items, mode } = fitLayoutPage(templated[i]!, options, pageBudget, rowsOnly));
+      // Plan escape hatch: a page whose template contradicts its placement (the 180 px knob grid collapses
+      // the editor's finer sub-rows) must not lose the positions the measured grid gave it before M4. If the
+      // templated ladder ends non-positioned, retry on the pre-template entries; a measured positioned result
+      // wins. (Cab > Align fails both — it has never been positioned; see the M4b report.)
+      if (!mode.startsWith('positioned') && pages[i]?.template) {
+        const measured = fitLayoutPage(entries[i]!, { pageIndex, layoutPitch, template: null, ...(legacyPreWp9 ? { legacySlotSpanHeight: true } : {}) }, pageBudget, rowsOnly);
+        if (measured.mode.startsWith('positioned')) ({ items, mode } = measured);
+      }
+      // Positions the template took are the authored layout: the two-row compaction may still re-flow a
+      // ROWS page, but never replaces an authored positioned page with a tighter rows one.
+      if (useTwoRows && !mode.startsWith('positioned') && bbox(items).R > PAGE_REFERENCE_ROWS) {
+        const compact = fitLayoutPage(templated[i]!, options, PAGE_REFERENCE_ROWS, rowsOnly);
         // The two-row preference may re-flow controls, never lose a title or divider the page shows:
         // those are the block editor's group labels. A page that only fits two rows without them keeps
         // its own (taller) placement.
@@ -258,7 +434,7 @@ export function buildDeviceLayoutBoardV2(
         };
         if (bbox(compact.items).R <= PAGE_REFERENCE_ROWS && keepsEverything(compact.items)) ({ items, mode } = compact);
         else if (useMixerRail) {
-          const sideBySide = compactLayoutPage(entries[i]!, options, PAGE_REFERENCE_ROWS, items)
+          const sideBySide = compactLayoutPage(templated[i]!, options, PAGE_REFERENCE_ROWS, items)
             .find((candidate) => bbox(candidate).R < bbox(items).R && keepsEverything(candidate));
           if (sideBySide) ({ items, mode } = { items: sideBySide, mode: 'compact' });
         }
@@ -274,21 +450,28 @@ export function buildDeviceLayoutBoardV2(
 
   const placedKeys = new Set(pageOrder.flatMap((p) => boards[p]!.flatMap((it) => ('key' in it ? [it.key] : []))));
   // graph displays the layout does not anchor are not added (no page just for a graph): the Arrange
-  // library offers them
-  const rest = catalog.filter((c) => !placedKeys.has(c.key) && !represented.has(c.key) && !skip.has(c.key) && c.kind !== 'graph');
+  // library offers them. The Cab pickers are recipe affordances, not spare controls.
+  const rest = catalog.filter((c) => !placedKeys.has(c.key) && !represented.has(c.key) && !skip.has(c.key) && !hiddenKeys.has(c.key) && c.kind !== 'graph' && !/^picker[12]$/.test(c.key));
+  // A scoped default keeps on More only ACTIVE params that could not be placed (a partial item is not lost);
+  // inactive-for-type / never-in-editor ones and synthetic entries stay in the Arrange library.
+  const inactive = new Set(opts.paramScope?.inactive ?? []);
+  const extra = new Set(opts.paramScope?.extra ?? []);
+  const remainder = scoped
+    ? rest.filter((c) => /^[ke]\d+$/.test(c.key) && c.id >= 0 && !inactive.has(c.id) && !extra.has(c.id))
+    : rest;
   const device = tallest(pageOrder.map((p) => boards[p]!));
-  const more = (cols: number) => packSequential(rest, pageOrder.length, useTwoRows ? MAXC : MAXC - cols, useMixerRail ? PAGE_REFERENCE_ROWS : Infinity);
+  const more = (cols: number) => packSequential(remainder, pageOrder.length, useTwoRows ? MAXC : MAXC - cols, useMixerRail ? PAGE_REFERENCE_ROWS : Infinity);
   const fixed = packFixed(picks, (key) => byKey.get(key)?.label ?? key, (cols) =>
     useMixerRail ? PAGE_REFERENCE_ROWS : Math.max(device, tallest(more(cols)))
   );
-  if (rest.length) {
+  if (remainder.length) {
     for (const items of more(fixed?.cols ?? 0)) {
       const name = uniqName('More');
       boards[name] = items;
       pageOrder.push(name);
     }
   }
-  return { v: 2, pageOrder, page: pageOrder[0]!, boards, ...(fixed ? { fixed } : {}), variantSig: layoutVariantSig(layout) };
+  return { v: 2, pageOrder, page: pageOrder[0]!, boards, ...(fixed ? { fixed } : {}), variantSig: layoutVariantSig(layout) + (opts.variantSuffix ?? '') };
 }
 
 export interface CuratedBoardOptions {
@@ -308,7 +491,7 @@ export function buildCuratedBoardV2(catalog: readonly BeCtl[], mainParamIds: Rea
   const fill = (ctls: readonly BeCtl[], pageIndex: number): BeControl[] => {
     const out: BeControl[] = [];
     for (const c of ctls) {
-      const { w, h } = sizeFor(c.view);
+      const { w, h } = sizeFor(c);
       const p = findFree(out, w, h);
       out.push({ id: itemId(pageIndex, c.key), key: c.key, view: c.view, x: p.x, y: p.y, w, h });
     }

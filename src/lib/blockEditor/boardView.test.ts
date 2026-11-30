@@ -682,6 +682,10 @@ describe('arrange helpers', () => {
     expect(pagePinIds(items, cat)).toEqual([1, 2]);
     expect(isPinnableKind({ id: 3, kind: 'toggle' })).toBe(true);
     expect(isPinnableKind({ id: -1, kind: 'cont' })).toBe(false);
+    // an action is pinnable only through a real bound parameter (a one-row pill/field uses the control menu)
+    expect(isPinnableKind({ id: 65286, kind: 'action', boundParamId: 7 })).toBe(true);
+    expect(isPinnableKind({ id: -2, kind: 'action' })).toBe(false);
+    expect(isPinnableKind({ id: 99, kind: 'action', boundParamId: -1 })).toBe(false);
   });
 });
 

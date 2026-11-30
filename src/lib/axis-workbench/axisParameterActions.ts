@@ -32,6 +32,18 @@ function titleForSources(): string {
   return AXIS_CONTROLS_PANEL_TITLE;
 }
 
+/** The ONE Quick Controls panel, by title — the identity a plain pin collects into. Null when the
+ *  document has none yet (the pin then creates it). Unlike {@link axisCollectPanelId} this never picks a
+ *  user's own custom panel: a pin must not append into a foreign panel just because it is docked near. */
+export function axisQuickControlsPanelId(doc: WorkbenchDocument): string | null {
+  const layout = selectActiveLayout(doc);
+  if (!layout) return null;
+  const found = Object.values(layout.panels)
+    .filter((panel) => panel.type === AXIS_CUSTOM_PANEL_TYPE && (panel.title ?? '').trim() === AXIS_CONTROLS_PANEL_TITLE)
+    .sort((x, y) => x.id.localeCompare(y.id));
+  return found[0]?.id ?? null;
+}
+
 /**
  * The custom panel an edge (empty dock space) drop should COLLECT into, or null
  * to create a fresh "Controls" panel. Prefers a custom panel already sitting in
@@ -132,13 +144,14 @@ export function createAxisPinSelectedParametersAction(
         return;
       }
 
-      // No explicit title: collect into the one Quick Controls panel (never a panel
-      // per knob). The "pin this page" path names its panel and keeps getting one.
+      // No explicit title: a pin collects into the ONE Quick Controls panel, resolved by its title
+      // (identity), never by the drop heuristic — a plain pin must not land in a user's foreign panel.
+      // When none exists the create path below makes it (named "Quick Controls").
       const explicitTitle = typeof args?.title === 'string' && args.title.trim() ? args.title.trim() : null;
       if (!explicitTitle) {
-        const collectId = axisCollectPanelId(controller.document, 'right');
-        if (collectId) {
-          controller.dispatchMany(appendSourcesCommands(controller, collectId, sources, 'right'));
+        const quickId = axisQuickControlsPanelId(controller.document);
+        if (quickId) {
+          controller.dispatchMany(appendSourcesCommands(controller, quickId, sources, 'right'));
           return;
         }
       }

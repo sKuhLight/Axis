@@ -510,6 +510,12 @@ function ensureLayoutShape(layout: WorkbenchLayout): void {
   layout.widgets = layout.widgets ?? {};
   layout.widgetGroups = layout.widgetGroups ?? {};
   layout.zones = layout.zones ?? createDefaultWidgetZoneLayout();
+  // Add-only backfill: zones introduced after a layout was saved (e.g. the
+  // bottom centre/right split) appear without touching or renaming any zone the
+  // app or the user already has. Idempotent — existing entries win.
+  for (const [id, zone] of Object.entries(createDefaultWidgetZoneLayout())) {
+    if (!layout.zones[id]) layout.zones[id] = zone;
+  }
   layout.settings = layout.settings ?? {};
   normalizeNavigation(layout);
 }

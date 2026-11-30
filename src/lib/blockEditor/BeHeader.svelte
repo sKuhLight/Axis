@@ -1,6 +1,7 @@
 <script lang="ts">
   import BlockGlyph from '../BlockGlyph.svelte';
-  // Block Editor header: type chip (glyph · type name or cab summary · channel letter that unfolds A–D),
+  // Block Editor header: type chip (glyph · type name, or a cab's glyph · 1 · bank / name ·
+  // 2 · bank / name · channel letter that unfolds A–D),
   // the page tabs (top navigation), "Find a control…", the Engaged | Bypass mode ▾ | Scene Ignore segments
   // (both from the device, per channel; on a phone-width editor Bypass mode moves into ⋯) and
   // the ⋯ menu trigger (amber dot while the layout differs from its seed). One row when every part fits
@@ -13,7 +14,7 @@
   import { tick } from 'svelte';
   import BePageNav from './BePageNav.svelte';
   import type { BeNav } from './boardGeometry';
-  import { CHANNELS, bypassModeInMenu, bypassModeText, headerFit, headerOrder, headerRows, MORE_MENU_W, stateLabels, typeChip, type BeBlockChrome } from './headerModel';
+  import { CHANNELS, bypassModeInMenu, bypassModeText, cabSlotName, headerFit, headerOrder, headerRows, MORE_MENU_W, stateLabels, typeChip, type BeBlockChrome } from './headerModel';
 
   let {
     block,
@@ -41,6 +42,8 @@
     blockLibraryOpen = false,
     blockLibraryAnchor = $bindable(null),
     onBlockLibrary,
+    variant = null,
+    onVariant = () => {},
     search,
     end
   }: {
@@ -77,13 +80,16 @@
     blockLibraryOpen?: boolean;
     blockLibraryAnchor?: HTMLElement | null;
     onBlockLibrary?: () => void;
+    /** P3: a variant selector no page shows (e.g. DELAY Type): a compact select beside the type chip. */
+    variant?: { name: string; label: string; value: number; options: readonly { value: number; label: string }[] } | null;
+    onVariant?: (value: number) => void;
     /** Opens the control search. */
     search: Snippet;
     /** Trailing control (the monolith's ✕). */
     end?: Snippet;
   } = $props();
 
-  const rows = $derived(block ? headerRows(width, nav, !!end, touch) : 1);
+  const rows = $derived(block ? headerRows(width, nav, !!end, touch, !!block?.isCab) : 1);
   const fit = $derived(headerFit(width));
   const chip = $derived(
     block
@@ -94,7 +100,7 @@
   const canBypass = $derived(!!block?.pack);
   // where chip · state · ⋯ (· ✕) would not share row one, the Bypass mode control moves into ⋯ (BeSurface
   // reads the same measured `width` for the ⋯ rows)
-  const bmInMenu = $derived(bypassModeInMenu(width, { hasEnd: !!end, touch }));
+  const bmInMenu = $derived(bypassModeInMenu(width, { hasEnd: !!end, touch, cabSlots: !!block?.isCab }));
   const showTabs = $derived(nav === 'top' && pages.length > 0);
   const order = $derived(headerOrder({ rows, block: !!block, tabs: showTabs, end: !!end, tiny: fit.tiny }));
 
@@ -117,6 +123,11 @@
   $effect(() => {
     if (!chip?.channel) chanOpen = false;
   });
+  /** A CABINET block: the two inline slot pickers open the cab picker on that slot. */
+  function pickCab(slot: 0 | 1): void {
+    block?.onCab?.(slot);
+  }
+
   async function openChannels() {
     chanOpen = true;
     await tick();
@@ -148,25 +159,58 @@
 
 {#snippet chipPart()}
   {#if block && chip}
-    <div class="be-chip" bind:this={chipEl} data-be-chip>
+    <div class="be-chip" class:cab={block.isCab} bind:this={chipEl} data-be-chip>
       <button
         class="be-chip-type"
         type="button"
         title={chip.title}
-        aria-label={chip.action === 'cab' ? 'Choose cab' : 'Change block type'}
-        disabled={!chip.action}
+        aria-label={block.isCab ? 'Cabinet block' : 'Change block type'}
+        aria-disabled={block.isCab ? true : undefined}
+        tabindex={block.isCab ? -1 : undefined}
+        disabled={!chip.action || block.isCab}
         data-be-type
-        onclick={() => block.onType()}
+        onclick={() => {
+          if (block.isCab) return; // identity only: the slot buttons inside the chip open the cab picker
+          block.onType();
+        }}
       >
         <span class="be-glyph" aria-hidden="true" style:background={block.glyphBg} style:border-color={block.glyphBorder}><BlockGlyph glyph={block.glyph} /></span>
-        <span class="be-chip-txt">
-          {#if !fit.tiny}<span class="be-chip-sub">{chip.sub}</span>{/if}
-          <span class="be-chip-name">{chip.name}</span>
-        </span>
-        {#if chip.action}
+        {#if !block.isCab}
+          <span class="be-chip-txt">
+            {#if !fit.tiny}<span class="be-chip-sub">{chip.sub}</span>{/if}
+            <span class="be-chip-name">{chip.name}</span>
+          </span>
+        {/if}
+        {#if chip.action && !block.isCab}
           <svg class="be-chip-mag" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="M10.6 10.6 L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
         {/if}
       </button>
+      {#if block.isCab}
+        <!-- One element: the cab's two slot buttons are part of the type chip (glyph · 1 · bank / name ·
+             2 · bank / name · CH), right after the glyph and before the channel control; below
+             HEADER_NARROW_W only the numbers. -->
+        <div class="be-chip-slots" role="group" aria-label="Cabinet slots">
+          {#each [0, 1] as slot (slot)}
+            {@const cab = block.cabSlots?.[slot]}
+            <button
+              class="be-chip-slot"
+              type="button"
+              data-be-cab-slot={slot}
+              title={`Choose the cabinet in slot ${slot + 1} — ${cabSlotName(cab)}`}
+              aria-label={`Cabinet slot ${slot + 1}: ${cabSlotName(cab)}`}
+              onclick={() => pickCab(slot as 0 | 1)}
+            >
+              <span class="be-slot-tag mono" data-be-cab-slot-tag>{slot + 1}</span>
+              {#if !fit.narrow}
+                <span class="be-slot-txt">
+                  {#if cab?.bank}<span class="be-slot-bank" data-be-cab-bank>{cab.bank}</span>{/if}
+                  <span class="be-slot-name" data-be-cab-name>{cab?.name ?? 'Empty'}</span>
+                </span>
+              {/if}
+            </button>
+          {/each}
+        </div>
+      {/if}
       {#if chip.channel}
         <span class="be-chip-sep" aria-hidden="true"></span>
         {#if chanOpen && !phone}
@@ -213,6 +257,21 @@
         </button>
       {/if}
     </div>
+    {#if variant && !fit.narrow}
+      <!-- P3: a variant selector that sits on no page (DELAY Type, MULTITAP / PLEX Base Type) -->
+      <label class="be-var" title={`${variant.label}: choose the variant`}>
+        <span class="be-var-lbl">{variant.label}</span>
+        <select
+          class="be-var-sel"
+          aria-label={`${variant.label} — variant`}
+          data-be-variant={variant.name}
+          value={String(variant.value)}
+          onchange={(e) => onVariant(Number(e.currentTarget.value))}
+        >
+          {#each variant.options as o (o.value)}<option value={String(o.value)}>{o.label}</option>{/each}
+        </select>
+      </label>
+    {/if}
   {/if}
 {/snippet}
 
@@ -397,9 +456,44 @@
     flex-grow: 1;
   }
 
-  /* ── type chip ── */
-  .be-chip {
+  /* ── variant selector (P3): one compact row beside the chip, hidden at the narrow breakpoint ── */
+  .be-var {
     display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 0 8px;
+    border-radius: 9px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .be-var-lbl {
+    font: 700 10px/1 var(--font-ui);
+    letter-spacing: 0.06em;
+    color: var(--textfaint);
+    white-space: nowrap;
+  }
+  .be-var-sel {
+    min-width: 0;
+    max-width: 132px;
+    height: 26px;
+    padding: 0 2px;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    color: var(--text);
+    font: 600 12px/1 var(--font-ui);
+    cursor: pointer;
+  }
+  .be-var-sel:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  /* ── type chip ── */
+  .be-chip {    display: flex;
     align-items: stretch;
     height: 36px;
     min-width: 0;
@@ -409,6 +503,73 @@
     overflow: hidden;
     background: var(--surface);
     border: 1px solid var(--border);
+  }
+  /* a CABINET block: the two slot buttons are INSIDE the chip (glyph · 1 · bank / name · 2 · bank / name ·
+     CH A), so the whole type picker stays one element */
+  .be-chip-slots {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    flex: 0 1 auto;
+    padding: 0 3px;
+    overflow: hidden;
+  }
+  .be-chip-slot {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    max-width: 180px;
+    height: 32px;
+    padding: 0 7px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .be-chip-slot:hover {
+    border-color: var(--accent-border);
+    background: var(--surface2);
+  }
+  .be-slot-tag {
+    flex: none;
+    color: var(--textdim);
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  /* bank caption above the IR name, like the type chip's sub line */
+  .be-slot-txt {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    overflow: hidden;
+    line-height: 1.15;
+  }
+  .be-slot-bank {
+    max-width: 100%;
+    font: 600 9px/1.25 var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--textdim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .be-slot-name {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 600 10.5px/1.2 var(--font-ui);
+  }
+  .touch .be-chip-slot {
+    height: 34px;
+    min-width: 40px;
   }
   /* two rows: the chip gives way (basis 0, up to its own width) so the state segments and ⋯ share its
      row, also on a phone; below ~132 px of chip (a phone with the monolith's close button) the
@@ -588,6 +749,15 @@
     overflow: hidden;
   }
   .one .be-chip { min-width: 172px; max-width: 280px; }
+  /* WP10 F2: a cab's chip sizes to its CONTENT like every other block's chip — no grow, shrink allowed,
+     the same 172 px minimum — so the slot buttons and the CH segment sit together instead of the chip
+     stretching to the free room and leaving an empty stretch after "CH B". It still shrinks (flex-shrink)
+     before the state group wraps, so the header keeps one row (the 806 px side-navigation case). */
+  .one .be-chip.cab {
+    flex: 0 1 auto;
+    min-width: 172px;
+    max-width: 430px;
+  }
   .one .be-tabs {
     margin-inline: 4px;
   }

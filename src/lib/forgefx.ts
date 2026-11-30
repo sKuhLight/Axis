@@ -6,6 +6,7 @@ import type {
   BlockSummary,
   BlockTypeOption,
   CabState,
+  BlockCurve,
   ConnPick,
   DetectResult,
   PortList,
@@ -22,6 +23,8 @@ import type {
   TelemetryMode,
   DebugReport,
   ModModel,
+  MetronomePatch,
+  MetronomeState,
   PresetSummary,
   DecodedBlock,
   VersionInfo,
@@ -48,20 +51,25 @@ import type {
 import { checkSaveTarget, saveBlockedText } from './saveTarget';
 import { parseBlockState } from './blockState';
 import { parseBlockVisuals } from './blockVisuals';
+import { parseParamScope } from './paramScope';
 
 const BASE = import.meta.env.VITE_FORGEFX_BASE ?? '/api';
 
-/** Normalize the additive `blockState` and `visuals` of a block-params response (each absent when not
- *  served or malformed). */
+/** Normalize the additive `blockState`, `visuals` and `paramScope` of a block-params response (each absent
+ *  when not served or malformed). The layout (and its WP10 `source` / `selection` / `revision` /
+ *  page geometry fields) passes through untouched. */
 function withParsedBlockState(r: BlockParams): BlockParams {
   if (!r || typeof r !== 'object') return r;
   const blockState = parseBlockState((r as { blockState?: unknown }).blockState);
   const visuals = parseBlockVisuals((r as { visuals?: unknown }).visuals);
+  const paramScope = parseParamScope((r as { paramScope?: unknown }).paramScope);
   const out: BlockParams = { ...r };
   if (blockState) out.blockState = blockState;
   else delete out.blockState;
   if (visuals) out.visuals = visuals;
   else delete out.visuals;
+  if (paramScope) out.paramScope = paramScope;
+  else delete out.paramScope;
   return out;
 }
 
@@ -178,7 +186,12 @@ async function errorBody(res: Response): Promise<unknown> {
   try { return (res.headers.get('content-type') ?? '').includes('json') ? await res.json() : undefined; } catch { return undefined; }
 }
 
-async function req<T>(path: string, init?: RequestInit): Promise<T> {
+/** `req` options: the usual RequestInit plus a per-call read ceiling (ms) that overrides the 12 s default.
+ *  Long operations pass this instead of a `signal: AbortSignal.timeout(…)`, which would otherwise be
+ *  combined with (and thus capped by) the default ceiling. */
+type RequestOptions = RequestInit & { timeoutMs?: number };
+
+async function req<T>(path: string, init?: RequestOptions): Promise<T> {
   const method = init?.method ?? 'GET';
   // ── remote mode: route the request through the relay transport (with cache + in-flight dedup) ──
   if (remote) {
@@ -197,16 +210,23 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   // Serial-backed requests are serialized on the server; under load a few can queue.
   // A 12s ceiling means a genuinely hung request surfaces as an error instead of an
   // endless 'loading' spinner. Well above any healthy round-trip (~0.6s worst case).
+  const { timeoutMs, ...rest } = init ?? {};
+  const caller = rest.signal ?? null;
+  // A caller's own signal (a tile leaving the screen) must not replace the ceiling: combine the two, so
+  // an aborted read stays bounded and a hung one still times out. `AbortSignal.any` is missing on
+  // WebKit before 17.4 (and in some mobile shells), where the caller's signal alone is the old behaviour.
+  const ceiling = AbortSignal.timeout(timeoutMs ?? 12000);
+  const signal = caller ? (typeof AbortSignal.any === 'function' ? AbortSignal.any([caller, ceiling]) : caller) : ceiling;
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, {
       headers: { 'content-type': 'application/json' },
-      signal: AbortSignal.timeout(12000),
-      ...init
+      ...rest,
+      signal
     });
   } catch (e) {
-    // network failure / timeout / engine down — report as status 0 (no HTTP response)
-    reportFailure(path, method, 0, (e as Error)?.message ?? 'network error');
+    // the caller's own abort is not a failure — a timeout / network error still is
+    if (!caller?.aborted) reportFailure(path, method, 0, (e as Error)?.message ?? 'network error');
     throw e;
   }
   if (!res.ok) {
@@ -291,9 +311,20 @@ export const forgefx = {
 
   // ── live block parameters (addressed by the placed instance's effect id) ──
   /** `blockState` (Scene Ignore + Bypass Mode, cap `blockState`) is normalized: absent on servers / devices
-   *  without it, and a malformed tag reads as absent rather than breaking the editor. */
-  blockParams: (eid: number, opts: { observe?: boolean } = {}) =>
-    req<BlockParams>(`/preset/blocks/${eid}/params${opts.observe === false ? '?observe=0' : ''}`).then(withParsedBlockState),
+   *  without it, and a malformed tag reads as absent rather than breaking the editor.
+   *  `geometry` asks for the served source geometry (cap `layoutGeometry`): `?geometry=1`, combined with
+   *  `?observe=0` when both are asked for. */
+  blockParams: (eid: number, opts: { observe?: boolean; geometry?: boolean } = {}) => {
+    const query = new URLSearchParams();
+    if (opts.observe === false) query.set('observe', '0');
+    if (opts.geometry) query.set('geometry', '1');
+    const qs = query.toString();
+    return req<BlockParams>(`/preset/blocks/${eid}/params${qs ? `?${qs}` : ''}`).then(withParsedBlockState);
+  },
+  /** Device-rendered block-graph trace `slot` (cap `graphCurves`), or null when the device serves none.
+   *  `signal` aborts the read when the tile that asked for it leaves the screen; the 12 s ceiling still applies. */
+  blockCurve: (eid: number, slot: number, signal?: AbortSignal) =>
+    req<BlockCurve | null>(`/preset/blocks/${eid}/curve?slot=${slot}`, signal ? { signal } : undefined),
   /** Set a parameter. continuous=true (knob, value 0..1) by default; false sends an enum ordinal. */
   setParam: (eid: number, paramId: number, value: number, continuous = true) =>
     req<{ ok: boolean }>(`/preset/blocks/${eid}/params/${paramId}`, {
@@ -306,7 +337,7 @@ export const forgefx = {
   /** Full device backup — snapshots every populated slot into the version store as one backup set. */
   // Full device backup dumps every populated slot — minutes on a full unit. Override the default 12s
   // ceiling with a generous one so the client doesn't abort a backup that's still running.
-  backupDevice: (label = 'Full device backup') => req<{ id: string; count: number }>(`/backup/device`, { method: 'POST', body: JSON.stringify({ label }), signal: AbortSignal.timeout(600000) }),
+  backupDevice: (label = 'Full device backup') => req<{ id: string; count: number }>(`/backup/device`, { method: 'POST', body: JSON.stringify({ label }), timeoutMs: 600000 }),
   versionSyx: (id: string) =>
     isDirect()
       ? transportBinary(`/version/${id}/syx`, 'GET').then((r) => new Blob([asArrayBuffer(r.body)]))
@@ -327,7 +358,7 @@ export const forgefx = {
   /** Scan the Presets/ folder (server-cached by mtime). First scan of a huge folder decodes every
    *  file — generous timeout; subsequent scans are stat-only. */
   localPresets: (refresh = false) =>
-    req<{ root: string; entries: LocalPresetEntry[]; skipped: number; truncated: boolean }>(`/local/presets${refresh ? '?refresh=1' : ''}`, { signal: AbortSignal.timeout(120000) }),
+    req<{ root: string; entries: LocalPresetEntry[]; skipped: number; truncated: boolean }>(`/local/presets${refresh ? '?refresh=1' : ''}`, { timeoutMs: 120000 }),
   /** Raw .syx bytes of one local library file — fetched on demand (audition/export), never cached client-side. */
   localPresetFile: (path: string) =>
     isDirect()
@@ -339,9 +370,9 @@ export const forgefx = {
   saveLocalPreset: (name: string, bytes: number[], opts?: { dir?: string; path?: string; overwrite?: boolean }) =>
     req<{ ok: boolean; path: string }>('/local/presets', { method: 'POST', body: JSON.stringify({ name, bytes, ...opts }) }),
   /** Mirror the version store → Sync/ (plain .syx + index.json). Incremental; long timeout for big first runs. */
-  localSync: () => req<LocalSyncResult>('/local/sync', { method: 'POST', signal: AbortSignal.timeout(600000) }),
+  localSync: () => req<LocalSyncResult>('/local/sync', { method: 'POST', timeoutMs: 600000 }),
   /** Re-import Sync/ versions into the version store (fresh machine / data recovery), sha256-verified. */
-  localRestore: () => req<{ ok: boolean; imported: number; skippedExisting: number; skippedBad: number }>('/local/restore', { method: 'POST', signal: AbortSignal.timeout(600000) }),
+  localRestore: () => req<{ ok: boolean; imported: number; skippedExisting: number; skippedBad: number }>('/local/restore', { method: 'POST', timeoutMs: 600000 }),
 
   // ── cloud sync (gated server-side by AXIS_CLOUD) ──
   cloudStatus: () => req<{
@@ -358,7 +389,7 @@ export const forgefx = {
   cloudDeleteAccount: () => req<{ ok: boolean }>('/cloud/delete-account', { method: 'POST' }),
   // The first sync after a full-device backup uploads 100+ blobs — minutes of work. Long timeout so
   // the client doesn't abort a sync that's still making progress.
-  cloudSync: (scopes?: { config?: boolean; presets?: boolean }) => req<{ config: { pushed: number; pulled: number }; versions: { pushed: number; pulled: number } }>('/cloud/sync', { method: 'POST', body: JSON.stringify(scopes ? { scopes } : {}), signal: AbortSignal.timeout(600000) }),
+  cloudSync: (scopes?: { config?: boolean; presets?: boolean }) => req<{ config: { pushed: number; pulled: number }; versions: { pushed: number; pulled: number } }>('/cloud/sync', { method: 'POST', body: JSON.stringify(scopes ? { scopes } : {}), timeoutMs: 600000 }),
   /** The cloud's view of every backed-up preset version (metadata only) — for computing per-preset sync state. */
   cloudIndex: () => req<{ versions: CloudVersion[] }>('/cloud/index'),
   // ── Axis Cloud Remote (host side): let a remote browser control this device (off by default) ──
@@ -396,7 +427,7 @@ export const forgefx = {
     req<ConvertResponse>('/preset/convert', {
       method: 'POST',
       body: JSON.stringify({ targetDevice, ...(sourceSyx ? { source: { syx: sourceSyx } } : {}) }),
-      signal: AbortSignal.timeout(30000)
+      timeoutMs: 30000
     }),
   /** Author a target-device preset `.syx` from a converted preset by FULL-BODY SYNTHESIS onto the codec's
    *  bundled default FM3 scaffold — NO base needed (one-click). `sourceSyx` (base64) converts an imported
@@ -421,7 +452,7 @@ export const forgefx = {
         ...(opts.name != null ? { name: opts.name } : {}),
         ...(opts.slot != null ? { slot: opts.slot } : {})
       }),
-      signal: AbortSignal.timeout(60000)
+      timeoutMs: 60000
     }),
   /** Foot Controller address model (field bases + config formula + enums); null if not decoded. */
   fcModel: () => req<FcModel | null>(`/fc/model`),
@@ -465,14 +496,14 @@ export const forgefx = {
   cancelDiagnosticCapture: () => req<{ ok: boolean }>('/diagnostics/capture/cancel', { method: 'POST' }),
   /** The redacted bundle of the last finished/failed/cancelled run (404 `no-result` before the first one).
    *  The bundle carries the full wire log, so it can be several MB — a longer ceiling than the 12 s default. */
-  diagnosticCaptureResult: () => req<CaptureBundle>('/diagnostics/capture/result', { signal: AbortSignal.timeout(120000) }),
+  diagnosticCaptureResult: () => req<CaptureBundle>('/diagnostics/capture/result', { timeoutMs: 120000 }),
   /** Hand the last bundle to the Axis cloud for analysis (needs a signed-in cloud session on the engine).
    *  `consent: true` is required by the type — the UI sends it only after the explicit consent tick; `axisVersion`
    *  is stamped into the uploaded copy. The engine's own worst case (reserve + storage upload with retries +
    *  finalize + one re-upload) is about 9.5 minutes, so the ceiling sits just above it; the cloud de-duplicates, so
    *  repeating an upload that timed out here is safe. */
   uploadDiagnosticCapture: (request: CaptureUploadRequest) =>
-    req<CaptureUploadResult>('/diagnostics/capture/upload', { method: 'POST', body: JSON.stringify(request), signal: AbortSignal.timeout(660000) }),
+    req<CaptureUploadResult>('/diagnostics/capture/upload', { method: 'POST', body: JSON.stringify(request), timeoutMs: 660000 }),
 
   // ── device definitions / effect-definition profile cache (A4, AXIS-17/44 · META-22) ──
   // A per-device+firmware definition profile the server can build (self-describe walk), import from an
@@ -594,6 +625,10 @@ export const forgefx = {
   getTempo: () => req<{ bpm: number }>('/tempo'),
   setTempo: (bpm: number) => req<{ ok: boolean }>('/tempo', { method: 'POST', body: JSON.stringify({ bpm }) }),
   tapTempo: () => req<{ ok: boolean }>('/tempo/tap', { method: 'POST' }),
+  /** GLOBAL metronome (toggle + three output levels + tempo/tempo-to-use). 501 on a device without it. */
+  metronome: () => req<MetronomeState>('/metronome'),
+  /** Partial metronome write; the server writes sequentially and returns the fresh state. */
+  setMetronome: (patch: MetronomePatch) => req<MetronomeState>('/metronome', { method: 'PUT', body: JSON.stringify(patch) }),
   getScene: () => req<{ index: number }>('/scene'),
   setScene: (index: number) => req<{ ok: boolean }>('/scene', { method: 'POST', body: JSON.stringify({ index }) }),
   /** Rename a scene (0-based index) in the working buffer. Visible immediately; not yet persisted to flash. */

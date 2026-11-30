@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_WIDGET_ZONES,
   reduceWorkbenchDocument,
   repairWorkbenchDocument,
   selectActiveLayout,
@@ -59,6 +60,12 @@ describe('Axis layout presets', () => {
       it('references only known widget types', () => {
         for (const widget of Object.values(layout.widgets)) {
           expect(KNOWN_WIDGET_TYPES.has(widget.type), `unknown widget type ${widget.type}`).toBe(true);
+        }
+      });
+
+      it('places every widget in a default (rendered) widget zone', () => {
+        for (const widget of Object.values(layout.widgets)) {
+          expect(DEFAULT_WIDGET_ZONES, `${widget.id} in ${widget.zone}`).toContain(widget.zone);
         }
       });
 

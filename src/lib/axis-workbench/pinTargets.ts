@@ -14,7 +14,7 @@ export const AXIS_CUSTOM_PANEL_TYPE = 'axis.customPanel';
  * new panel. Pure data — the menu renderer and the pin action both consume it.
  */
 export interface AxisPinTarget {
-  /** Existing custom panel id, or `null` for "New custom panel". */
+  /** Existing custom panel id, or `null` for the Quick Controls target. */
   panelId: string | null;
   /** Human label for the menu item. */
   label: string;
@@ -22,10 +22,10 @@ export interface AxisPinTarget {
   widgetCount: number;
 }
 
-/** Sentinel target: create a fresh custom panel (existing pin behavior). */
+/** Sentinel target: collect into Quick Controls (creating it once when absent). */
 export const NEW_CUSTOM_PANEL_TARGET: AxisPinTarget = {
   panelId: null,
-  label: 'New custom panel',
+  label: 'Add to Quick Controls',
   widgetCount: 0
 };
 
@@ -49,7 +49,7 @@ export function axisCustomPanelPinTargets(doc: WorkbenchDocument): AxisPinTarget
 
 /**
  * The full ordered pin-target list: existing custom panels first, then the
- * "New custom panel" sentinel last.
+ * "Add to Quick Controls" sentinel last.
  */
 export function axisPinTargets(doc: WorkbenchDocument): AxisPinTarget[] {
   return [...axisCustomPanelPinTargets(doc), NEW_CUSTOM_PANEL_TARGET];

@@ -11,7 +11,7 @@
 import { getContext, hasContext } from 'svelte';
 import { editor } from './editor.svelte';
 import type { Cell, Layout } from './grid';
-import type { NamedParam, EnumParam, DetectResult, DeviceLayout, LiveMonitor, CabState, BlockState, BlockVisual } from './types';
+import type { NamedParam, EnumParam, DetectResult, DeviceLayout, LiveMonitor, CabState, BlockCurve, BlockState, BlockVisual, ParamScope } from './types';
 import type { SwipeCtrl } from './layouts';
 import type { BlockLibraryMode, BlockLibraryTarget } from './blockLibrary';
 
@@ -37,6 +37,8 @@ export interface EditorSurface {
   paletteOpen: boolean;
   placeTarget: { row: number; col: number } | null;
   cabPickerOpen: boolean;
+  /** Which Cab column the picker opens on (0 = slot 1, 1 = slot 2). */
+  cabPickerSlot: 0 | 1;
   params: NamedParam[];
   enums: EnumParam[];
 
@@ -69,7 +71,7 @@ export interface EditorSurface {
   openRetype: () => void;
   readonly blockLibraryTarget?: BlockLibraryTarget | null;
   openBlockLibrary?: (mode: BlockLibraryMode) => void;
-  openCabPicker: () => void;
+  openCabPicker: (slot?: 0 | 1) => void;
   applyCab: (writes: { paramId: number; value: number }[]) => Promise<void>;
   toggleBypass: (cell?: Cell) => Promise<void>;
   setChannel: (ch: string) => Promise<void>;
@@ -77,7 +79,8 @@ export interface EditorSurface {
   // ── block / params mutators (incl. device-only cabState, routed through the surface) ──
   setParam: (p: NamedParam, v: number) => void;
   setEnum: (e: EnumParam, value: number) => void;
-  cabState: (eid: number) => Promise<CabState>;
+  /** Null when the block has no cab state / the read failed or came back partial: callers degrade. */
+  cabState: (eid: number) => Promise<CabState | null>;
 
   // ── block state (Scene Ignore / Bypass Mode of the open block: the Block Editor header) ──
   // Optional: a surface without them (an offline buffer) shows both controls disabled.
@@ -97,6 +100,12 @@ export interface EditorSurface {
   readonly hasTempo: boolean;
   /** The open block's served graph displays (caps.blockVisuals); absent or empty = no graph tiles. */
   readonly blockVisuals?: readonly BlockVisual[];
+  /** Which served params the open block's current type/variant does not show (caps `paramScope`); null /
+   *  absent = no scoping (the default board keeps its whole catalog on More pages). */
+  readonly blockParamScope?: ParamScope | null;
+  /** WP10: the served source geometry is asked for and trusted (cap `layoutGeometry`, `?geometry=1`, and
+   *  not the `axs.dev.layoutEngine=legacy` override). Absent = the legacy board. */
+  readonly requestsLayoutGeometry?: boolean;
   /** Live block metering is on (a dynamics graph shows its gain-reduction bar only then). */
   readonly meteringOn?: boolean;
   /** Meter role from the device's static monitor catalog. */
@@ -104,6 +113,11 @@ export interface EditorSurface {
   hasBlockMonitor?: (paramName: string) => boolean;
   /** Keep the selected block's live data running while a visible tile needs it. */
   observeBlockTelemetry?: (effectId: number, needs: { waveform: boolean; monitors: boolean }) => () => void;
+  /** caps.graphCurves: the device's own block-graph traces can be read (the Align graph's IR traces). */
+  readonly hasGraphCurves?: boolean;
+  /** One device-rendered trace (caps `graphCurves`), or null when the device / surface serves none; an
+   *  offline buffer has none. `signal` aborts the read when the tile that asked leaves the screen. */
+  blockCurve?: (effectId: number, slot: number, signal?: AbortSignal) => Promise<BlockCurve | null>;
 
   // ── telemetry / meters / swipe controls ──
   levels: { out1L: number; out1R: number; out2L: number; out2R: number } | null;
@@ -135,6 +149,9 @@ export interface EditorSurface {
 
   // ── device-mirror ──
   detected: DetectResult | null;
+  /** The adopted `/device` payload's model byte (`GET /device` modelId), i.e. the LIVE unit — `detected` is
+   *  a one-shot read. Null before the first /device pull, and for an offline buffer. */
+  readonly adoptedModelId: number | null;
   selectCellOnDevice: (row: number, col: number) => void;
 
   // ── hints / toasts ──

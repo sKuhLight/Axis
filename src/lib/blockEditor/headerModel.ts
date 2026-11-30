@@ -39,30 +39,48 @@ export const TOUCH_BUTTON_W = 40;
 export const CHIP_ROW_MIN_W = 132;
 /** The chip with a readable type name beside the glyph, the search mark and "CH A" (about eight characters):
  *  the Bypass mode control only stays in the header while the chip keeps this much (at 132 px the name is
- *  cut to one letter). */
+ *  cut to one letter). A cab's compact slot chip (glyph · 1 · bank / name · 2 · bank / name) fits in the
+ *  same budget and is never wider. */
 export const CHIP_READABLE_W = 172;
 /** The state group at its widest on a narrow editor: "Bypassed | Mute FX Out ▾ | Ignore" (measured 264 px;
  *  40 px touch segments are narrower than their labels). */
 export const STATE_NARROW_W = 270;
 
+/** The chip width that keeps a readable name: a cab's two compact slot buttons (glyph · 1 · bank / name ·
+ *  2 · bank / name · CH) fit in this budget too, so they never widen the reserved row. */
+export function chipReadableWidth(): number {
+  return CHIP_READABLE_W;
+}
+
 const buttonW = (touch: boolean | undefined, w: number) => (touch ? TOUCH_BUTTON_W : w);
 
-/** Narrowest editor that holds the header on one row without wrapping: a readable type chip and icon search. With
- *  the side navigation there are no tabs; a close button (monolith) adds itself; touch targets (phone,
- *  tablet) widen ⋯ and ✕. */
-export function oneRowMinWidth(o: { nav: BeNav; hasEnd?: boolean; touch?: boolean }): number {
+/** Narrowest editor that holds the header on one row without wrapping: a readable type chip and icon search.
+ *  With the side navigation there are no tabs; a close button (monolith) adds itself; touch targets (phone,
+ *  tablet) widen ⋯ and ✕. A cab's slot buttons ride inside the chip, which is the elastic part: the slot
+ *  names hide below `HEADER_NARROW_W` and the chip shrinks, so they never raise this threshold above a
+ *  plain block's. */
+export function oneRowMinWidth(o: { nav: BeNav; hasEnd?: boolean; touch?: boolean; cabSlots?: boolean }): number {
   const p = HEADER_PARTS;
-  let w = p.pad + CHIP_READABLE_W + p.gap + p.spacerMin + p.gap + buttonW(o.touch, p.more) + p.gap + p.state + p.gap + buttonW(o.touch, p.more);
-  if (o.hasEnd) w += p.gap + buttonW(o.touch, p.end);
-  if (o.nav === 'top') return Math.max(HEADER_ONE_ROW_MIN_W, w + p.gap + p.tabsMin);
-  return w;
+  const row = (state: number): number => {
+    // A cab's slot buttons ride INSIDE the one compact chip; the chip shrinks (down to its 172 px readable
+    // width) and the slot names hide below HEADER_NARROW_W, so a cab wraps no earlier than the same header
+    // without slots. `cabSlots` stays on the options for the call sites that ask.
+    let w = p.pad + CHIP_READABLE_W + p.gap + p.spacerMin + p.gap + buttonW(o.touch, p.more) + p.gap + state + p.gap + buttonW(o.touch, p.more);
+    if (o.hasEnd) w += p.gap + buttonW(o.touch, p.end);
+    return o.nav === 'top' ? Math.max(HEADER_ONE_ROW_MIN_W, w + p.gap + p.tabsMin) : w;
+  };
+  // Below HEADER_NARROW_W the state group reads its short labels (STATE_NARROW_W), so the one-row decision
+  // must be made on that narrower budget. (The narrow budget is itself < HEADER_NARROW_W here, so it is the
+  // threshold.)
+  const narrow = row(STATE_NARROW_W);
+  return narrow < HEADER_NARROW_W ? narrow : row(p.state);
 }
 
 /** Rows of the header for an editor width: one row from `oneRowMinWidth`, two below it. An unmeasured
- *  editor (width 0) gets two rows, which never overflow. */
-export function headerRows(width: number, nav: BeNav, hasEnd = false, touch = false): 1 | 2 {
+ *  editor (width 0) gets two rows, which never overflow. `cabSlots` = the block's two cab slot buttons. */
+export function headerRows(width: number, nav: BeNav, hasEnd = false, touch = false, cabSlots = false): 1 | 2 {
   if (!(width > 0)) return 2;
-  return width >= oneRowMinWidth({ nav, hasEnd, touch }) ? 1 : 2;
+  return width >= oneRowMinWidth({ nav, hasEnd, touch, cabSlots }) ? 1 : 2;
 }
 
 /** The header's parts, in document (= visual and Tab) order. */
@@ -252,14 +270,15 @@ export function bypassModeText(view: BypassModeView, width: number): string {
 
 /** The Bypass mode control lives in ⋯ instead of the header: on a phone-width editor (below
  *  `HEADER_TINY_W`), and wherever a readable chip · the widest narrow state group · ⋯ (· ✕) would no
- *  longer share row one (528 px; touch 538, with ✕ 566, touch + ✕ 586) — the same width BeHeader and
- *  BeSurface both read (the header's own). */
-export function bypassModeInMenu(width: number, o: { hasEnd?: boolean; touch?: boolean } = {}): boolean {
+ *  longer share row one: 534 px (touch 538; with ✕ 578, touch + ✕ 582). A cab's compact slot chip shares
+ *  the readable-chip budget, so it moves the control into ⋯ at the same widths (the chip shrinks first).
+ *  The same widths BeHeader and BeSurface both read (the header's own). */
+export function bypassModeInMenu(width: number, o: { hasEnd?: boolean; touch?: boolean; cabSlots?: boolean } = {}): boolean {
   if (!(width > 0)) return false; // unmeasured: the full look
   if (headerFit(width).tiny) return true;
   const p = HEADER_PARTS;
   const row =
-    p.pad + CHIP_READABLE_W + p.gap + p.spacerMin + p.gap + STATE_NARROW_W + p.gap + buttonW(o.touch, p.more) + (o.hasEnd ? p.gap + buttonW(o.touch, p.end) : 0);
+    p.pad + chipReadableWidth() + p.gap + p.spacerMin + p.gap + STATE_NARROW_W + p.gap + buttonW(o.touch, p.more) + (o.hasEnd ? p.gap + buttonW(o.touch, p.end) : 0);
   return width < row;
 }
 
@@ -288,14 +307,14 @@ export function bypassModeMenu(view: BypassModeView, channel: string | null | un
 export const CHANNELS = ['A', 'B', 'C', 'D'] as const;
 
 export interface TypeChipInput {
-  /** Short family name of the block (e.g. "Amp"). */
+  /** Short family name of the block (e.g. "Amp"); a cab's identity line (the slot names have their own row). */
   family: string;
   /** Current model name (blocks with a type). */
   typeName: string | null | undefined;
   /** The block's parameter pack; without one the type cannot be changed. */
   pack: string | null | undefined;
   isCab: boolean;
-  /** What the cab slots hold (cab blocks). */
+  /** What the cab slots hold (cab blocks) — the identity chip's tooltip, never its name. */
   cabSummary: string | null | undefined;
   /** Active channel letter; absent when the block has no channels. */
   channel: string | null | undefined;
@@ -304,7 +323,7 @@ export interface TypeChipInput {
 export interface TypeChip {
   /** Small line above the name. */
   sub: string;
-  /** The type name, or the cab slot summary. */
+  /** The type name, or the cab's family (its slot row carries the IR names). */
   name: string;
   /** Tooltip of the name button. */
   title: string;
@@ -314,12 +333,13 @@ export interface TypeChip {
   channel: string | null;
 }
 
-/** Texts and behaviour of the type chip (glyph + type name or cab summary + channel letter). */
+/** Texts and behaviour of the type chip (glyph + type name or cab identity + channel letter). */
 export function typeChip(i: TypeChipInput): TypeChip {
   const channel = i.pack && i.channel ? i.channel : null;
   if (i.isCab) {
-    const summary = i.cabSummary || 'Browse cabinet library';
-    return { sub: 'Cab IR · DynaCab', name: summary, title: i.cabSummary ? `${i.cabSummary} — open the cab picker` : 'Browse cabinet library', action: i.pack ? 'cab' : null, channel };
+    // One element: glyph + the inline slot buttons, then the channel control (BeHeader). BeHeader renders
+    // the glyph only for a cab (the slot buttons own the names), so `sub` / `name` are never shown.
+    return { sub: 'Cab IR · DynaCab', name: i.family || 'Cabinet', title: i.cabSummary ? `Cabinet — ${i.cabSummary}` : 'Cabinet — choose the IRs in the slots', action: null, channel };
   }
   return {
     sub: `${i.family} · type`,
@@ -330,10 +350,23 @@ export function typeChip(i: TypeChipInput): TypeChip {
   };
 }
 
+/** What a cab slot holds, from the served cab state (nothing known yet = undefined). */
+export interface CabSlotInput {
+  slot: number;
+  /** The full label (`FACTORY 1 4x12 Green`, `Empty`): the slot button's title and aria. */
+  label: string;
+  /** Small caption above the name: the bank in legacy mode, `DYNACAB` in DynaCab mode. */
+  bank?: string;
+  /** The IR / DynaCab name (`#N` for an unnamed IR, `Empty` when the slot is unserved). */
+  name: string;
+}
+
+/** The full label of one served cab slot (the slot button's title and aria). */
+export const cabSlotName = (slot: CabSlotInput | undefined, empty = 'Empty'): string => slot?.label?.trim() || empty;
+
 /** What the Block Editor shell hands the surface for a grid block's header: the type chip's data and the
  *  block actions (the virtual-effect screens pass none and get the compact row instead). */
-export interface BeBlockChrome {
-  glyph: string;
+export interface BeBlockChrome {  glyph: string;
   /** CSS background / border colour of the glyph tile (category tint). */
   glyphBg: string;
   glyphBorder: string;
@@ -348,8 +381,12 @@ export interface BeBlockChrome {
   bypassed: boolean;
   /** Scene Ignore + Bypass mode of the active channel (`blockStateView`). */
   blockState: BlockStateView;
-  /** Open the model palette (retype) or the cab picker. */
+  /** The cab slots' current contents (cab blocks): the two compact inline slot buttons. */
+  cabSlots?: readonly CabSlotInput[] | null;
+  /** Open the model palette (retype) or the cab picker (slot 0). */
   onType: () => void;
+  /** Open the cab picker on a slot (the inline slot pickers). */
+  onCab?: (slot: 0 | 1) => void;
   onChannel: (ch: string) => void;
   onBypass: () => void;
   /** Set Scene Ignore of the active channel. */

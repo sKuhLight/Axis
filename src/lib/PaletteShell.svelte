@@ -8,7 +8,7 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { paletteRowMove } from './paletteGrid';
+  import { paletteKeyAction } from './paletteGrid';
 
   /**
    * The shared palette chrome (extracted from CommandPalette): scrim + card,
@@ -45,6 +45,14 @@
     hints = [],
     footEnd,
     escapeAnywhere = false,
+    /**
+     * Quick Build (M12/M16): a real sidecar — a fixed right panel on desktop, a bottom sheet on a phone,
+     * with NO scrim. The wrapper is pointer-events:none, so the grid keeps receiving clicks/drags; only the
+     * card itself is interactive. Close is ✕ (sidecar header) / Esc / a click outside (QuickBuildFlyout).
+     */
+    sidecar = false,
+    /** Sidecar only: slide the card mostly out of the way (a card is being dragged to the grid). */
+    retracted = false,
     children
   }: {
     open: boolean;
@@ -91,6 +99,9 @@
      * default: the app's own Escape chain closes CommandPalette.
      */
     escapeAnywhere?: boolean;
+    sidecar?: boolean;
+    /** Sidecar only: the card is retracted towards the edge (a card drag is in flight). */
+    retracted?: boolean;
     children: Snippet;
   } = $props();
 
@@ -109,24 +120,13 @@
   });
 
   function onKey(e: KeyboardEvent) {
-    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rowBreaks.length) {
-      e.preventDefault();
-      hi = paletteRowMove(hi, itemCount, columns, e.key, rowBreaks);
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      hi = Math.min(itemCount - 1, hi + columns);
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      hi = Math.max(0, hi - columns);
-    } else if (columns > 1 && !query && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-      e.preventDefault();
-      hi = e.key === 'ArrowRight' ? Math.min(itemCount - 1, hi + 1) : Math.max(0, hi - 1);
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      onPick(hi);
-    } else if (e.key === 'Escape') {
+    const action = paletteKeyAction(e.key, hi, itemCount, columns, query, rowBreaks);
+    if (!action) return;
+    e.preventDefault();
+    if (action.type === 'move') hi = action.hi;
+    else if (action.type === 'pick') onPick(action.hi);
+    else {
       // Consumed: later Escape handlers (app chain, workbench maximize) skip it.
-      e.preventDefault();
       // `escapeAnywhere` palettes own Escape outright: the app chain (a window
       // listener that ignores defaultPrevented) must not also close the tuner, a
       // dialog, the block editor … with the same key.
@@ -142,12 +142,34 @@
 </script>
 
 {#if open}
-  <div class="bg" class:mob={mobile} class:overlay role="presentation" onclick={() => onClose()}>
-    <div class="card" class:mob={mobile} class:wide role="dialog" aria-label={label} tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={onCardKey}>
+  <div
+    class="bg"
+    class:mob={mobile}
+    class:overlay
+    class:sidecar
+    data-quick-build-retracted={sidecar && retracted ? '' : null}
+    role="presentation"
+    onclick={sidecar ? undefined : () => onClose()}
+  >
+    <div
+      class="card"
+      class:mob={mobile}
+      class:wide
+      class:retracted={sidecar && retracted}
+      role="dialog"
+      aria-label={label}
+      tabindex="-1"
+      data-quick-build-card={sidecar ? '' : null}
+      onclick={(e) => e.stopPropagation()}
+      onkeydown={onCardKey}
+    >
       <div class="search">
         <svg width="19" height="19" viewBox="0 0 16 16"><circle cx="7" cy="7" r="5.2" fill="none" style="stroke:var(--textfaint)" stroke-width="1.5" /><path d="M10.8 10.8 L14.5 14.5" style="stroke:var(--textfaint)" stroke-width="1.5" stroke-linecap="round" /></svg>
         <input bind:this={inputEl} bind:value={query} oninput={() => (hi = 0)} onkeydown={onKey} {placeholder} aria-label={inputLabel} />
         <span class="count mono">{count}</span>
+        {#if sidecar}
+          <button class="x" type="button" aria-label="Close Quick Build" title="Close" onclick={onClose}>✕</button>
+        {/if}
       </div>
 
       {#if target !== undefined}
@@ -193,6 +215,64 @@
   .bg.overlay {
     position: fixed;
     z-index: 236;
+  }
+  /* Sidecar (Quick Build, M12): a fixed right panel with NO scrim. The wrapper stays pointer-events:none so
+     the grid behind it keeps receiving clicks and drags; only the card is interactive. */
+  .bg.sidecar {
+    position: fixed;
+    inset: 0;
+    display: block;
+    padding: 0;
+    background: none;
+    backdrop-filter: none;
+    pointer-events: none;
+    animation: none;
+  }
+  .bg.sidecar .card {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: min(380px, 46vw);
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-left: 1px solid var(--border2);
+    border-radius: 0;
+    box-shadow: -18px 0 48px rgba(0, 0, 0, 0.42);
+    pointer-events: auto;
+    transition: transform 140ms ease;
+    animation: axsSidecar 0.18s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  /* A card is being dragged: slide the sidecar mostly out so the grid under it is uncovered. The card is
+     not interactive while retracted, so a drop over its old area reaches the cell underneath. */
+  .bg.sidecar .card.retracted {
+    transform: translateX(88%);
+    pointer-events: none;
+  }
+  /* Phone: a persistent bottom sheet instead of the right panel. */
+  .bg.sidecar.mob {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-end;
+  }
+  .bg.sidecar.mob .card {
+    position: static;
+    width: 100%;
+    height: auto;
+    max-height: 62vh;
+    border-top: 1px solid var(--border2);
+    border-radius: 18px 18px 0 0;
+    padding-bottom: var(--axis-safe-bottom);
+    animation: axsSheet 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  @keyframes axsSidecar {
+    from {
+      transform: translateX(100%);
+    }
+    to {
+      transform: none;
+    }
   }
   .card {
     width: 760px;
@@ -247,6 +327,26 @@
     color: var(--textmuted);
     white-space: nowrap;
   }
+  .x {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--surface-3);
+    border-radius: 8px;
+    background: var(--panel-2);
+    color: var(--textdim);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .x:hover,
+  .x:focus-visible {
+    border-color: var(--accent);
+    color: var(--text);
+  }
   .chips {
     display: flex;
     align-items: center;
@@ -295,7 +395,7 @@
     border-color: var(--accent);
   }
   .cat.on {
-    background: rgba(53, 201, 214, 0.14);
+    background: var(--accent-tint);
     border-color: var(--accent-border);
     color: var(--accent);
   }

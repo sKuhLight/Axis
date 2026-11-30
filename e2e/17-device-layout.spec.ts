@@ -258,11 +258,54 @@ test.describe('Block Editor device positions (slice 6)', () => {
     await expect(divider(page, 'TONE')).toHaveCount(1);
     await expect(divider(page, 'Mixer')).toHaveCount(1);
 
+    // WP10 6b: the reset writes device inheritance now — a `be2` tombstone, not a stored board
+    const stored = await page.evaluate(() =>
+      Object.entries(JSON.parse(localStorage.getItem('axs.surface.doc') || '{}') as Record<string, string>)
+        .filter(([k]) => k.startsWith('axs.be2.'))
+        .map(([, v]) => JSON.parse(v) as unknown)
+    );
+    expect(stored).toEqual([{ v: 3, inherit: 'device' }]);
+
     // kept after a reload, still not custom
     await page.reload();
     await expect(page.locator('[data-idx="0,0"].cell.block')).toBeVisible();
     await openAmpEditor(page);
     expect(await tileCell(page, 'k5')).toEqual(master);
     await expect(page.locator('[data-be-more]')).toHaveAttribute('data-custom', 'false');
+  });
+});
+
+test.describe('"Reset all editor layouts" (WP10 6b)', () => {
+  // Both persistence families must go: `be1` (families that never migrated) and the device-scoped `be2`
+  // meta / seed / boards. Leaving `be2` behind would let every family come back on the next load.
+  const LAYOUTS = {
+    'axs.be1meta.Reset': JSON.stringify({ active: 'Default', names: ['Default', 'Blank'], prefs: {}, migrated: true }),
+    'axs.be1seed.Reset': JSON.stringify({ v: 2, pageOrder: ['One'], page: 'One', boards: { One: [] } }),
+    'axs.be1.Reset.Default.desktop': JSON.stringify({ v: 2, pageOrder: ['One'], page: 'One', boards: { One: [] } }),
+    'axs.be2meta.fm3:Reset': JSON.stringify({ active: 'Default', names: ['Default', 'Blank'], prefs: {}, migrated: true, importedBe1: true }),
+    'axs.be2seed.fm3:Reset': JSON.stringify({ v: 2, pageOrder: ['One'], page: 'One', boards: { One: [] } }),
+    'axs.be2.fm3:Reset@abc.Default.desktop': JSON.stringify({ v: 2, pageOrder: ['One'], page: 'One', boards: { One: [] } })
+  };
+
+  test('drops the stored be1 AND be2 layouts of every family', async ({ page }) => {
+    await bootBlockEditorMock(page);
+    // seed a stored layout of both families, then reload so the surface store loads it
+    await page.evaluate((layouts) => {
+      const doc = JSON.parse(localStorage.getItem('axs.surface.doc') || '{}') as Record<string, string>;
+      localStorage.setItem('axs.surface.doc', JSON.stringify({ ...doc, ...layouts }));
+    }, LAYOUTS);
+    await page.reload();
+    await expect(page.locator('[data-idx="0,0"].cell.block')).toBeVisible();
+    await openAmpEditor(page);
+    const stored = () =>
+      page.evaluate(() =>
+        Object.keys(JSON.parse(localStorage.getItem('axs.surface.doc') || '{}') as Record<string, string>)
+          .filter((k) => k.startsWith('axs.be1') || k.startsWith('axs.be2'))
+          .sort()
+      );
+    expect(await stored()).toEqual(expect.arrayContaining(Object.keys(LAYOUTS)));
+
+    await pickMore(page, 'reset-all-layouts', { confirm: true });
+    await expect.poll(stored).toEqual([]);
   });
 });

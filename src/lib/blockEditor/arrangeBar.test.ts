@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { arrangeSelection, BAR_DROP, barParts, buildBarOverflow, fitBar, type BarActions, type BarPart } from './arrangeBar';
+import { arrangeSelection, BAR_DROP, barParts, buildBarOverflow, fitBar, visibleBarParts, type BarActions, type BarPart } from './arrangeBar';
 import type { BeItem } from './boardModel';
 import { CONT_VIEWS } from './catalog';
 
@@ -10,6 +10,7 @@ const hdiv: BeItem = { id: 'd', kind: 'hdiv', x: 0, y: 4, w: 6, h: 1, label: 'To
 const actions = (): BarActions & Record<string, ReturnType<typeof vi.fn>> =>
   ({
     view: vi.fn(),
+    style: vi.fn(),
     size: vi.fn(),
     pin: vi.fn(),
     swipe: vi.fn(),
@@ -22,7 +23,8 @@ const actions = (): BarActions & Record<string, ReturnType<typeof vi.fn>> =>
     closeGaps: vi.fn(),
     tidy: vi.fn(),
     autoPack: vi.fn(),
-    addFixed: vi.fn()
+    addFixed: vi.fn(),
+    group: vi.fn()
   }) as never;
 
 describe('arrangeSelection', () => {
@@ -56,6 +58,30 @@ describe('barParts', () => {
     const d = arrangeSelection({ item: hdiv, ctl: undefined, canPin: false, canSwipe: false, swipe: false });
     expect(barParts(d).slice(0, 6)).toEqual(['tag', 'sel-name', 'div-label', 'div-rotate', 'sel-remove', 'undo']);
   });
+  it('an eq tile offers its render styles between View and Size; other controls do not', () => {
+    const eqCtl = { key: 'eq', kind: 'eq' as const, label: 'EQ', views: ['eq', 'eqIn', 'eqOut', 'eqPeq'] as const };
+    const eq = arrangeSelection({ item: { id: 'e', key: 'eq', view: 'eq', x: 0, y: 0, w: 8, h: 4, eqStyle: 'knobs' }, ctl: eqCtl, canPin: false, canSwipe: false, swipe: false });
+    expect(eq).toMatchObject({ kind: 'control', style: 'knobs', styles: ['curve', 'curve+faders', 'faders', 'knobs'] });
+    expect(barParts(eq)).toEqual(['tag', 'sel-name', 'sel-view', 'sel-style', 'sel-size', 'sel-remove', 'undo', 'add', 'divider', 'close-gaps', 'tidy', 'autopack', 'page', 'done']);
+    const knobSel = arrangeSelection({ item: knob, ctl, canPin: false, canSwipe: false, swipe: false });
+    expect(knobSel).toMatchObject({ styles: [], style: 'curve' });
+    expect(barParts(knobSel)).not.toContain('sel-style');
+    // the style segment drops just after Size and is offered in the ⋯
+    expect(BAR_DROP['sel-style']).toMatchObject({ menu: true });
+    expect(BAR_DROP['sel-style'].order).toBeGreaterThan(BAR_DROP['sel-size'].order);
+    expect(BAR_DROP['sel-style'].order).toBeLessThan(BAR_DROP['sel-view'].order);
+    const a = actions();
+    const rows = buildBarOverflow(['sel-style'], { sel: eq, canUndo: false, autoPack: false, pageItems: [], page: 'P', target: 'P', selFixed: false }, a);
+    expect(rows[0]).toMatchObject({ id: 'style', kind: 'submenu', hint: 'Knobs' });
+    expect(rows[0]!.items!.map((r) => [r.id, r.checked])).toEqual([
+      ['view.style.curve', false],
+      ['view.style.curve+faders', false],
+      ['view.style.faders', false],
+      ['view.style.knobs', true]
+    ]);
+    rows[0]!.items!.find((r) => r.id === 'view.style.faders')!.run();
+    expect(a.style).toHaveBeenCalledWith('faders');
+  });
   it('"Add fixed area" only while the board has none', () => {
     expect(barParts(null, true)).toEqual(['tag', 'hint', 'undo', 'add', 'divider', 'close-gaps', 'tidy', 'autopack', 'fixed', 'page', 'done']);
     expect(barParts(null, false)).not.toContain('fixed');
@@ -65,6 +91,16 @@ describe('barParts', () => {
     expect(rows.map((r) => [r.id, r.hint])).toEqual([['close-gaps', 'Fixed area'], ['tidy', 'Fixed area'], ['fixed', undefined]]);
     rows[2]!.run();
     expect(a.addFixed).toHaveBeenCalled();
+    const groupRows = buildBarOverflow(['close-gaps', 'tidy', 'group'], { sel: null, canUndo: false, autoPack: false, pageItems: [], page: 'P', target: 'Fixed area', selFixed: false, grouped: true }, a);
+    expect(groupRows.map((r) => [r.id, r.hint])).toEqual([['close-gaps', 'Fixed area'], ['tidy', 'Fixed area'], ['group', 'on']]);
+    groupRows[2]!.run();
+    expect(a.group).toHaveBeenCalledWith(false);
+  });
+  it('"Group by block" is offered only where the surface asks for it', () => {
+    expect(barParts(null)).not.toContain('group');
+    expect(barParts(null, false, true)).toContain('group');
+    expect(barParts(null, false, true).at(-3)).toBe('group');
+    expect(BAR_DROP.group.menu).toBe(true);
   });
   it('a selection in the fixed area: Remove names it', () => {
     const sel = arrangeSelection({ item: knob, ctl, canPin: false, canSwipe: false, swipe: false });
@@ -136,5 +172,18 @@ describe('buildBarOverflow', () => {
     rows[0]!.onSubmit!('Character');
     expect(a.label).toHaveBeenCalledWith('d', 'Character'); // bound to the divider it was built for
     expect(rows[2]!.label).toBe('Remove divider');
+  });
+});
+
+describe('visibleBarParts (M11 B2)', () => {
+  it('keeps the bar parts a surface offers and hides the rest', () => {
+    const all = barParts(null);
+    expect(all).toContain('page');
+    expect(all).toContain('add');
+    expect(visibleBarParts(all, ['page', 'fixed'])).not.toContain('page');
+    expect(visibleBarParts(all, ['page', 'fixed'])).not.toContain('fixed');
+    expect(visibleBarParts(all, ['page', 'fixed'])).toContain('add');
+    expect(visibleBarParts(all, ['page'])).toContain('autopack');
+    expect(visibleBarParts(all)).toEqual(all);
   });
 });

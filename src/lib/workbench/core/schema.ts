@@ -260,6 +260,8 @@ export const DEFAULT_WIDGET_ZONES = [
   'top.right',
   'rail',
   'bottom',
+  'bottom.center',
+  'bottom.right',
   'gridbar',
   'floating',
   'hidden'

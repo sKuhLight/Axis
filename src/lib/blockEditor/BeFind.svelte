@@ -4,7 +4,7 @@
   import { tick } from 'svelte';
   import { effectiveZoom, resolveAnchoredMenuPlacement } from '../workbench';
   import type { FindFilter, FindGroup, FindRow } from './findControls';
-  import { KIND_ICON, KIND_NAME } from './findControls';
+  import { KIND_ICON, KIND_NAME, SCOPE_NOTE } from './findControls';
   import { FIXED_PAGE, pageLabel } from './boardModel';
   import { beLayer } from './overlayLayer';
 
@@ -221,12 +221,12 @@
             <div class="be-fgroup">{g.title}</div>
             {#each g.rows as r (r.key)}
               {@const val = preview(r.key)}
-              <div class="be-frow" data-be-find-row={r.key}>
+              <div class="be-frow" class:scoped={!!r.scope} data-be-find-row={r.key} data-scope={r.scope}>
                 <button class="be-fmain" type="button" title={r.pages.length ? `Jump to ${r.label}` : `${r.label} is on no page — Show all to use it`} onclick={() => jump(r)}>
                   <span class="be-fic" aria-hidden="true">{KIND_ICON[r.kind]}</span>
                   <span class="be-ftxt">
                     <span class="be-fname">{r.label}</span>
-                    <span class="be-fmeta">{KIND_NAME[r.kind]}{val ? ` · ${val}` : ''}{r.pages.length ? '' : ' · not on a page'}</span>
+                    <span class="be-fmeta">{KIND_NAME[r.kind]}{val ? ` · ${val}` : ''}{r.pages.length ? '' : ' · not on a page'}{r.scope ? ` · ${SCOPE_NOTE[r.scope]}` : ''}</span>
                   </span>
                 </button>
                 {#if r.pages.length}
@@ -486,6 +486,9 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .be-frow.scoped .be-fname {
+    opacity: 0.6;
   }
   .be-fmeta {
     font: 500 9.5px/1.3 var(--font-mono);

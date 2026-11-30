@@ -21,6 +21,9 @@ export const AXIS_WIDGET_EST_WIDTHS: Record<string, number> = {
   'axis.addBlock': 132,
   'axis.tuner': 78,
   'axis.tempo': 82,
+  'axis.metronome': 150,
+  'axis.quickBuild': 92,
+  'axis.blockFavorite': 120,
   'axis.cpu': 124,
   'axis.save': 98,
   'axis.search': 168,
@@ -45,7 +48,9 @@ export const AXIS_WIDGET_EST_WIDTHS: Record<string, number> = {
   // Telemetry monitor (META-17): mode label + P/B/R quick-switch + TX/RX rates + loops indicator.
   'axis.telemetry': 190,
   'axis.horizontalDivider': 180,
-  'axis.verticalDivider': 44
+  'axis.verticalDivider': 44,
+  // A Quick Controls divider is a labelled band across the panel (full width).
+  'axis.divider': 180
 };
 
 /** Design fallback estW for unknown widget kinds. */

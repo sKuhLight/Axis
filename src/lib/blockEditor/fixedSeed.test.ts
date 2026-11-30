@@ -57,6 +57,18 @@ describe('pickFixed', () => {
     expect(picks).toEqual([{ key: 'x', view: 'fader' }]);
   });
 
+  it('a scoped default (everyPage false) lifts only page-level and mixer controls from the shared set', () => {
+    const pages = [
+      page(['a'], ['s'], ['x', 'mixer'], ['y', 'mixer'], ['pl', 'page']),
+      page(['b'], ['s'], ['x', 'mixer'], ['y', 'mixer'], ['pl', 'page']),
+      page(['c'], ['s'], ['x', 'mixer'], ['pl', 'page'])
+    ];
+    // legacy: every control on every page moves, whatever its section
+    expect(keys(pickFixed(pages))).toEqual(['pl', 'x', 's']);
+    // scoped: the parameter control `s` stays on its pages
+    expect(keys(pickFixed(pages, false, false))).toEqual(['pl', 'x']);
+  });
+
   it('pages without any control do not count', () => {
     expect(keys(pickFixed([page(['a'], ['x', 'mixer']), [], page(['b'], ['x', 'mixer'])]))).toEqual(['x']);
     // one page left: rule b)
@@ -80,6 +92,13 @@ describe('pickFixed', () => {
     const same = (v: BeView, key: string): T => [key, 'mixer', v];
     const pages = ['a', 'b'].map((k) => page([k], same('eq', 'eq'), same('graph', 'graph:lfo'), same('wave', 'wave'), same('meter', 'meter')));
     expect(keys(pickFixed(pages))).toEqual(['meter']);
+  });
+
+  it('never the eq tile in ANY style view (eqIn / eqOut / eqPeq are the same tile)', () => {
+    // Two EQ pages of an EQ-only block: both carry the tile as `eqIn` / `eqOut` (its key is `eq` either
+    // way). Lifting it would leave pages with neither their knobs nor the tile.
+    const withTile = (view: BeView) => [page(['a'], ['threshold', 'parameters'], ['eq', 'parameters', view]), page(['b'], ['ratio', 'parameters'], ['eq', 'parameters', view])];
+    for (const view of ['eqIn', 'eqOut', 'eqPeq'] as const) expect(keys(pickFixed(withTile(view)))).toEqual([]);
   });
 
   it('leaves a key on its pages when any occurrence is named after another block', () => {

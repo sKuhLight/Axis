@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WidgetInstance } from '../../workbench';
-import { customPanelAutoSort, customPanelGrouping, customPanelTileInfo, customPanelTiles } from '../customPanelTiles';
+import { customPanelTileInfo } from '../customPanelTiles';
 
 const widget = (id: string, extra: Partial<WidgetInstance> = {}): WidgetInstance => ({
   id,
@@ -17,6 +17,11 @@ const widget = (id: string, extra: Partial<WidgetInstance> = {}): WidgetInstance
   ...extra
 });
 
+it('reads a user divider widget as a divider tile with its label', () => {
+  const info = customPanelTileInfo({ id: 'd', type: 'axis.divider', zone: 'p', order: 0, size: 'default', state: { orientation: 'h', label: 'Lead' } });
+  expect(info).toMatchObject({ kind: 'divider', label: 'Lead', foreign: true, widgetId: 'd' });
+});
+
 describe('custom panel tiles', () => {
   it('reads the block (the group) and the label off a pinned parameter', () => {
     expect(customPanelTileInfo(widget('w1'))).toEqual({
@@ -27,7 +32,8 @@ describe('custom panel tiles', () => {
       blockLabel: 'Amp 1',
       blockKey: 'amp 1',
       color: '#d98a2b',
-      foreign: false
+      foreign: false,
+      kind: 'control'
     });
   });
 
@@ -48,15 +54,5 @@ describe('custom panel tiles', () => {
     expect(info.label).toBe('Tuner');
   });
 
-  it('reads the grouping / auto-sort options with their defaults', () => {
-    expect(customPanelGrouping(undefined)).toBe(true);
-    expect(customPanelGrouping({})).toBe(true);
-    expect(customPanelGrouping({ groupByBlock: false })).toBe(false);
-    expect(customPanelAutoSort(undefined)).toBe(true);
-    expect(customPanelAutoSort({ autoSort: false })).toBe(false);
+  
   });
-
-  it('maps a zone list in order', () => {
-    expect(customPanelTiles([widget('a'), widget('b')]).map((info) => info.widgetId)).toEqual(['a', 'b']);
-  });
-});

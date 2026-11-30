@@ -1,17 +1,18 @@
 <script lang="ts">
   // The Arrange bar: ONE row under the header while arranging — the selection's tools (a control: View,
-  // Size S/M/L, ⚡ Pin, ⇆ grid swipe control, ✕ Remove; a divider: label field, Rotate, ✕ Remove) or a hint,
-  // then Undo · + Add · + Divider h / v · Close gaps · Tidy up · Auto-pack · Add fixed area (a board without one)
-  // · Page ▾ · ✓ Done. What does
+  // Style on an eq tile, Size S/M/L, ⚡ Pin, ⇆ grid swipe control, ✕ Remove; a divider: label field, Rotate,
+  // ✕ Remove) or a hint, then Undo · + Add · + Divider h / v · Close gaps · Tidy up · Auto-pack · Group by
+  // block (only where the surface offers it) · Add fixed area (a board without one) · Page ▾ · ✓ Done. What does
   // not fit goes into a "⋯" menu at the end of the row (arrangeBar.ts decides from the parts' measured
   // widths), so the board keeps its height. The Page ▾ and ⋯ menus (which one is open: `menu`; their
   // triggers: `pageAnchor` / `moreAnchor`; the parts in the ⋯: `overflow`) are rendered by BeSurface in the
   // editor's one overlay layer.
   import { tick, untrack } from 'svelte';
-  import { barParts, fitBar, type ArrangeSel, type BarActions, type BarPart } from './arrangeBar';
+  import { barParts, fitBar, visibleBarParts, type ArrangeSel, type BarActions, type BarPart } from './arrangeBar';
   import { UNDO_KEYS } from './arrangeModel';
   import type { BeView } from './boardModel';
   import { SIZE_NAME, VIEW_NAME } from './controlMenu';
+  import { EQ_TILE_STYLE_NAME } from './eqTileStyle';
 
   let {
     sel,
@@ -21,6 +22,11 @@
     target = page,
     selFixed = false,
     canAddFixed = false,
+    /** Offer the "Group by block" toggle (the Quick Controls panel only). */
+    group = false,
+    /** "Group by block" is on. */
+    grouped = false,
+    hide = [],
     touch = false,
     libOpen = false,
     labelFocus = 0,
@@ -44,6 +50,12 @@
     selFixed?: boolean;
     /** The board has no fixed area: offer "Add fixed area". */
     canAddFixed?: boolean;
+    /** Offer the "Group by block" toggle (the Quick Controls panel; the Block Editor has no groups). */
+    group?: boolean;
+    /** "Group by block" is on. */
+    grouped?: boolean;
+    /** Parts this surface does not offer (the Quick Controls panel: no page, no fixed area). */
+    hide?: readonly BarPart[];
     /** Tablet: ≥ 40 px targets. */
     touch?: boolean;
     libOpen?: boolean;
@@ -66,7 +78,7 @@
   const GAP = 6;
   const moreW = $derived(touch ? 40 : 30);
 
-  const parts = $derived(barParts(sel, canAddFixed));
+  const parts = $derived(visibleBarParts(barParts(sel, canAddFixed, group), hide));
   let rowW = $state(0);
   let measEl = $state<HTMLElement | null>(null);
   let widths = $state<Partial<Record<BarPart, number>>>({});
@@ -159,6 +171,20 @@
           title={VIEW_NAME[v]}
           data-be-ab-view={live ? v : null}
           onclick={() => v !== sel.view && actions.view(v)}><span aria-hidden="true">{VIEW_ICON[v] ?? '◇'}</span>{VIEW_NAME[v]}</button
+        >
+      {/each}
+    </div>
+  {:else if p === 'sel-style' && sel?.kind === 'control'}
+    <div class="be-ab-seg" role="group" aria-label="Style" data-be-ab-style={live ? '' : null}>
+      {#each sel.styles as style (style)}
+        <button
+          type="button"
+          class:on={style === sel.style}
+          aria-pressed={style === sel.style}
+          aria-label={EQ_TILE_STYLE_NAME[style]}
+          title="Style: {EQ_TILE_STYLE_NAME[style]}"
+          {...(live ? { [`data-be-ab-style-${style}`]: '' } : {})}
+          onclick={() => style !== sel.style && actions.style(style)}>{EQ_TILE_STYLE_NAME[style]}</button
         >
       {/each}
     </div>
@@ -259,6 +285,16 @@
       data-be-autopack={live ? '' : null}
       data-be-ab={live ? 'autopack' : null}
       onclick={() => actions.autoPack(!autoPack)}>{autoPack ? '⊞' : '⊡'} Auto-pack</button
+    >
+  {:else if p === 'group'}
+    <button
+      class="be-ab-btn"
+      class:on={grouped}
+      type="button"
+      title="Keep every block's controls in one labelled group; a control stays inside its group's band"
+      aria-pressed={grouped}
+      data-be-ab-group={live ? '' : null}
+      onclick={() => actions.group(!grouped)}>⊞ Group by block</button
     >
   {:else if p === 'fixed'}
     <button class="be-ab-btn" type="button" title="An area at the right for controls that stay in view beside every page" data-be-ab={live ? 'fixed' : null} onclick={() => actions.addFixed()}>Add fixed area</button>

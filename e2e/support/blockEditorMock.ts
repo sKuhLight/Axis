@@ -1,6 +1,9 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { bootCleanWorkbench } from './workbench';
-import { GRAPH_BPM, GRAPH_CELLS, GRAPH_EIDS, GRAPH_MONITORS, LOOPER_EID, graphBlockParams } from './graphBlocks';
+import { GRAPH_BPM, GRAPH_CELLS, GRAPH_EIDS, GRAPH_MONITORS, LOOPER_EID, cabTrace, graphBlockParams } from './graphBlocks';
 
 // A fully mocked backend with one amp-like block whose params carry a multi-page device layout, for the
 // Block Editor board specs. Nothing reaches a real device: every /api call is answered here (or aborted
@@ -255,6 +258,60 @@ export const AMP_PARAMS_FIXED = {
   }
 };
 
+// ── the same amp with its Input EQ and Output EQ served as EQ visuals (the eq tile's style views) ──
+// The Input EQ page carries the parametric bands but has no graph slot (the tile takes their place); the
+// Output EQ page carries the stamped `graph_eq` slot (the editable tile, not a read-only graph).
+export const EQ_OUTPUT_HZ = [62, 125, 250, 500, 1000, 2000, 4000, 8000];
+
+export const AMP_EQ_PARAMS = {
+  ...AMP_PARAMS,
+  named: [
+    ...AMP_PARAMS.named,
+    knob(40, 'Peak Freq', 0.5, { min: 20, max: 20000, unit: 'Hz', log: true }),
+    knob(41, 'Peak Gain', 0.5, { min: -20, max: 20, unit: 'dB' }),
+    knob(42, 'Peak Q', 0.5, { min: 0.1, max: 10 }),
+    knob(43, 'Low Cut', 0.2, { min: 20, max: 2000, unit: 'Hz', log: true }),
+    knob(44, 'High Cut', 0.8, { min: 200, max: 20000, unit: 'Hz', log: true }),
+    ...EQ_OUTPUT_HZ.map((hz, i) => knob(50 + i, `${hz} Hz`, 0.5, { min: -12, max: 12, unit: 'dB' }))
+  ],
+  enums: [
+    ...AMP_PARAMS.enums,
+    { id: 45, name: 'Peak Type', value: 0, options: [{ value: 0, label: 'Peaking' }, { value: 1, label: 'Shelving' }] }
+  ],
+  layout: {
+    ...AMP_PARAMS.layout,
+    pages: [
+      ...AMP_PARAMS.layout.pages,
+      {
+        name: 'Input EQ',
+        rows: [
+          row(ctl('Peak Freq', 40, 'knob'), ctl('Peak Gain', 41, 'knob'), ctl('Peak Q', 42, 'knob'), ctl('Peak Type', 45, 'dropdown', 'dropdown1')),
+          row(ctl('Low Cut', 43, 'number'), ctl('High Cut', 44, 'number'))
+        ]
+      },
+      {
+        name: 'Output EQ',
+        rows: [row(...EQ_OUTPUT_HZ.map((hz, i) => ctl(`${hz} Hz`, 50 + i, 'slider')))],
+        pageControls: [{ label: 'Output EQ', paramName: null, paramId: null, widget: 'graph', rawWidget: 'graph_eq', graphKey: 'outputEq' }]
+      }
+    ]
+  },
+  visuals: [
+    {
+      key: 'inputEq', kind: 'eq', title: 'Input EQ', mode: 'parametric', roles: {},
+      bands: [
+        { key: 'peak', freq: 40, gain: 41, q: 42, type: 45 },
+        { key: 'lowCut', freq: 43, shape: 'lowcut' },
+        { key: 'highCut', freq: 44, shape: 'highcut' }
+      ]
+    },
+    {
+      key: 'outputEq', kind: 'eq', title: 'Output EQ', mode: 'graphic', roles: {},
+      bands: EQ_OUTPUT_HZ.map((hz, i) => ({ key: `o${i}`, centerHz: hz, gain: 50 + i, shape: 'bell' }))
+    }
+  ] as Record<string, unknown>[]
+};
+
 export interface ParamWrite {
   pid: number;
   value: number;
@@ -277,6 +334,8 @@ export interface BlockEditorMock {
   bypassByEid: Record<number, boolean[]>;
   /** Captured parameter writes of the graph blocks (`graphs`), by effect id. */
   graphWrites: Record<number, ParamWrite[]>;
+  /** `graphs`: the served block-graph traces this run asked for (`"<eid>:<slot>"`). */
+  curveReads: string[];
   /** `graphs`: serve the compressor as a sustain-only type (no threshold / ratio) from its next read. */
   compSustainOnly: boolean;
 }
@@ -299,6 +358,9 @@ export interface BlockEditorMockOptions {
   /** Serve the amp's layout as a device editor that repeats a mixer, a parameter control and a page-level
    *  control on every page (`AMP_PARAMS_FIXED`): the default board then has a fixed area. */
   fixed?: boolean;
+  /** Serve the amp with its Input EQ and Output EQ (`AMP_EQ_PARAMS`): parametric bands + a stamped graphic
+   *  slot as the eq tile's `eqIn` / `eqOut` style views. */
+  ampEq?: boolean;
   /** The device's `blockState` capability (default true). `false`: a device without it (caps false, no
    *  tag on the params); `'absent'`: an older ForgeFX (no caps key, no tag). */
   blockState?: boolean | 'absent';
@@ -312,6 +374,15 @@ export interface BlockEditorMockOptions {
    *  an older ForgeFX (no caps key). `visuals` and the slots' graph keys are served either way, so the
    *  capability alone is what hides the graphs. */
   blockVisuals?: boolean | 'absent';
+  /** `graphs`: serve `null` from the curve endpoint (a cab whose slots hold no trace). */
+  noCurves?: boolean;
+  /** Serve a real WP10 source payload (e.g. `fm3/distort-amp-ideal-fw12`) for the amp block, with
+   *  `caps.layoutGeometry` / `paramScope` / `blockVisuals` on, so the Block Editor builds the source board.
+   *  The JSON is read from `src/lib/blockEditor/source/__fixtures__/` in the Node test context. */
+  sourceFixture?: string;
+  /** Serve a live level monitor for the block's own family (the fixture's when `sourceFixture` is set): the
+   *  catalog then holds its block-level `meter`, which the source board keeps in the Fixed area (F5). */
+  monitors?: boolean;
 }
 
 export const CAB_EID = 101;
@@ -339,16 +410,24 @@ const CAB_STATE = {
   ],
   bankOptions: ['FACTORY 1'],
   dynaOptions: [],
-  slots: [{ slot: 1, bankParam: 1, irParam: 2, dynaParam: 3, bank: { value: 0, label: 'FACTORY 1' }, irIndex: 4, irName: '4x12 Green', dyna: { value: 0, label: '' } }]
+  slots: [
+    { slot: 1, bankParam: 1, irParam: 2, dynaParam: 3, bank: { value: 0, label: 'FACTORY 1' }, irIndex: 4, irName: '4x12 Green', dyna: { value: 0, label: '' } },
+    { slot: 2, bankParam: 4, irParam: 5, dynaParam: 6, bank: { value: 0, label: 'FACTORY 1' }, irIndex: 7, irName: '2x12 Blue', dyna: { value: 0, label: '' } }
+  ]
 };
 
 /** Install the mocked backend and boot a clean workbench with the amp block on the grid. */
 export async function bootBlockEditorMock(page: Page, opts: BlockEditorMockOptions = {}): Promise<BlockEditorMock> {
-  const mock: BlockEditorMock = { writes: [], enumWrites: [], failNextEnumWrite: null, channelWrites: [], bypassWrites: [], bypassByEid: {}, graphWrites: {}, compSustainOnly: false };
+  const mock: BlockEditorMock = { writes: [], enumWrites: [], failNextEnumWrite: null, channelWrites: [], bypassWrites: [], bypassByEid: {}, graphWrites: {}, curveReads: [], compSustainOnly: false };
+  // A real WP10 source payload (`/params` with `?geometry=1`): read once, served for the amp block.
+  const sourceData: Record<string, unknown> | null = opts.sourceFixture
+    ? (JSON.parse(readFileSync(join(fileURLToPath(new URL('../../src/lib/blockEditor/source/__fixtures__/', import.meta.url)), `${opts.sourceFixture}.json`), 'utf8')) as Record<string, unknown>)
+    : null;
   const grid = { ...GRID, cells: [...GRID.cells, ...(opts.extraBlocks ? EXTRA_CELLS : []), ...(opts.graphs ? GRAPH_CELLS : [])] };
   const bsCap = opts.blockState ?? true;
   const bvCap = opts.blockVisuals ?? true;
-  const baseCaps: Record<string, unknown> = { ...CAPS, ...(opts.graphs ? { tempo: true, looperTelemetry: true, ...(bvCap === 'absent' ? {} : { blockVisuals: bvCap }) } : {}) };
+  const baseCaps: Record<string, unknown> = { ...CAPS, ...(opts.graphs ? { tempo: true, looperTelemetry: true, graphCurves: true, ...(bvCap === 'absent' ? {} : { blockVisuals: bvCap }) } : {}) };
+  if (sourceData) Object.assign(baseCaps, { layoutGeometry: true, paramScope: true, blockVisuals: true });
   if (opts.blockLibrary) baseCaps.presets = { count: 512, liveQuery: true };
   if (bsCap === false) baseCaps.blockState = false;
   if (bsCap === 'absent') delete baseCaps.blockState;
@@ -360,7 +439,14 @@ export async function bootBlockEditorMock(page: Page, opts: BlockEditorMockOptio
   const enumValues = new Map<number, number>();
   const knobValues = new Map<number, number>();
   const ampParams = () => {
-    const base = opts.fixed ? AMP_PARAMS_FIXED : opts.positioned ? AMP_PARAMS_POSITIONED : AMP_PARAMS;
+    if (sourceData) {
+      const out = structuredClone(sourceData);
+      delete out._meta;
+      out.enums = (out.enums as { id: number; value: number }[]).map((e) => (enumValues.has(e.id) ? { ...e, value: enumValues.get(e.id)! } : e));
+      if (bsCap !== true) delete out.blockState;
+      return out;
+    }
+    const base = opts.ampEq ? AMP_EQ_PARAMS : opts.fixed ? AMP_PARAMS_FIXED : opts.positioned ? AMP_PARAMS_POSITIONED : AMP_PARAMS;
     const enums = base.enums.map((e) => (enumValues.has(e.id) ? { ...e, value: enumValues.get(e.id)! } : e));
     const valueOf = (pid: number) => enums.find((e) => e.id === pid)?.value ?? 0;
     const bs = base.blockState as { sceneIgnore: { paramId: number }; bypassMode: { paramId: number } } | undefined;
@@ -389,8 +475,11 @@ export async function bootBlockEditorMock(page: Page, opts: BlockEditorMockOptio
     const path = new URL(req.url()).pathname.replace(/^\/api/, '');
     if (path === '/device') return json(route, device);
     if (path === '/device/detect') return json(route, DETECT);
+    // `/preset/monitors` names the block-level monitor per FAMILY; a source fixture carries its own family
+    // (`DISTORT`, `CABINET`, …), so it needs a def of that family or the catalog never gains its `meter`.
+    const monitorFamily = opts.monitors && sourceData ? ((sourceData.layout as { family?: string } | undefined)?.family ?? 'AMP') : 'AMP';
     if (path === '/preset/monitors') return json(route, {
-      AMP_OUTPUT: { family: 'AMP', pid: 30, role: 'level', widgetConfirmed: true }
+      AMP_OUTPUT: { family: monitorFamily, pid: 30, role: 'level', widgetConfirmed: true }
     });
     if (path === '/healthz') return json(route, { ok: true, api: { version: 2 }, device: 'FM3' });
     if (path === '/preset' && opts.blockLibrary) return json(route, { number: 42, name: GRID.name });
@@ -424,6 +513,13 @@ export async function bootBlockEditorMock(page: Page, opts: BlockEditorMockOptio
       if (path === '/tempo') return json(route, { bpm: GRAPH_BPM });
       const gp = /^\/preset\/blocks\/(\d+)\/params$/.exec(path);
       if (gp && GRAPH_EIDS.has(Number(gp[1]))) return json(route, graphBlockParams(Number(gp[1]), { sustainOnly: mock.compSustainOnly }));
+      const gc = /^\/preset\/blocks\/(\d+)\/curve$/.exec(path);
+      if (gc && GRAPH_EIDS.has(Number(gc[1]))) {
+        const eid = Number(gc[1]);
+        const slot = Number(new URL(req.url()).searchParams.get('slot') ?? '0');
+        mock.curveReads.push(`${eid}:${slot}`);
+        return json(route, opts.noCurves ? null : cabTrace(eid, slot));
+      }
       const gw = /^\/preset\/blocks\/(\d+)\/params\/(\d+)$/.exec(path);
       if (gw && GRAPH_EIDS.has(Number(gw[1])) && req.method() === 'PUT') {
         const body = req.postDataJSON() as { value: number; continuous: boolean };
@@ -547,15 +643,16 @@ export async function checkedProfile(page: Page): Promise<string> {
 
 // ── board saves ──
 
-/** Count the board saves of this page load (a change of any `axs.be1.<…>` board in the stored surface
- *  document). Call before booting; read with `boardSaves`. */
+/** Count the board saves of this page load (a change of any `axs.be1.<…>` or `axs.be2.<…>` board in the
+ *  stored surface document — meta / seed keys excluded, so a stray `be1` board write in v2 mode shows).
+ *  Call before booting; read with `boardSaves`. */
 export async function countBoardSaves(page: Page) {
   await page.addInitScript(() => {
     const boardsOf = (raw: string | null) => {
       try {
         const d = JSON.parse(raw ?? '{}') as Record<string, string>;
         return Object.keys(d)
-          .filter((k) => k.startsWith('axs.be1.'))
+          .filter((k) => k.startsWith('axs.be1.') || k.startsWith('axs.be2.'))
           .sort()
           .map((k) => `${k}=${d[k]}`)
           .join('\n');

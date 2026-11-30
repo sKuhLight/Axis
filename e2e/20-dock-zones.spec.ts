@@ -470,6 +470,58 @@ test.describe('Dock zones (slice 2)', () => {
     await expect(stackOf(page, 'Block Editor')).toHaveCount(1);
   });
 
+  test('a collapsed dock region is a full-length strip with a rotated label, like a collapsed stack', async ({ page }) => {
+    await editReady(page);
+    const ws = (await rectOf(page, '.aw-workspace'))!;
+    const writingMode = (el: Element) => getComputedStyle(el).writingMode;
+
+    // A SIDE region collapses to a full-height strip as wide as a collapsed
+    // stack strip, its label rotated (+ Block Editor), and clicking it expands.
+    async function expectSideStrip(side: 'left' | 'right') {
+      await moveViaMenu(page, 'Block Editor', side === 'right' ? 'Right dock' : 'Left dock');
+      await expect(page.locator(`.aw-tabstack[data-region="${side}"]`)).toHaveCount(1);
+      await page.locator(`.aw-region-${side} .aw-region-collapse`).click();
+      await expect(page.locator(`.aw-region-${side}.collapsed`)).toHaveCount(1);
+
+      const strip = page.locator(`.aw-region-${side} .aw-region-strip`);
+      await expect(strip).toBeVisible();
+      const box = (await strip.boundingBox())!;
+      expect(Math.abs(box.height - ws.height), `${side} strip ${Math.round(box.width)}×${Math.round(box.height)} vs workspace ${ws.height}`).toBeLessThanOrEqual(2);
+      expect(box.width).toBeLessThanOrEqual(40);
+      const label = strip.locator('.aw-strip-text');
+      expect(await label.evaluate(writingMode)).toBe('vertical-rl');
+      await expect(label).toContainText('Block Editor');
+      await expect(strip).toHaveAttribute('aria-label', 'Expand Block Editor');
+
+      // Keyboard: the strip is focusable and Enter expands the region again.
+      await strip.focus();
+      await expect(strip).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.locator(`.aw-region-${side}.collapsed`)).toHaveCount(0);
+      await expect(stackOf(page, 'Block Editor')).toHaveCount(1);
+    }
+    await expectSideStrip('right');
+    await expectSideStrip('left');
+
+    // A TOP/BOTTOM region collapses to a full-width bar with a horizontal label.
+    // Outside edit mode the empty side regions are hidden, so the bar spans the
+    // whole workspace width.
+    await moveViaMenu(page, 'Block Editor', 'Bottom dock');
+    await expect(page.locator('.aw-tabstack[data-region="bottom"]')).toHaveCount(1);
+    await exitEditMode(page);
+    await page.locator('.aw-region-bottom .aw-region-collapse').click();
+    await expect(page.locator('.aw-region-bottom.collapsed')).toHaveCount(1);
+
+    const band = page.locator('.aw-region-bottom .aw-region-strip');
+    await expect(band).toBeVisible();
+    const bandBox = (await band.boundingBox())!;
+    expect(Math.abs(bandBox.width - ws.width), `bottom strip ${Math.round(bandBox.width)} vs workspace ${ws.width}`).toBeLessThanOrEqual(2);
+    expect(bandBox.height).toBeLessThanOrEqual(40);
+    const bandLabel = band.locator('.aw-strip-text');
+    expect(await bandLabel.evaluate(writingMode)).toBe('horizontal-tb');
+    await expect(bandLabel).toContainText('Block Editor');
+  });
+
   test('a tab bar at the workspace top inserts a tab instead of docking to the top edge', async ({ page }) => {
     await editReady(page);
     await moveViaMenu(page, 'Block Editor', 'Right dock');

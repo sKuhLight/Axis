@@ -122,7 +122,9 @@ async function seedWideBoard(page: Page, deviceClass: 'desktop' | 'phone') {
   await page.reload();
   await expect(page.locator('[data-idx="0,0"].cell.block')).toBeVisible();
 }
-const storedKeys = (page: Page) => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('axs.surface.doc') || '{}')).filter((k) => k.startsWith('axs.be1.')).sort());
+const storedKeys = (page: Page) => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('axs.surface.doc') || '{}')).filter((k) => k.startsWith('axs.be2.')).sort());
+/** The stored `be1` boards (meta / seed excluded): v2 mode never writes one. */
+const be1BoardKeys = (page: Page) => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('axs.surface.doc') || '{}')).filter((k) => k.startsWith('axs.be1.')).sort());
 const stored = (page: Page, key: string) => page.evaluate((k) => (JSON.parse(localStorage.getItem('axs.surface.doc') || '{}') as Record<string, string>)[k] ?? null, key);
 
 test.describe('Block Editor touch (tablet profile)', () => {
@@ -337,8 +339,10 @@ test.describe('Block Editor touch (tablet profile)', () => {
     await page.keyboard.press('ArrowRight');
     await expect(tile(page, 'k5')).toHaveAttribute('data-be-x', '11');
     await page.locator('[data-be-arrange-done]').click();
-    await expect.poll(() => storedKeys(page)).toEqual(['axs.be1.Amp.Default.desktop']);
-    const desktop = await stored(page, 'axs.be1.Amp.Default.desktop');
+    await expect.poll(async () => (await storedKeys(page)).length).toBe(1);
+    const [desktopKey] = await storedKeys(page);
+    expect(desktopKey).toMatch(/^axs\.be2\.fm3:Amp@[0-9a-f]+\.Default\.desktop$/);
+    const desktop = await stored(page, desktopKey!);
 
     // the tablet profile inherits it until it changes something there
     await page.setViewportSize({ width: 1100, height: 800 });
@@ -361,10 +365,13 @@ test.describe('Block Editor touch (tablet profile)', () => {
     expect(Math.min(handle.width, handle.height)).toBeGreaterThanOrEqual(40);
     await page.locator('[data-be-arrange-done]').click();
 
-    await expect.poll(() => storedKeys(page)).toEqual(['axs.be1.Amp.Default.desktop', 'axs.be1.Amp.Default.tablet']);
-    const tablet = JSON.parse((await stored(page, 'axs.be1.Amp.Default.tablet'))!) as { boards: Record<string, { key?: string; x: number }[]> };
+    await expect.poll(async () => (await storedKeys(page)).length).toBe(2);
+    const [desktopStored, tabletKey] = await storedKeys(page);
+    expect(desktopStored).toMatch(/^axs\.be2\.fm3:Amp@[0-9a-f]+\.Default\.desktop$/);
+    expect(tabletKey).toBe(desktopStored!.replace(/\.desktop$/, '.tablet'));
+    const tablet = JSON.parse((await stored(page, tabletKey!))!) as { boards: Record<string, { key?: string; x: number }[]> };
     expect(tablet.boards.Authentic!.find((it) => it.key === 'k5')!.x).toBe(16);
-    expect(await stored(page, 'axs.be1.Amp.Default.desktop')).toBe(desktop); // the desktop board is untouched
+    expect(await stored(page, desktopKey!)).toBe(desktop); // the desktop board is untouched
   });
 });
 
@@ -430,6 +437,7 @@ for (const vp of [
       // reading, scrolling and paging the phone view wrote no board
       expect(await boardSaves(page)).toBe(0);
       expect(await storedKeys(page)).toEqual([]);
+      expect(await be1BoardKeys(page)).toEqual([]);
     });
 
     test('a positioned device page: at most four knobs a row, every title over its group; nothing written', async ({ page }) => {
@@ -465,6 +473,7 @@ for (const vp of [
       });
       expect(await boardSaves(page)).toBe(0);
       expect(await storedKeys(page)).toEqual([]);
+      expect(await be1BoardKeys(page)).toEqual([]);
     });
 
     test('a long-press opens the control menu (pin and modifier, no layout rows)', async ({ page }) => {
@@ -497,7 +506,10 @@ for (const vp of [
         const kept = JSON.parse((await stored(page, `axs.be1.Amp.Wide.${cls}`))!) as { boards: { Wide: { x: number }[] } };
         expect(kept.boards.Wide.map((it) => it.x)).toEqual([0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22]);
         expect(await boardSaves(page)).toBe(0);
-        expect(await storedKeys(page)).toEqual([`axs.be1.Amp.Wide.${cls}`]);
+        // the seeded be1 board is read-only in v2 mode: nothing under the be2 keys, and the test created
+        // no further be1 board (the seeded one is the only one)
+        expect(await storedKeys(page)).toEqual([]);
+        expect(await be1BoardKeys(page)).toEqual([`axs.be1.Amp.Wide.${cls}`]);
       });
     }
   });

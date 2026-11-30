@@ -34,8 +34,8 @@ export const REGION_BORDER_PX = 1;
 /** Edit mode: width of an empty left/right region strip, height of an empty top/bottom strip (CSS px). */
 export const EMPTY_SIDE_STRIP_PX = 44;
 export const EMPTY_BAND_STRIP_PX = 48;
-/** A user-collapsed region (`region.collapse`): DockRegion's 32×32 strip (CSS px). */
-export const COLLAPSED_REGION_PX = 32;
+/** A user-collapsed region (`region.collapse`): DockRegion renders a FULL-LENGTH strip (CSS px) as thick as a collapsed stack strip. */
+export const COLLAPSED_REGION_PX = COLLAPSED_STRIP_PX;
 
 export type StackCollapsedFn = (stack: TabStackDockNode) => boolean;
 
@@ -174,7 +174,7 @@ export interface DockWorkspaceLayout {
   regionContentRects: Partial<Record<DockRegionId, WorkbenchRect>>;
   /** Empty regions (strips, or the main placeholder). */
   emptyRegions: { region: DockRegionId; rect: WorkbenchRect }[];
-  /** Occupied regions the user collapsed (their 32px strip). */
+  /** Occupied regions the user collapsed (their full-length strip). */
   collapsedRegions: { region: DockRegionId; rect: WorkbenchRect }[];
   /** Every rendered tab stack. */
   stacks: Map<string, { rect: WorkbenchRect; region: DockRegionId; collapsed: boolean }>;
@@ -184,9 +184,10 @@ export interface DockWorkspaceLayout {
  * The whole EDIT-MODE workspace laid out the way DockWorkspace + DockRegion +
  * DockNode render it: a row of left | centre column (top / main / bottom) |
  * right; side regions at their stored or default size with a 1px inner border;
- * empty side regions as 44/48px strips; a user-collapsed region as DockRegion's
- * 32×32 strip; an all-strips region shrunk to its strips (main pins them to its
- * top). CSS px; a pure mirror for round-trip tests of the landing geometry.
+ * empty side regions as 44/48px strips; a user-collapsed region as a full-length
+ * strip (its own axis thickened, the cross axis full); an all-strips region
+ * shrunk to its strips (main pins them to its top). CSS px; a pure mirror for
+ * round-trip tests of the landing geometry.
  */
 export function layoutDockWorkspace(
   dock: DockLayout,
@@ -198,28 +199,31 @@ export function layoutDockWorkspace(
   const out: DockWorkspaceLayout = { regionRects: {}, regionContentRects: {}, emptyRegions: [], collapsedRegions: [], stacks: new Map() };
   const side = (region: DockRegionId) => region === 'left' || region === 'right';
 
-  // Extent of a region along its own axis, plus its cross size when not full.
-  const extentOf = (region: DockRegionId): { size: number; cross: number | null } => {
+  // Extent of a region along its own axis; the cross axis is always full (a
+  // collapsed region is a full-length strip, not a box).
+  const extentOf = (region: DockRegionId): number => {
     const root = dock.root[region];
     const state = dock.regions[region];
-    if (!root) return { size: side(region) ? EMPTY_SIDE_STRIP_PX : EMPTY_BAND_STRIP_PX, cross: state?.collapsed ? COLLAPSED_REGION_PX : null };
-    if (state?.collapsed) return { size: COLLAPSED_REGION_PX, cross: COLLAPSED_REGION_PX };
-    if (isDockNodeCollapsed(root, isCollapsed)) return { size: collapsedNodeExtent(root, side(region) ? 'horizontal' : 'vertical', isCollapsed, m), cross: null };
-    return { size: state?.sizePx || (side(region) ? DEFAULT_SIDE_REGION_PX : DEFAULT_BAND_REGION_PX), cross: null };
+    // A user-collapsed region is a full-length strip: a fixed thickness along
+    // its own axis and the WHOLE cross axis (full height / full width).
+    if (state?.collapsed) return COLLAPSED_REGION_PX;
+    if (!root) return side(region) ? EMPTY_SIDE_STRIP_PX : EMPTY_BAND_STRIP_PX;
+    if (isDockNodeCollapsed(root, isCollapsed)) return collapsedNodeExtent(root, side(region) ? 'horizontal' : 'vertical', isCollapsed, m);
+    return state?.sizePx || (side(region) ? DEFAULT_SIDE_REGION_PX : DEFAULT_BAND_REGION_PX);
   };
 
   const ws = workspace;
   const left = extentOf('left');
   const right = extentOf('right');
-  out.regionRects.left = { left: ws.left, top: ws.top, width: left.size, height: left.cross ?? ws.height };
-  out.regionRects.right = { left: ws.left + ws.width - right.size, top: ws.top, width: right.size, height: right.cross ?? ws.height };
-  const cx = ws.left + left.size;
-  const cw = Math.max(0, ws.width - left.size - right.size);
+  out.regionRects.left = { left: ws.left, top: ws.top, width: left, height: ws.height };
+  out.regionRects.right = { left: ws.left + ws.width - right, top: ws.top, width: right, height: ws.height };
+  const cx = ws.left + left;
+  const cw = Math.max(0, ws.width - left - right);
   const top = extentOf('top');
   const bottom = extentOf('bottom');
-  out.regionRects.top = { left: cx, top: ws.top, width: top.cross ?? cw, height: top.size };
-  out.regionRects.bottom = { left: cx, top: ws.top + ws.height - bottom.size, width: bottom.cross ?? cw, height: bottom.size };
-  out.regionRects.main = { left: cx, top: ws.top + top.size, width: cw, height: Math.max(0, ws.height - top.size - bottom.size) };
+  out.regionRects.top = { left: cx, top: ws.top, width: cw, height: top };
+  out.regionRects.bottom = { left: cx, top: ws.top + ws.height - bottom, width: cw, height: bottom };
+  out.regionRects.main = { left: cx, top: ws.top + top, width: cw, height: Math.max(0, ws.height - top - bottom) };
 
   for (const region of ['left', 'right', 'top', 'bottom', 'main'] as DockRegionId[]) {
     const rect = out.regionRects[region]!;

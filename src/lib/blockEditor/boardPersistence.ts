@@ -164,6 +164,60 @@ export interface LoadBoardInput {
 /** One previous built-in seed, or several (null entries are skipped). */
 export type PreviousSeeds = BeBoard | null | readonly (BeBoard | null)[];
 
+/** The previous-seed recognition of a stored Default board (see `loadBoard`): the current built-in seed, and
+ *  the shapes a stored board must equal to count as never changed by the user. */
+export interface PreviousSeedInfo {
+  /** The current built-in seed (normalized; a Default one stamped with the current variant). */
+  current: BeBoard;
+  /** Shapes of the earlier seeds, minus the current one and the ambiguous graph-removed ones. */
+  prevShapes: ReadonlySet<string>;
+}
+
+export interface PreviousSeedInput {
+  storage: KeyValueStore;
+  slug: string;
+  profile: string;
+  catalogKeys: Iterable<string>;
+  seed: BeBoard;
+  variantSig?: string;
+  viewsByKey?: ReadonlyMap<string, readonly BeView[]>;
+  previousSeed?: PreviousSeeds | (() => PreviousSeeds);
+  /** Whether the family has a saved "default for this block type". Defaults to the `be1` reader; the `be2`
+   *  loader passes its own rule (a `be2seed` tombstone counts as "no user seed" even while `be1seed` exists). */
+  userSeed?: boolean;
+}
+
+/** Work out the previous-seed recognition for a stored Default board. Null when it does not apply (another
+ *  profile, no previous seeds, or a saved "default for this block type" — that one is the reference then).
+ *  Pure; the previous seeds are built only when the caller has a stored Default board to compare. */
+export function previousSeedInfo(input: PreviousSeedInput): PreviousSeedInfo | null {
+  if (input.profile !== DEFAULT_PROFILE || !input.previousSeed || (input.userSeed ?? hasUserSeed(input.storage, input.slug))) return null;
+  const keys = input.catalogKeys instanceof Set ? (input.catalogKeys as Set<string>) : new Set(input.catalogKeys);
+  const sig = input.variantSig ?? input.seed.variantSig ?? '';
+  const norm = (b: BeBoard) => normalizeBoard(sig ? { ...b, variantSig: sig } : b, keys, { viewsByKey: input.viewsByKey, keepKeys: isBlockLevelKey });
+  const prevRaw = typeof input.previousSeed === 'function' ? input.previousSeed() : input.previousSeed;
+  const prevs = (Array.isArray(prevRaw) ? prevRaw : [prevRaw]).filter((b): b is BeBoard => !!b);
+  if (!prevs.length) return null;
+  const current = norm(input.seed);
+  const currentShape = boardShape(current, keys);
+  const previous = prevs.map(norm);
+  // A previous seed that is exactly the current one — or another previous one — without its graph displays
+  // is ambiguous: a stored board of that shape may just as well be that seed with its graphs removed by
+  // the user. The user's removal wins (no upgrade; "Reset to device layout" brings the graphs back).
+  const noGraphs = new Set([...keys].filter((k) => !isGraphKey(k)));
+  const graphsRemoved = new Set([current, ...previous].filter(hasGraph).map((b) => boardShape(b, noGraphs)));
+  const prevShapes = new Set(previous.map((b) => boardShape(b, keys)).filter((s) => s !== currentShape && !graphsRemoved.has(s)));
+  return prevShapes.size ? { current, prevShapes } : null;
+}
+
+/** True when a stored Default board is still exactly a previous built-in seed — and holds only controls the
+ *  catalog lists now (kept, not drawn controls make it unknown). */
+export function isUntouchedSeed(board: BeBoard, info: PreviousSeedInfo | null, keys: ReadonlySet<string>): boolean {
+  if (!info) return false;
+  if (!regions(board).every((pg) => pageItems(board, pg).every((it) => isDivider(it) || keys.has(it.key)))) return false;
+  return info.prevShapes.has(boardShape(board, keys));
+}
+
 /** Load a board. Chain: own device-class key → desktop key → (only while the family is not migrated:)
  *  previous editor's key, then for `Default` the pre-profile key, both migrated → the user's family
  *  seed (not for `Blank`) → `seed`.
@@ -194,32 +248,9 @@ export function loadBoard(input: LoadBoardInput): { board: BeBoard; source: Boar
   // a stored Default board that is still exactly the previous built-in seed follows the current one
   // (worked out only when a stored Default board is found)
   const stamp = (b: BeBoard): BeBoard => (isDefault && sig ? { ...b, variantSig: sig } : b);
-  let upgrade: { prevShapes: ReadonlySet<string>; current: BeBoard } | null | undefined;
-  const upgradeInfo = () => {
-    if (upgrade !== undefined) return upgrade;
-    upgrade = null;
-    const prevRaw = typeof input.previousSeed === 'function' ? input.previousSeed() : input.previousSeed;
-    const prevs = (Array.isArray(prevRaw) ? prevRaw : [prevRaw]).filter((b): b is BeBoard => !!b);
-    if (!isDefault || !prevs.length || hasUserSeed(storage, slug)) return upgrade;
-    const current = norm(stamp(input.seed));
-    const currentShape = boardShape(current, keys);
-    const previous = prevs.map((b) => norm(stamp(b)));
-    // A previous seed that is exactly the current one — or another previous one — without its graph displays
-    // is ambiguous: a stored board of that shape may just as well be that seed with its graphs removed by
-    // the user. The user's removal wins (no upgrade; "Reset to device layout" brings the graphs back).
-    const noGraphs = new Set([...keys].filter((k) => !isGraphKey(k)));
-    const graphsRemoved = new Set([current, ...previous].filter(hasGraph).map((b) => boardShape(b, noGraphs)));
-    const prevShapes = new Set(previous.map((b) => boardShape(b, keys)).filter((s) => s !== currentShape && !graphsRemoved.has(s)));
-    if (prevShapes.size) upgrade = { prevShapes, current };
-    return upgrade;
-  };
-  const untouched = (b: BeBoard): boolean => {
-    if (!isDefault || !input.previousSeed) return false;
-    // every stored control must be one the catalog lists now (kept, not drawn controls make it unknown)
-    if (!regions(b).every((pg) => pageItems(b, pg).every((it) => isDivider(it) || keys.has(it.key)))) return false;
-    const u = upgradeInfo();
-    return !!u && u.prevShapes.has(boardShape(b, keys));
-  };
+  let upgrade: PreviousSeedInfo | null | undefined;
+  const upgradeInfo = () => (upgrade === undefined ? (upgrade = previousSeedInfo({ storage, slug, profile, catalogKeys: keys, seed: input.seed, variantSig: input.variantSig, viewsByKey: input.viewsByKey, previousSeed: input.previousSeed })) : upgrade);
+  const untouched = (b: BeBoard): boolean => isUntouchedSeed(b, upgradeInfo(), keys);
 
   const chain: [BoardSource, KeyValueStore, string][] = [];
   if (deviceClass !== 'desktop') chain.push(['own', storage, boardKey(slug, profile, deviceClass)]);
@@ -321,11 +352,11 @@ function pageShape(b: BeBoard, pg: string, keys?: ReadonlySet<string>): string[]
   return pageItems(b, pg)
     .filter((it: BeItem) => isDivider(it) || !keys || keys.has(it.key))
     .map((it: BeItem) =>
-      isDivider(it) ? `d:${it.kind}:${it.x},${it.y},${it.w},${it.h}:${it.label ?? ''}` : `c:${it.key}:${it.view}:${it.x},${it.y},${it.w},${it.h}`
+      isDivider(it) ? `d:${it.kind}:${it.x},${it.y},${it.w},${it.h}:${it.label ?? ''}` : `c:${it.key}:${it.view}:${it.x},${it.y},${it.w},${it.h}:${it.eqStyle ?? ''}`
     )
     .sort();
 }
-function boardShape(b: BeBoard, keys?: ReadonlySet<string>): string {
+export function boardShape(b: BeBoard, keys?: ReadonlySet<string>): string {
   return JSON.stringify([b.pageOrder.map((pg) => [pg, pageShape(b, pg, keys)]), fixedShape(b, keys)]);
 }
 function fixedShape(b: BeBoard, keys?: ReadonlySet<string>): unknown {

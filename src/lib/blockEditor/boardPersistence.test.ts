@@ -1,4 +1,7 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   boardDiffersFromSeed,
   boardKey,
@@ -31,8 +34,11 @@ import { FIXED_PAGE, moveToPage, normalizeBoard, type BeBoard, type BeFixedArea 
 import { builtInSeed, previousSeeds } from './boardSeeds';
 import { buildCatalog } from './catalog';
 import { buildCuratedBoardV2, buildDeviceLayoutBoardV2 } from './deviceLayoutBoardV2';
+import { hiddenLayoutControls } from './visibility';
 import { layoutVariantSig } from '../deviceLayoutBoard';
-import type { DeviceLayout } from '../types';
+import type { BlockParams, DeviceLayout, LayoutControl } from '../types';
+import { parseBlockVisuals } from '../blockVisuals';
+import { eqStylesFromVisuals } from './eqStyles';
 
 const memory = (init: Record<string, string> = {}): KeyValueStore & { data: Record<string, string>; writes: string[] } => {
   const data = { ...init };
@@ -61,8 +67,51 @@ const v1 = (tag: string, sig?: string): string =>
   JSON.stringify({ pageOrder: [tag], page: tag, boards: { [tag]: [{ id: 'w', key: 'k2', x: 1, y: 0, w: 1, h: 1, view: 'knob' }] }, ...(sig ? { variantSig: sig } : {}) });
 const base = { slug: 'amp', catalogKeys: keys, seed };
 
-describe('deviceClassFrom', () => {
-  it('prefers the workbench breakpoint, else the viewport', () => {
+describe('load-time clamping after a spec change', () => {
+  it('keeps an eq tile style through a save/load cycle (the schema keeps it, the seed swap does not drop it)', () => {
+    const store = memory();
+    const styled: BeBoard = {
+      v: 2,
+      pageOrder: ['EQ'],
+      page: 'EQ',
+      variantSig: 'v1sig',
+      boards: { EQ: [{ id: 'e', key: 'k1', view: 'eq', eqStyle: 'knobs', x: 0, y: 0, w: 8, h: 4 }] }
+    };
+    saveBoard({ storage: store, slug: 'amp', profile: 'Default', deviceClass: 'desktop', board: styled });
+    const r = loadBoard({ ...base, storage: store, profile: 'Default', deviceClass: 'desktop' });
+    expect(r.board.boards.EQ![0]).toMatchObject({ view: 'eq', eqStyle: 'knobs' });
+    // and the style counts as a change: the same tiles without it are the seed, with it they are not
+    const plain: BeBoard = { v: 2, pageOrder: ['EQ'], page: 'EQ', boards: { EQ: [{ id: 'e', key: 'k1', view: 'eq', x: 0, y: 0, w: 8, h: 4 }] } };
+    const allKeys = new Set([...keys, 'eq']);
+    expect(boardDiffersFromSeed(styled, plain, allKeys)).toBe(true);
+    expect(boardDiffersFromSeed(plain, plain, allKeys)).toBe(false);
+    // a stored unknown style is dropped instead of failing the board
+    const garbage = JSON.stringify({ ...styled, boards: { EQ: [{ id: 'e', key: 'k1', view: 'eq', eqStyle: 'bars', x: 0, y: 0, w: 8, h: 4 }] } });
+    const bad = loadBoard({ ...base, storage: memory({ [boardKey('amp', 'Default', 'desktop')]: garbage }), profile: 'Default', deviceClass: 'desktop' });
+    expect((bad.board.boards.EQ![0] as { eqStyle?: string }).eqStyle).toBeUndefined();
+  });
+  it('raises a stored graph below the 2×2 minimum (one migration row; no seed rebuild)', () => {
+    const stored: BeBoard = {
+      v: 2,
+      pageOrder: ['G'],
+      page: 'G',
+      boards: { G: [{ id: 'g1', key: 'graph:speaker', view: 'graph', x: 0, y: 0, w: 2, h: 1 }] }
+    };
+    const st = memory({ [boardKey('amp', 'Default', 'desktop')]: JSON.stringify(stored) });
+    const r = loadBoard({
+      ...base,
+      catalogKeys: new Set([...keys, 'graph:speaker']),
+      storage: st,
+      profile: 'Default',
+      deviceClass: 'desktop',
+      seed: stored
+    });
+    // WP10 (P10): the live floor is 2, so a stored 1-cell-high graph is raised (normalize runs on load).
+    expect(r.board.boards.G![0]).toMatchObject({ w: 2, h: 2 });
+  });
+});
+
+describe('deviceClassFrom', () => {  it('prefers the workbench breakpoint, else the viewport', () => {
     expect(deviceClassFrom({ workbenchBreakpoint: 'tablet', viewportWidth: 2000 })).toBe('tablet');
     expect(deviceClassFrom({ workbenchBreakpoint: 'phone', viewportWidth: 2000 })).toBe('phone');
     expect(deviceClassFrom({ viewportWidth: 759 })).toBe('phone');
@@ -356,6 +405,45 @@ describe('graph displays: an untouched legacy Default picks up its anchored grap
     const st = memory({ [boardKey('comp', 'Default', 'desktop')]: JSON.stringify({ ...now, boards: { Basic: [...now.boards.Basic!].map((i) => ('key' in i && i.key === 'k2' ? { ...i, x: 20 } : i)) } }) });
     const r = loadBoard({ ...input(st), catalogKeys: noGraphs.map((c) => c.key) });
     expect(hasGraph(r.board)).toBe(true);
+  });
+});
+
+describe('retired EQ graph displays migrate to the editable eq tile', () => {
+  // the pre-unification catalog listed each served EQ as a read-only graph display; now only the eq tile exists
+  const visuals = [
+    { key: 'inputEq', kind: 'eq' as const, title: 'Input EQ', mode: 'parametric', roles: {}, bands: [{ key: 'p', freq: 0, gain: 1 }] },
+    { key: 'outputEq', kind: 'eq' as const, title: 'Output EQ', mode: 'graphic', roles: {}, bands: [{ key: 'b0', centerHz: 62, gain: 2 }] }
+  ];
+  const cat = buildCatalog({ params: [0, 1, 2].map((id) => ({ id, name: `P${id}` })), enums: [], eqViews: ['eqIn', 'eqOut'], visuals });
+  const ckeys = new Set(cat.map((c) => c.key));
+  const seed: BeBoard = { v: 2, pageOrder: ['Main'], page: 'Main', boards: { Main: [{ id: 'e', key: 'eq', view: 'eqIn', x: 0, y: 0, w: 8, h: 4 }] } };
+  const input = (st: KeyValueStore) => ({ storage: st, slug: 'amp', profile: 'Mine', deviceClass: 'desktop' as const, catalogKeys: ckeys, seed });
+  const stored: BeBoard = {
+    v: 2,
+    pageOrder: ['Output EQ'],
+    page: 'Output EQ',
+    boards: { 'Output EQ': [{ id: 'g', key: 'graph:outputEq', view: 'graph', x: 4, y: 2, w: 8, h: 4 }] }
+  };
+
+  it('replaces graph:outputEq in place with one editable eqOut tile; a second load is a no-op', () => {
+    expect(cat.some((c) => c.key === 'graph:outputEq')).toBe(false);
+    const st = memory({ [boardKey('amp', 'Mine', 'desktop')]: JSON.stringify(stored) });
+    const r = loadBoard(input(st));
+    expect(r.board.boards['Output EQ']).toEqual([{ id: 'g', key: 'eq', view: 'eqOut', x: 4, y: 2, w: 8, h: 4 }]);
+    // idempotent: the migrated board loaded again is deep-equal (and the inputEq style works the same way)
+    const again = loadBoard(input(memory({ [boardKey('amp', 'Mine', 'desktop')]: JSON.stringify(r.board) })));
+    expect(again.board).toEqual(r.board);
+    const inStored = loadBoard(input(memory({ [boardKey('amp', 'Mine', 'desktop')]: JSON.stringify({ ...stored, boards: { 'Output EQ': [{ id: 'g', key: 'graph:inputEq', view: 'graph', x: 0, y: 0, w: 8, h: 4 }] } }) })));
+    expect(inStored.board.boards['Output EQ']![0]).toMatchObject({ key: 'eq', view: 'eqIn' });
+  });
+
+  it('drops the retired graph instead when the page already holds an eq tile', () => {
+    const both: BeBoard = {
+      ...stored,
+      boards: { 'Output EQ': [{ id: 'e', key: 'eq', view: 'eqOut', x: 0, y: 0, w: 8, h: 4 }, ...stored.boards['Output EQ']!] }
+    };
+    const r = loadBoard(input(memory({ [boardKey('amp', 'Mine', 'desktop')]: JSON.stringify(both) })));
+    expect(r.board.boards['Output EQ']).toEqual([{ id: 'e', key: 'eq', view: 'eqOut', x: 0, y: 0, w: 8, h: 4 }]);
   });
 });
 
@@ -814,7 +902,7 @@ describe('migration to the fixed area: an untouched earlier default follows the 
     expect(flavours['current default on an older server'].fixed).toBeDefined();
     const before = Object.values(flavours);
     expect(before.some((b) => boardDiffersFromSeed(b, now))).toBe(true);
-    expect(previous()).toEqual(before);
+    expect(previous()).toEqual(expect.arrayContaining(before));
   });
 
   for (const [name, old] of Object.entries(flavours)) {
@@ -915,5 +1003,560 @@ describe('migration to the fixed area: an untouched earlier default follows the 
     expect(st.writes).toEqual([]);
     const edited: BeBoard = { ...old, boards: { ...old.boards, Main: old.boards.Main!.slice(1) } };
     expect(loadBoard(inC(stored(edited))).source).toBe('desktop');
+  });
+});
+
+// M3 (F-16/F-17/F-18) migration matrix row: the server now binds editor pseudo-buttons and lists the
+// float-row selectors and layout meters it used to drop. A Default board a user never arranged must upgrade
+// ONCE (marker policy (a)); a board they arranged must keep every cell.
+describe('bindless controls: an untouched pre-M3 Default upgrades once, an arranged one keeps its cells', () => {
+  const opts2 = [{ value: 0, label: 'OFF' }, { value: 1, label: 'ON' }];
+  const cat = buildCatalog({
+    params: [{ id: 0, name: 'P0' }, { id: 61, name: 'VU', admitted: 'meter' }],
+    enums: [{ id: 7, name: 'Kill Dry', options: opts2, admitted: 'floatRow' }]
+  });
+  const ckeys = cat.map((c) => c.key);
+  const k = (id: number) => ({ label: `P${id}`, paramName: `P${id}`, paramId: id, widget: 'knob' as const, rawWidget: 'knob' });
+  // the editor's pseudo-button (own id 65286, presses CABINET_MUTE1 = pid 7) and a layout meter (pid 61)
+  const button = { label: 'M', paramName: 'CABINET_BTN_MUTE1', paramId: 65286, widget: 'button' as const, rawWidget: 'btnSquare', boundParamId: 7 };
+  const meter = { label: '', paramName: 'VU', paramId: 61, widget: 'meter' as const, rawWidget: 'meterVuVert' };
+  const layout: DeviceLayout = { family: 'CABINET', variantName: 'Align', pages: [{ name: 'Align', rows: [{ section: 'parameters', controls: [k(0), button, meter] }] }] };
+  const seedInput = { layout, catalog: cat, mainParamIds: new Set([0]) };
+  const now = builtInSeed(seedInput);
+  // the board the pre-M3 build made of the same block: no bound button, no admitted entries
+  const preM3Catalog = cat.filter((c) => c.admitted === undefined);
+  const preM3Layout: DeviceLayout = { ...layout, pages: [{ name: 'Align', rows: [{ section: 'parameters', controls: [k(0), { ...button, boundParamId: undefined }, meter] }] }] };
+  const preM3 = buildDeviceLayoutBoardV2(preM3Layout, preM3Catalog)!;
+  const input = (st: KeyValueStore) => ({ storage: st, slug: 'cab', profile: 'Default', deviceClass: 'desktop' as const, catalogKeys: ckeys, seed: now, previousSeed: () => previousSeeds(seedInput) });
+  const stored = (b: BeBoard) => memory({ [boardKey('cab', 'Default', 'desktop')]: JSON.stringify(b) });
+
+  it('the pre-M3 default is one of the recognised previous seeds (the strip does the work)', () => {
+    expect(buildDeviceLayoutBoardV2(preM3Layout, preM3Catalog)!).toEqual(preM3);
+    expect(previousSeeds(seedInput).some((b) => !boardDiffersFromSeed(b, preM3))).toBe(true);
+    expect(boardDiffersFromSeed(preM3, now)).toBe(true); // premise: the fixes visibly change this block
+  });
+
+  it('untouched: loads the current default once (buttons, Kill Dry and the meter appear), writes nothing', () => {
+    const st = stored(normalizeBoard(preM3, ckeys));
+    const r = loadBoard(input(st));
+    expect(r.source).toBe('seed');
+    expect(boardDiffersFromSeed(r.board, now)).toBe(false);
+    const drawn = r.board.pageOrder.flatMap((p) => r.board.boards[p]!.flatMap((i) => ('key' in i ? [i.key] : [])));
+    expect(drawn).toEqual(expect.arrayContaining(['e7', 'k61']));
+    expect(st.writes).toEqual([]);
+  });
+
+  it('arranged: the old board keeps its own cells and never gains the new controls', () => {
+    const edited: BeBoard = { ...preM3, boards: { ...preM3.boards, Align: preM3.boards.Align!.map((i) => ('key' in i && i.key === 'k0' ? { ...i, x: 20, y: 20 } : i)) } };
+    const st = stored(edited);
+    const before = { ...st.data };
+    const r = loadBoard(input(st));
+    expect(r.source).toBe('desktop');
+    expect(r.board).toEqual(normalizeBoard(edited, ckeys));
+    expect(r.board.pageOrder.flatMap((p) => r.board.boards[p]!.flatMap((i) => ('key' in i ? [i.key] : [])))).not.toContain('e7');
+    expect(st.data).toEqual(before);
+  });
+});
+
+// A same-block instance ref (`ID_OUTPUT1` on the Output block's Leveling Panel) only becomes a tile once the
+// server adds `crossBlock.effectId`; without it `isForeignControl` keeps it a gap. A pre-M3 Output default must
+// therefore be recognised with that key stripped as well.
+describe('bindless controls: a same-block instance ref (F-16) does not hide a pre-M3 default', () => {
+  const OWNER = 42;
+  const ref = (paramName: string, paramId: number, effect: string, effectId?: number) => ({
+    label: paramName, paramName, paramId, widget: 'knob' as const, rawWidget: 'knob',
+    crossBlock: { effect, family: 'OUTPUT', paramName, paramId, ...(effectId !== undefined ? { effectId } : {}) }
+  });
+  const plain = { label: 'Level', paramName: 'OUTPUT_LEVEL', paramId: 0, widget: 'knob' as const, rawWidget: 'knob' };
+  const controls = (bind: boolean) => [plain, ref('OUTPUT_VUL', 16, 'ID_OUTPUT1', bind ? OWNER : undefined), ref('OUTPUT_VUR', 17, 'ID_OUTPUT2', bind ? OWNER : undefined)];
+  const layout = (bind: boolean): DeviceLayout => ({ family: 'OUTPUT', variantName: 'LevelingPanel', pages: [{ name: 'Level', rows: [{ section: 'parameters', controls: controls(bind) }] }] });
+  const params = [{ id: 0, name: 'Level' }, { id: 16, name: 'VU L' }, { id: 17, name: 'VU R' }];
+  const cat = buildCatalog({ layout: layout(true), effectId: OWNER, params, enums: [] });
+  const ckeys = cat.map((c) => c.key);
+  const seedInput = { layout: layout(true), catalog: cat, mainParamIds: new Set([0]), effectId: OWNER };
+  const now = builtInSeed(seedInput);
+  const preM3 = buildDeviceLayoutBoardV2(layout(false), buildCatalog({ layout: layout(false), effectId: OWNER, params, enums: [] }), { effectId: OWNER })!;
+  const input = (st: KeyValueStore) => ({ storage: st, slug: 'output', profile: 'Default', deviceClass: 'desktop' as const, catalogKeys: ckeys, seed: now, previousSeed: () => previousSeeds(seedInput) });
+  const stored = (b: BeBoard) => memory({ [boardKey('output', 'Default', 'desktop')]: JSON.stringify(b) });
+
+  it('without effectId the refs are gaps; with it they bind, so the two defaults differ', () => {
+    const onPage = (b: BeBoard) => b.boards.Level!.flatMap((i) => ('key' in i ? [i.key] : [])).sort();
+    expect(onPage(preM3)).toEqual(['k0']); // the same-block instance refs stayed gaps (their params fell to "More")
+    expect(onPage(now)).toEqual(['k0', 'k16', 'k17']);
+    expect(preM3.pageOrder).toContain('More');
+    expect(now.pageOrder).not.toContain('More');
+    // the pre-M3 shape is one of the recognised previous seeds (the strip drops effectId too)
+    expect(previousSeeds(seedInput).some((b) => !boardDiffersFromSeed(b, preM3))).toBe(true);
+  });
+
+  it('untouched pre-M3: upgrades once (the VU tiles appear), writes nothing', () => {
+    const st = stored(normalizeBoard(preM3, ckeys));
+    const r = loadBoard(input(st));
+    expect(r.source).toBe('seed');
+    expect(boardDiffersFromSeed(r.board, now)).toBe(false);
+    expect(st.writes).toEqual([]);
+  });
+
+  it('arranged pre-M3: kept as it is', () => {
+    const edited: BeBoard = { ...preM3, boards: { ...preM3.boards, Level: preM3.boards.Level!.map((i) => ('key' in i && i.key === 'k0' ? { ...i, x: 20, y: 20 } : i)) } };
+    const r = loadBoard(input(stored(edited)));
+    expect(r.source).toBe('desktop');
+    expect(r.board).toEqual(normalizeBoard(edited, ckeys));
+  });
+});
+
+describe('M4b: an untouched pre-M4 Default re-seeds once (template / size / visibleIf ignored)', () => {
+  // Three device grids in the shapes the real layouts use (an 85/180 knob grid, a finer FM9-like one, a
+  // coarse III-like one); every control carries M4a metadata the pre-M4 Axis ignored.
+  const grids = {
+    fm3: { x: 305, y: 50, dx: 85, dy: 180 },
+    fm9: { x: 300, y: 40, dx: 80, dy: 160 },
+    iii: { x: 300, y: 45, dx: 90, dy: 190 }
+  };
+  const layoutFor = (grid: { x: number; y: number; dx: number; dy: number }): DeviceLayout => ({
+    family: 'CABINET',
+    variantName: '1',
+    pages: [{
+      name: 'Align',
+      template: { name: 'LAYOUT_MIXER1', parameters: grid, mixer: { ...grid, x: 1179 } },
+      fixed: { bypass: '1188,360' },
+      rows: [{
+        section: 'parameters',
+        controls: [
+          { label: '', paramName: null, paramId: null, widget: 'graph', rawWidget: 'graph_cab', graphKey: 'cabAlign', size: { w: 10, h: 1 }, placement: { positionExact: `${grid.x},${grid.y - 32}` } },
+          { label: 'Zoom', paramName: 'CABINET_ZOOM', paramId: 40, widget: 'toggle', rawWidget: 'toggle', visibleIf: { paramId: 40, anyValue: [0] }, placement: { positionExact: `${grid.x - 109},${grid.y + 180}` } },
+          { label: 'P0', paramName: 'P0', paramId: 0, widget: 'knob', rawWidget: 'knob', size: { w: 2, h: 1 }, placement: { col: 0 } },
+          { label: 'P1', paramName: 'P1', paramId: 1, widget: 'knob', rawWidget: 'knob', placement: { col: 1 } }
+        ]
+      }]
+    }]
+  });
+  /** The same layout as a server BEFORE M4 served it (no template / fixed / size / visibleIf). */
+  const preM4 = (l: DeviceLayout): DeviceLayout => ({
+    ...l,
+    pages: l.pages.map((p) => {
+      const strip = (c: LayoutControl): LayoutControl => {
+        const { size: _s, visibleIf: _v, ...rest } = c;
+        return rest;
+      };
+      const { template: _t, fixed: _f, ...page } = p as typeof p & { template?: unknown; fixed?: unknown };
+      return { ...page, rows: p.rows.map((r) => ({ ...r, controls: r.controls.map(strip) })) };
+    })
+  });
+  const cat = buildCatalog({
+    params: [{ id: 0, name: 'P0' }, { id: 1, name: 'P1' }],
+    enums: [{ id: 40, name: 'Zoom', options: [{ value: 0, label: 'OFF' }, { value: 1, label: 'ON' }] }],
+    visuals: [{ key: 'cabAlign', kind: 'cabAlign', title: 'Cab Align', roles: {} }]
+  });
+  const ckeys = cat.map((c) => c.key);
+
+  for (const [device, grid] of Object.entries(grids)) {
+    it(`${device}: the pre-M4 default is recognised, re-seeds once, and writes nothing`, () => {
+      const layout = layoutFor(grid);
+      const { hidden, suffix } = hiddenLayoutControls(layout, (id) => (id === 40 ? { value: 0 } : undefined));
+      const input = { layout, catalog: cat, mainParamIds: new Set([0]), hidden, variantSuffix: suffix };
+      const now = builtInSeed(input);
+      const before = buildDeviceLayoutBoardV2(preM4(layout), cat)!;
+      expect(previousSeeds(input)).toEqual(expect.arrayContaining([before]));
+      expect(boardDiffersFromSeed(before, now)).toBe(true);
+
+      const st = memory({ [boardKey('cabinet', 'Default', 'desktop')]: JSON.stringify(before) });
+      const r = loadBoard({ storage: st, slug: 'cabinet', profile: 'Default', deviceClass: 'desktop', catalogKeys: ckeys, seed: now, variantSig: layoutVariantSig(layout), previousSeed: () => previousSeeds(input) });
+      expect(r.source).toBe('seed');
+      expect(boardDiffersFromSeed(r.board, now)).toBe(false);
+      expect(st.writes).toEqual([]);
+    });
+
+    it(`${device}: a user board keeps its stored sizes`, () => {
+      const layout = layoutFor(grid);
+      const input = { layout, catalog: cat, mainParamIds: new Set([0]) };
+      const now = builtInSeed(input);
+      const before = buildDeviceLayoutBoardV2(preM4(layout), cat)!;
+      const mine: BeBoard = { ...before, boards: { ...before.boards, Align: before.boards.Align!.map((i) => ('key' in i && i.key === 'k0' ? { ...i, w: 6, h: 4 } : i)) } };
+      const st = memory({ [boardKey('cabinet', 'Default', 'desktop')]: JSON.stringify(mine) });
+      const r = loadBoard({ storage: st, slug: 'cabinet', profile: 'Default', deviceClass: 'desktop', catalogKeys: ckeys, seed: now, variantSig: layoutVariantSig(layout), previousSeed: () => previousSeeds(input) });
+      expect(r.source).toBe('desktop');
+      expect(r.board.boards.Align!.find((i) => 'key' in i && i.key === 'k0')).toMatchObject({ w: 6, h: 4 });
+    });
+
+    it(`${device}: a pre-M4 board with its graph removed is the user's, not a default`, () => {
+      const layout = layoutFor(grid);
+      const input = { layout, catalog: cat, mainParamIds: new Set([0]) };
+      const now = builtInSeed(input);
+      const before = buildDeviceLayoutBoardV2(preM4(layout), cat)!;
+      const noGraph: BeBoard = { ...before, boards: { ...before.boards, Align: before.boards.Align!.filter((i) => !('key' in i && i.key === 'graph:cabAlign')) } };
+      const st = memory({ [boardKey('cabinet', 'Default', 'desktop')]: JSON.stringify(noGraph) });
+      const r = loadBoard({ storage: st, slug: 'cabinet', profile: 'Default', deviceClass: 'desktop', catalogKeys: ckeys, seed: now, variantSig: layoutVariantSig(layout), previousSeed: () => previousSeeds(input) });
+      expect(r.source).toBe('desktop');
+      expect(r.board.boards.Align!.some((i) => 'key' in i && i.key === 'graph:cabAlign')).toBe(false);
+    });
+  }
+});
+
+describe('M5a: an untouched pre-M5a AMP Default re-seeds once (no speaker impedance tile)', () => {
+  const grid = { x: 305, y: 50, dx: 85, dy: 180 };
+  const knobAt = (id: number, name: string, col: number): LayoutControl => ({ label: name, paramName: name, paramId: id, widget: 'knob', rawWidget: 'knob', placement: { col } });
+  const symbols: [number, string][] = [
+    [1, 'DISTORT_SPKRLFREQ'], [2, 'DISTORT_SPKRLFGAIN'], [3, 'DISTORT_SPKRLFQ'],
+    [4, 'DISTORT_SPKRHFREQ'], [5, 'DISTORT_SPKRHFGAIN'], [6, 'DISTORT_SPKRHFQ']
+  ];
+  const layout: DeviceLayout = {
+    family: 'DISTORT',
+    variantName: 'Amp',
+    pages: [{
+      name: 'Speaker',
+      template: { name: 'LAYOUT_MIXER1', parameters: grid },
+      rows: [
+        {
+          section: 'parameters',
+          controls: [
+            { label: '', paramName: null, paramId: null, widget: 'graph', rawWidget: 'graph4', graphKey: 'speaker', size: { w: 3, h: 1 }, placement: { positionExact: '305,20' } },
+            ...symbols.map(([id, name], i) => knobAt(id, name, i))
+          ]
+        },
+        { section: 'mixer', controls: [knobAt(9, 'AMP_LEVEL', 0)] }
+      ]
+    }]
+  };
+  const cat = buildCatalog({
+    layout,
+    params: [...symbols, [9, 'AMP_LEVEL'] as [number, string]].map(([id, name]) => ({ id, name })),
+    enums: [],
+    visuals: [{ key: 'speaker', kind: 'response', mode: 'impedance', title: 'Speaker impedance', roles: { lowFreq: 1, lowReso: 2, lowQ: 3, highFreq: 4, highReso: 5, highSlope: 6 } }]
+  });
+  const ckeys = cat.map((c) => c.key);
+  /** The same layout/catalog as a server before M5a: no speaker slot key, no graph:speaker entry, pre-M4 shape. */
+  const oldInputs = () => {
+    const strip = (c: LayoutControl): LayoutControl => {
+      const { size: _s, visibleIf: _v, graphKey: _g, ...rest } = c;
+      return rest;
+    };
+    const oldLayout: DeviceLayout = {
+      ...layout,
+      pages: layout.pages.map((p) => {
+        const { template: _t, ...page } = p as typeof p & { template?: unknown };
+        return { ...page, rows: p.rows.map((r) => ({ ...r, controls: r.controls.map(strip) })) };
+      })
+    };
+    return { layout: oldLayout, catalog: cat.filter((c) => c.key !== 'graph:speaker') };
+  };
+  const input = { layout, catalog: cat, mainParamIds: new Set<number>([1]) };
+
+  it('the pre-M5a default is recognised and re-seeds once, writing nothing', () => {
+    const now = builtInSeed(input);
+    expect(now.boards.Speaker!.some((i) => 'key' in i && i.key === 'graph:speaker')).toBe(true);
+    const old = buildDeviceLayoutBoardV2(oldInputs().layout, oldInputs().catalog)!;
+    expect(old.boards.Speaker!.some((i) => 'key' in i && i.key === 'graph:speaker')).toBe(false);
+    expect(previousSeeds(input)).toEqual(expect.arrayContaining([old]));
+
+    const st = memory({ [boardKey('amp', 'Default', 'desktop')]: JSON.stringify(old) });
+    const r = loadBoard({ storage: st, slug: 'amp', profile: 'Default', deviceClass: 'desktop', catalogKeys: ckeys, seed: now, variantSig: layoutVariantSig(layout), previousSeed: () => previousSeeds(input) });
+    expect(r.source).toBe('seed');
+    expect(boardDiffersFromSeed(r.board, now)).toBe(false);
+    expect(st.writes).toEqual([]);
+  });
+
+  it('a user-arranged pre-M5a board stays', () => {
+    const old = buildDeviceLayoutBoardV2(oldInputs().layout, oldInputs().catalog)!;
+    const mine: BeBoard = { ...old, boards: { ...old.boards, Speaker: old.boards.Speaker!.map((i) => ('key' in i && i.key === 'k1' ? { ...i, x: 8, y: 6 } : i)) } };
+    const st = memory({ [boardKey('amp', 'Default', 'desktop')]: JSON.stringify(mine) });
+    const r = loadBoard({ storage: st, slug: 'amp', profile: 'Default', deviceClass: 'desktop', catalogKeys: ckeys, seed: builtInSeed(input), variantSig: layoutVariantSig(layout), previousSeed: () => previousSeeds(input) });
+    expect(r.source).toBe('desktop');
+    expect(r.board.boards.Speaker!.find((i) => 'key' in i && i.key === 'k1')).toMatchObject({ x: 8, y: 6 });
+  });
+});
+
+describe('M5b: an untouched pre-M5b CABINET Default re-seeds once (two-column Cab recipe)', () => {
+  const knob = (id: number, name: string): LayoutControl => ({ label: name, paramName: name, paramId: id, widget: 'knob', rawWidget: 'knob' });
+  const sel = (id: number, name: string): LayoutControl => ({ label: name, paramName: name, paramId: id, widget: 'dropdown', rawWidget: 'dropdown1' });
+  const column = (n: 1 | 2): LayoutControl[] => [
+    sel(100 + n, `CABINET_BANK${n}`), sel(110 + n, `CABINET_TYPE${n}`), sel(120 + n, `CABINET_LENGTH${n}`),
+    knob(130 + n, `CABINET_PROXIMITY${n}`), knob(140 + n, `CABINET_PAN${n}`), sel(150 + n, `CABINET_LOSLOPE${n}`),
+    sel(160 + n, `CABINET_HISLOPE${n}`), knob(170 + n, `CABINET_LEVEL${n}`), knob(180 + n, `CABINET_LOCUT${n}`), knob(190 + n, `CABINET_HICUT${n}`)
+  ];
+  const layout: DeviceLayout = {
+    family: 'CABINET',
+    variantName: 'Legacy',
+    pages: [
+      { name: 'Cab', rows: [{ section: 'parameters', controls: [...column(1), ...column(2)] }, { section: 'mixer', controls: [knob(200, 'CABINET_LEVEL'), knob(201, 'CABINET_PAN')] }] },
+      { name: 'Align', rows: [{ section: 'parameters', controls: [sel(100, 'CABINET_BANK1'), sel(101, 'CABINET_BANK2'), knob(80, 'CABINET_DELAY1'), knob(81, 'CABINET_DELAY2')] }] }
+    ]
+  };
+  const ids = new Set<number>();
+  for (const pg of layout.pages) for (const c of (pg.rows ?? []).flatMap((r) => r.controls ?? [])) if (c.paramId != null) ids.add(c.paramId);
+  const cat = buildCatalog({ layout, params: [...ids].map((id) => ({ id, name: `P${id}` })), enums: [] });
+  const ckeys = cat.map((c) => c.key);
+  const input = { layout, catalog: cat, mainParamIds: new Set<number>([101]) };
+  /** The same board as a server / Axis before M5b: no picker tiles, no Cab recipe, pre-M4 shape. */
+  const oldInputs = () => {
+    const strip = (c: LayoutControl): LayoutControl => {
+      const { size: _s, visibleIf: _v, graphKey: _g, ...rest } = c;
+      return rest;
+    };
+    const oldLayout: DeviceLayout = {
+      ...layout,
+      pages: layout.pages.map((p) => {
+        const { template: _t, ...page } = p as typeof p & { template?: unknown };
+        return { ...page, rows: p.rows.map((r) => ({ ...r, controls: r.controls.map(strip) })) };
+      })
+    };
+    return { layout: oldLayout, catalog: cat.filter((c) => !/^picker[12]$/.test(c.key) && c.key !== 'graph:dynaCab2') };
+  };
+  const oldBoard = () => buildDeviceLayoutBoardV2(oldInputs().layout, oldInputs().catalog, { legacyNoRecipes: true })!;
+  const now = () => builtInSeed(input);
+  const load = (store: KeyValueStore) =>
+    loadBoard({ storage: store, slug: 'cabinet', profile: 'Default', deviceClass: 'desktop', catalogKeys: ckeys, seed: now(), variantSig: layoutVariantSig(layout), previousSeed: () => previousSeeds(input) });
+
+  it('the pre-M5b default is recognised and re-seeds once, writing nothing', () => {
+    const before = oldBoard();
+    expect(before.boards.Cab!.some((i) => 'key' in i && i.key === 'picker1')).toBe(false);
+    expect(now().boards.Cab!.some((i) => 'key' in i && i.key === 'picker1')).toBe(true);
+    expect(previousSeeds(input)).toEqual(expect.arrayContaining([before]));
+    const st = memory({ [boardKey('cabinet', 'Default', 'desktop')]: JSON.stringify(before) });
+    const r = load(st);
+    expect(r.source).toBe('seed');
+    expect(boardDiffersFromSeed(r.board, now())).toBe(false);
+    expect(st.writes).toEqual([]);
+  });
+
+  it('a pre-M5b board on the Align page still opens Align after the re-seed', () => {
+    const before: BeBoard = { ...oldBoard(), page: 'Align' };
+    const st = memory({ [boardKey('cabinet', 'Default', 'desktop')]: JSON.stringify(before) });
+    const r = load(st);
+    expect(r.source).toBe('seed');
+    expect(r.board.page).toBe('Align');
+    expect(r.board.pageOrder).toContain('Align');
+  });
+
+  it('a user-arranged pre-M5b Cab board stays', () => {
+    const before = oldBoard();
+    const mine: BeBoard = { ...before, boards: { ...before.boards, Cab: before.boards.Cab!.map((i) => ('key' in i && i.key === 'k111' ? { ...i, x: 6, y: 8 } : i)) } };
+    const st = memory({ [boardKey('cabinet', 'Default', 'desktop')]: JSON.stringify(mine) });
+    const r = load(st);
+    expect(r.source).toBe('desktop');
+    expect(r.board.boards.Cab!.find((i) => 'key' in i && i.key === 'k111')).toMatchObject({ x: 6, y: 8 });
+  });
+
+  it('every earlier previous-seed flavour is recipe-free (a pre-M4 CABINET default is recognised)', () => {
+    const flavours = previousSeeds(input);
+    expect(flavours.length).toBeGreaterThan(3);
+    for (const b of flavours) {
+      for (const p of b.pageOrder) expect(b.boards[p]!.some((i) => 'key' in i && /^picker[12]$/.test(i.key))).toBe(false);
+    }
+  });
+});
+
+describe('WP8 scoped default (paramScope)', () => {
+  const cat = buildCatalog({
+    params: [{ id: 0, name: 'Whammy' }, { id: 1, name: 'Detune' }, { id: 5, name: 'Level' }],
+    enums: [{ id: 4, name: 'Impedance', options: [{ value: 0, label: 'A' }, { value: 1, label: 'B' }] }]
+  });
+  const ckeys = cat.map((c) => c.key);
+  const scope = { inactive: [1], extra: [4, 5] };
+  const layout: DeviceLayout = {
+    family: 'PITCH',
+    variantName: 'Advanced Whammy',
+    pages: [{ name: 'Whammy', rows: [{ controls: [{ label: 'Whammy', paramName: 'PITCH_WHAMMY', paramId: 0, widget: 'knob' as const, rawWidget: 'knob' } as LayoutControl] }] }]
+  };
+  const input = () => ({ layout, catalog: cat, mainParamIds: new Set<number>(), paramScope: scope });
+  const scopedSeed = builtInSeed(input());
+  // what the same builder made before `paramScope` existed
+  const preSeed = buildDeviceLayoutBoardV2(layout, cat)!;
+  const previous = previousSeeds(input());
+  const load = (st: KeyValueStore) =>
+    loadBoard({ storage: st, slug: 'pitch', profile: 'Default', deviceClass: 'desktop' as const, catalogKeys: ckeys, seed: scopedSeed, previousSeed: () => previous });
+
+  it('the scoped seed shows the type’s page only; the pre-WP8 default keeps More', () => {
+    expect(scopedSeed.pageOrder).toEqual(['Whammy']);
+    expect(preSeed.pageOrder).toEqual(['Whammy', 'More']);
+  });
+
+  it('the pre-WP8 default is in previousSeeds (shape match, same builder + catalog + variant fingerprint)', () => {
+    expect(previous.some((b) => boardDiffersFromSeed(b, preSeed) === false)).toBe(true);
+    expect(previous.some((b) => boardDiffersFromSeed(b, scopedSeed) === false)).toBe(false);
+  });
+
+  it('a stored untouched pre-WP8 Default loads the scoped seed (nothing written)', () => {
+    const st = memory({ [boardKey('pitch', 'Default', 'desktop')]: JSON.stringify({ ...preSeed, page: 'Whammy' }) });
+    const r = load(st);
+    expect(r.source).toBe('seed');
+    expect(r.board.pageOrder).toEqual(['Whammy']);
+    expect(st.writes).toEqual([]);
+  });
+
+  it('a customised board keeps its More pages', () => {
+    const mine: BeBoard = { ...preSeed, boards: { ...preSeed.boards, More: preSeed.boards.More!.map((i) => ('key' in i && i.key === 'k5' ? { ...i, x: 8 } : i)) } };
+    const st = memory({ [boardKey('pitch', 'Default', 'desktop')]: JSON.stringify(mine) });
+    const r = load(st);
+    expect(r.source).toBe('desktop');
+    expect(r.board.pageOrder).toEqual(['Whammy', 'More']);
+    expect(r.board.boards.More!.find((i) => 'key' in i && i.key === 'k5')).toMatchObject({ x: 8 });
+  });
+
+  it('a saved "default for this type" wins over the pre-WP8 recognition', () => {
+    const { variantSig: _sig, ...userSeed } = preSeed;
+    const st = memory({
+      [boardKey('pitch', 'Default', 'desktop')]: JSON.stringify(preSeed),
+      [seedKey('pitch')]: JSON.stringify(userSeed)
+    });
+    const r = load(st);
+    expect(r.source).toBe('desktop');
+    expect(r.board.pageOrder).toEqual(['Whammy', 'More']);
+  });
+
+  it('without a scope previousSeeds has one entry fewer', () => {
+    expect(previousSeeds({ ...input(), paramScope: undefined }).length).toBe(previous.length - 1);
+  });
+});
+
+describe('WP9 EQ-page recipe: an untouched stored PEQ Default follows it, a customised one stays', () => {
+  const three = Array.from({ length: 3 }, (_, i) => ({ value: i, label: `o${i}` }));
+  const two = Array.from({ length: 2 }, (_, i) => ({ value: i, label: `o${i}` }));
+  const at = (x: number, y: number) => ({ placement: { positionExact: `${x},${y}` } });
+  const bandX = (i: number) => 100 + 92 * i;
+  const k = (id: number, x: number, y: number) => ({ label: `P${id}`, paramName: `P${id}`, paramId: id, widget: 'knob' as const, rawWidget: 'knob', ...at(x, y) });
+  const s = (id: number, x: number, y: number, label: string) => ({ label, paramName: `E${id}`, paramId: id, widget: 'dropdown' as const, rawWidget: 'dropdown1', ...at(x, y) });
+  const peqPage = {
+    name: 'Parametric EQ',
+    rows: [
+      { section: 'parameters', controls: [0, 1, 2, 3, 4].map((i) => s(50 + i, bandX(i), 20, `Type ${i + 1}`)) },
+      { section: 'parameters', controls: [0, 1, 2, 3, 4].map((i) => k(i, bandX(i), 100)) },
+      { section: 'parameters', controls: [0, 1, 2, 3, 4].map((i) => k(10 + i, bandX(i), 190)) },
+      { section: 'parameters', controls: [0, 1, 2, 3, 4].map((i) => k(20 + i, bandX(i), 280)) },
+      {
+        section: 'parameters',
+        controls: [
+          s(55, bandX(0), 190, 'Slope 1'),
+          s(56, bandX(4), 190, 'Slope 5'),
+          ...[0, 1, 2, 3, 4].map((i) => s(30 + i, bandX(i), 370, `Solo ${i + 1}`)),
+          k(60, 1225, 190) // also on Options: the unscoped default lifts it into Fixed
+        ]
+      }
+    ],
+    pageControls: [{ label: 'PEQ', paramName: null, paramId: null, widget: 'graph' as const, rawWidget: 'graph', graphKey: 'peq', ...at(bandX(0), 460) }]
+  };
+  const optionsPage = { name: 'Options', rows: [{ section: 'parameters', controls: [k(60, 100, 100), k(61, 192, 100)] }] };
+  const layout: DeviceLayout = { family: 'FILTER', variantName: 'PEQ', pages: [peqPage, optionsPage] };
+  const catalog = buildCatalog({
+    layout,
+    params: [0, 1, 2, 3, 4, 10, 11, 12, 13, 14, 20, 21, 22, 23, 24, 60, 61].map((id) => ({ id, name: `P${id}` })),
+    enums: [...[50, 51, 52, 53, 54, 55, 56].map((id) => ({ id, name: `E${id}`, options: three })), ...[30, 31, 32, 33, 34].map((id) => ({ id, name: `S${id}`, options: two }))],
+    eqViews: ['eqPeq'],
+    visuals: [
+      {
+        key: 'peq',
+        kind: 'eq',
+        title: 'PEQ',
+        mode: 'parametric',
+        roles: {},
+        bands: [
+          { key: 'b1', freq: 0, gain: 10, q: 20, type: 50, slope: 55 },
+          { key: 'b2', freq: 1, gain: 11, q: 21, type: 51 },
+          { key: 'b3', freq: 2, gain: 12, q: 22, type: 52 },
+          { key: 'b4', freq: 3, gain: 13, q: 23, type: 53 },
+          { key: 'b5', freq: 4, gain: 14, q: 24, type: 54, slope: 56 }
+        ]
+      }
+    ]
+  });
+  const ckeys = catalog.map((c) => c.key);
+  const scope = { inactive: [], extra: [] };
+  const seedInput = { layout, catalog, mainParamIds: new Set<number>(), paramScope: scope };
+  const current = builtInSeed(seedInput);
+  // the pre-WP8 default: what the builder made without `paramScope` (and before WP9)
+  const preWp8 = buildDeviceLayoutBoardV2(layout, catalog, { legacyPreWp9: true })!;
+  // the WP8 default: scoped, still before the recipe
+  const preWp9 = builtInSeed({ ...seedInput, legacyPreWp9: true });
+  const load = (st: KeyValueStore) =>
+    loadBoard({ storage: st, slug: 'filter', profile: 'Default', deviceClass: 'desktop' as const, catalogKeys: ckeys, seed: current, variantSig: layoutVariantSig(layout), previousSeed: () => previousSeeds(seedInput) });
+  const stored = (b: BeBoard) => memory({ [boardKey('filter', 'Default', 'desktop')]: JSON.stringify(normalizeBoard(b, ckeys)) });
+
+  it('the three differ: the current seed has the recipe, the pre-WP9 ones keep the placed graph tile', () => {
+    expect(current.boards['Parametric EQ']!.find((i) => 'key' in i && i.key === 'eq')).toMatchObject({ x: 0, y: 0, w: 24, h: 4 });
+    expect(boardDiffersFromSeed(current, preWp8)).toBe(true);
+    expect(boardDiffersFromSeed(current, preWp9)).toBe(true);
+    expect(boardDiffersFromSeed(preWp8, preWp9)).toBe(true); // the pre-WP8 default lifted Level into Fixed
+    expect(preWp9.fixed).toBeUndefined();
+    expect(preWp8.fixed!.items.map((i) => ('key' in i ? i.key : ''))).toEqual(['k60']);
+  });
+
+  it('an untouched stored pre-WP8 Default is recognised and upgraded', () => {
+    const st = stored(preWp8);
+    const r = load(st);
+    expect(r.source).toBe('seed');
+    expect(r.board.pageOrder).toEqual(['Parametric EQ', 'Options']);
+    expect(r.board.boards['Parametric EQ']!.find((i) => 'key' in i && i.key === 'eq')).toMatchObject({ x: 0, y: 0, w: 24, h: 4 });
+    expect(st.writes).toEqual([]);
+  });
+
+  it('an untouched stored WP8 (pre-WP9) Default is recognised and upgraded', () => {
+    const st = stored(preWp9);
+    const r = load(st);
+    expect(r.source).toBe('seed');
+    expect(r.board.boards['Parametric EQ']!.find((i) => 'key' in i && i.key === 'eq')).toMatchObject({ x: 0, y: 0, w: 24, h: 4 });
+    expect(st.writes).toEqual([]);
+  });
+
+  it('a customised PEQ board is kept', () => {
+    const mine: BeBoard = {
+      ...preWp9,
+      boards: { ...preWp9.boards, 'Parametric EQ': preWp9.boards['Parametric EQ']!.map((i) => ('key' in i && i.key === 'eq' ? { ...i, x: 16, y: 20 } : i)) }
+    };
+    const st = stored(mine);
+    const r = load(st);
+    expect(r.source).toBe('desktop');
+    expect(r.board.boards['Parametric EQ']!.find((i) => 'key' in i && i.key === 'eq')).toMatchObject({ x: 16, y: 20 });
+  });
+});
+
+// WP10 Stage 5: while the served source geometry builds the default, an untouched `be1` board of the WP9-era
+// legacy algorithm still follows the current default (source `seed`, nothing written).
+describe('the legacy default is a previous seed while the source board is the default', () => {
+  const FIXTURES = fileURLToPath(new URL('./source/__fixtures__/', import.meta.url));
+  const data = JSON.parse(readFileSync(join(FIXTURES, 'fm3/distort-amp-ideal-fw12.json'), 'utf8')) as BlockParams;
+  const visuals = parseBlockVisuals(data.visuals) ?? [];
+  const eqViews = eqStylesFromVisuals(visuals, data.named, data.enums).map((s) => s.view);
+  const cat = buildCatalog({ layout: data.layout, params: data.named, enums: data.enums, eqViews, visuals });
+  const ckeys = cat.map((c) => c.key);
+  const seedInput = (sourceGeometry: boolean) => ({
+    layout: data.layout,
+    catalog: cat,
+    blockState: data.blockState,
+    paramScope: data.paramScope,
+    visuals,
+    mainParamIds: new Set<number>(),
+    sourceGeometry
+  });
+  const current = builtInSeed(seedInput(true));
+  const legacy = builtInSeed(seedInput(false));
+  const previous = () => previousSeeds(seedInput(true));
+  const st = memory({ [boardKey('amp', 'Default', 'desktop')]: JSON.stringify(normalizeBoard(legacy, ckeys)) });
+  const load = () =>
+    loadBoard({
+      storage: st,
+      slug: 'amp',
+      profile: 'Default',
+      deviceClass: 'desktop',
+      catalogKeys: ckeys,
+      seed: current,
+      variantSig: layoutVariantSig(data.layout),
+      previousSeed: previous
+    });
+
+  it('builds the source board by default and the legacy board without the gate', () => {
+    expect(current.pageOrder).toHaveLength(10);
+    // F1: the common mixer keys (Level, Balance and the 9-of-10 Input Select) are in the source board's Fixed
+    // area too.
+    expect(current.fixed?.items.map((it) => ('key' in it ? it.key : ''))).toEqual(['k1', 'k2', 'e21']);
+    expect(legacy.fixed).toBeDefined();
+    expect(previous()).toEqual(expect.arrayContaining([legacy]));
+  });
+
+  it('loads the stored legacy board as the current seed, writing nothing', () => {
+    const r = load();
+    expect(r.source).toBe('seed');
+    expect(r.board.fixed).toEqual(current.fixed);
+    expect(boardDiffersFromSeed(r.board, current)).toBe(false);
+    expect(st.writes).toEqual([]);
   });
 });

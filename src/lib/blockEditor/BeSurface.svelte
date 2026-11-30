@@ -17,7 +17,7 @@
   import { idealIds } from '../layouts';
   import { surfGet, surfSet, surfRemove, surfRemovePrefix, surfRev } from '../surfaceStore.svelte';
   import { paramHelp, helpSlugForPack } from '../help';
-  import { layoutVariantSig } from '../deviceLayoutBoard';
+  import { layoutCaptions, layoutVariantSig } from '../deviceLayoutBoard';
   import type { NamedParam } from '../types';
   import { AXIS_PIN_SELECTED_PARAMETERS_ACTION, AXIS_PARAMETER_SOURCE_EDGE_DROP_ACTION } from '../axis-workbench/axisParameterActions';
   import { axisParameterSourceFromEditorParamId } from '../axis-workbench/axisParameterSources';
@@ -42,7 +42,8 @@
   import type { AxisPinTarget } from '../axis-workbench/pinTargets';
   import { axisBlockEditorModifierController } from '../axis-workbench/blockEditor/blockEditorModifierController';
   import BeArrangeBar from './BeArrangeBar.svelte';
-  import BeBoard from './BeBoard.svelte';
+  import ParamBoard from './ParamBoard.svelte';
+  import { createBeBoardApi } from './beBoardApi';
   import BeControl from './BeControl.svelte';
   import BeFind from './BeFind.svelte';
   import BeFixed from './BeFixed.svelte';
@@ -50,7 +51,7 @@
   import BeLibrary from './BeLibrary.svelte';
   import BeMenu from './BeMenu.svelte';
   import BePageNav from './BePageNav.svelte';
-  import { findGroups, flatMatches, itemIdOn, jumpPage, pagesOf, type FindFilter } from './findControls';
+  import { findGroups, flatMatches, itemIdOn, jumpPage, pagesOf, type CatalogScope, type FindFilter } from './findControls';
   import { beLayer } from './overlayLayer';
   import { bypassModeInMenu, bypassModeMenu, type BeBlockChrome } from './headerModel';
   import { buildMoreMenu, builtInName, canArrangeOn, resetAllToast } from './moreMenu';
@@ -66,16 +67,15 @@
     menuAtTile
   } from './controlMenuInput';
   import { setBeHost, type BeHost } from './beHost';
-  import { graphPlot } from './visuals/graphModel';
+  import { cabTraceSignature, graphPlot } from './visuals/graphModel';
   import { BeArrange, type ArrangeTone } from './beArrange.svelte';
   import { arrangeSelection, buildBarOverflow, type BarActions, type BarPart } from './arrangeBar';
   import { buildPageMenu } from './pageMenu';
   import { BeState } from './beState.svelte';
   import { trackDeviceClass } from './deviceClass.svelte';
-  import { effectiveNav, minimumBoardHeight, PHONE_END_PAD, SIDE_NAV_MIN_W, type BeDensity, type BeNav } from './boardGeometry';
+  import { effectiveNav, minimumPanelHeight, PHONE_END_PAD, SIDE_NAV_MIN_W, type BeDensity, type BeNav } from './boardGeometry';
   import {
     BE_SPEC,
-    FIXED_MAX_COLS,
     FIXED_PAGE,
     isDivider,
     locate,
@@ -91,10 +91,16 @@
   import { boardDiffersFromSeed, fixedDiffersFromSeed, pageDiffersFromSeed, type PreviousSeeds } from './boardPersistence';
   import { buildCatalog, type BeCtl, type BeKind } from './catalog';
   import type { EqStyleData } from './eqStyles';
-  import { builtInSeed, previousSeeds, type SeedInput } from './boardSeeds';
-  import { hasDeviceLayoutBoard } from './deviceLayoutBoardV2';
-  import { endPadOver, fixedColumnMax, layoutEditor, type FixedLayout } from './fixedLayout';
+  import { eqStyleOf } from './eqTileStyle';
+  import { roleParamId } from './visuals/dynaCabModel';
+  import { builtInSeed, previousSeeds, sourceSeed, type SeedInput } from './boardSeeds';
+  import { resolveDeviceScope } from './deviceScope';
+  import { resetAllLayouts } from './layoutReset';
+  import type { SourcePlaceholder } from './source/sourceBoard';  import { hasDeviceLayoutBoard } from './deviceLayoutBoardV2';
+  import { endPadOver, type FixedLayout } from './fixedLayout';
+  import { buildEditorBoardLayout } from './boardLayout';
   import { headerKeys, type HeaderBlockState } from './headerControls';
+  import { hiddenLayoutControls } from './visibility';
   import {
     edgeDropArgs,
     editorTabTarget,
@@ -116,9 +122,7 @@
     NUDGE_STEP,
     pagePinIds,
     revealScroll,
-    sharedCell,
-    waveBars,
-    type BoardPage
+    waveBars
   } from './boardView';
   import { formatCentre, formatFull, parseTyped, stepNorm } from './valueFormat';
   import { isDirect, isValueView, lockGesture, restoreOnCancel, scrollAxisOf, trackNorm, valueAxis, valueDelta, type Axis, type GestureLock } from './touchGesture';
@@ -216,7 +220,14 @@
   });
   const catByKey = $derived(new Map(catalog.map((c) => [c.key, c])));
 
-  const variantSig = $derived(layoutVariantSig(editor.blockLayout));
+  const variantSigParts = $derived.by(() => hiddenLayoutControls(editor.blockLayout, (paramId) => {
+    // `visibleIf.anyValue` holds ENUM wire ordinals: a control is only evaluable against a served enum. A
+    // continuous param (knob) has no ordinal, so it is treated as unknown → visible (never hide wrongly).
+    const e = enumById.get(paramId);
+    if (!e) return undefined;
+    return { value: e.value, label: e.options.find((o) => o.value === e.value)?.label };
+  }));
+  const variantSig = $derived(layoutVariantSig(editor.blockLayout) + variantSigParts.suffix);
 
   // ── device class: one value for the board key AND every phone decision (chrome, arrange, hover) ──
   const dc = trackDeviceClass();
@@ -293,15 +304,74 @@
   const headerState = $derived<HeaderBlockState | null>(
     bsTagged ? { sceneIgnore: bsScene == null ? null : { paramId: bsScene }, bypassMode: bsMode == null ? null : { paramId: bsMode } } : null
   );
-  const seedInput = (): SeedInput => ({ layout: editor.blockLayout, catalog, effectId: layoutOwnerEid, blockState: headerState, mainParamIds: new Set(idealIds(editor.params)) });
+  // ── WP8 scope: which of the served params the current type does not show (caps `paramScope`) ──
+  const paramScope = $derived(editor.blockParamScope ?? null);
+  /** Re-seed signature of the scope (BeState sync); '' without one, so older servers never re-seed. */
+  const scopeSig = $derived(paramScope ? JSON.stringify([paramScope.inactive, paramScope.extra]) : '');
+  const catScope = $derived<CatalogScope | null>(paramScope ? { inactive: new Set(paramScope.inactive), extra: new Set(paramScope.extra) } : null);
+  /** The device editor's own captions for the live controls (derived at render time, never stored). */
+  const captions = $derived(layoutCaptions(editor.blockLayout, catByKey, { effectId: layoutOwnerEid, family: editor.blockLayout?.family ?? null }));
+  /** P3: a variant selector the served layout names but no page shows (DELAY Type, MULTITAP / PLEX Base
+   *  Type) goes to the header next to the type chip. A selector that does sit on a page stays there.
+   *  A CABINET block gets none (WP10 F2): its MODE (Legacy / DynaCab) is set by the cab picker, so a second
+   *  MODE select beside the chip only duplicated it. CABINET_MODE stays header-classified (source board). */
+  const variantSelector = $derived.by(() => {
+    if (block?.isCab) return null;
+    const sel = editor.blockLayout?.variantSelector;
+    if (!sel) return null;
+    const en = editor.enums.find((e) => e.id === sel.paramId || e.name === sel.paramName);
+    if (!en) return null;
+    const onPage = (editor.blockLayout?.pages ?? []).some((pg) =>
+      [...(pg.rows ?? []).flatMap((r) => r.controls ?? []), ...(pg.pageControls ?? [])].some((c) => c?.paramId === en.id)
+    );
+    return onPage ? null : { en, name: sel.paramName, label: en.name, value: en.value, options: en.options };
+  });
+  /** WP10: the served source geometry is on (cap `layoutGeometry`, `?geometry=1`, no dev override). */
+  const sourceGeometry = $derived(editor.requestsLayoutGeometry === true);
+  const seedInput = (): SeedInput => ({ layout: editor.blockLayout, catalog, effectId: layoutOwnerEid, blockState: headerState, mainParamIds: new Set(idealIds(editor.params)), hidden: variantSigParts.hidden, variantSuffix: variantSigParts.suffix, paramScope, sourceGeometry, visuals: editor.blockVisuals ?? [] });
   const deviceSeed = (): BoardModel => builtInSeed(seedInput());
+  /** The source board of these inputs (placeholders, diagnostics and the reference scale); null on the
+   *  legacy path. Memoised by the same inputs as the seed. */
+  const sourceResult = $derived(sourceSeed(seedInput()));
   /** The defaults of earlier versions and servers (boardSeeds.ts; built only when a stored board needs them). */
   const previousSeed = (): PreviousSeeds => previousSeeds(seedInput());
   /** The built-in seed comes from the device layout (else the curated fallback; the ⋯ wording follows). */
   const hasDeviceLayout = $derived(hasDeviceLayoutBoard(editor.blockLayout, catalog, { effectId: layoutOwnerEid, blockState: headerState }));
+  // ── WP10 6b: the device-scoped (`be2`) persistence inputs ──
+  /** Connected device slug; undefined (unknown unit) keeps today's `be1` persistence. The LIVE adopted model
+   *  byte decides (not the one-time detect: Axis may have started before the unit was on, or the unit may
+   *  have been swapped), then a connected detect, then the served geometry's provenance. */
+  const deviceScope = $derived(
+    resolveDeviceScope({
+      liveModelId: editor.adoptedModelId,
+      detected: editor.detected,
+      sourceDevice: editor.blockLayout?.source?.device
+    })
+  );
+  /** The served `selection.id`: recorded on a commit's origin (provenance) only. The Default board's KEY is
+   *  BeState's firmware-independent `legacySelectionId(variantSig)` (S5), so a firmware update that moves a
+   *  served page id never orphans the user's customised Default. */
+  const selectionId = $derived(editor.blockLayout?.selection?.id ?? '');
+  const sourceEngine = $derived<'source' | 'legacy'>(sourceResult?.status === 'source' || sourceResult?.status === 'source-partial' ? 'source' : 'legacy');
   $effect(() => {
     const header = `${bsTagged}:${bsScene ?? ''}:${bsMode ?? ''}`;
-    const src = { slug, deviceClass, catalog, variantSig, owner: layoutOwnerEid, header, deviceSeed, previousSeed, rev: surfRev() };
+    const src = {
+      slug,
+      deviceClass,
+      catalog,
+      variantSig,
+      owner: layoutOwnerEid,
+      header,
+      scope: scopeSig,
+      deviceSeed,
+      previousSeed,
+      rev: surfRev(),
+      device: deviceScope,
+      selectionId,
+      compileKey: sourceResult?.compileKey,
+      revision: editor.blockLayout?.revision ?? '',
+      engine: sourceEngine
+    };
     if (status !== 'ready') return; // the parameters of another block / channel may still be in place
     untrack(() => {
       // a (re)load can swap the board under the scroll position: keep its stored page active until the
@@ -337,7 +407,10 @@
     const container = dock?.matches('.aw-region-bottom:not(.overlay), .aw-region-top:not(.overlay)') ? dock : panel;
     if (!container) return;
     const overhead = Math.max(0, container.offsetHeight - root.offsetHeight);
-    const minimum = minimumBoardHeight(prefs.density, boardNav) + chrome + overhead;
+    // WP10 F2: the floor counts the legacy reference rows on both paths — the source board's taller pages
+    // are a fit input only; as a floor they raised it to a multiple of the legacy minimum and made the
+    // panel impossible to drag smaller. Below the fitted height the board scrolls, like a tall legacy page.
+    const minimum = minimumPanelHeight(prefs.density, boardNav, chrome, overhead);
     const previous = container.style.minHeight;
     container.style.minHeight = dock ? `min(${minimum}px, max(0px, calc(100% - 120px)))` : `min(${minimum}px, max(0px, calc(100dvh - 150px)))`;
     return () => { container.style.minHeight = previous; };
@@ -354,45 +427,53 @@
   });
   /** The board area shows the status message instead of the board. */
   const showMessage = $derived(status === 'nopack' || status === 'error' || (status === 'loading' && (!board || readyKey !== resetKey)));
-  /** Items drawn per page: dividers, and controls whose key the catalog lists right now. */
-  const pages = $derived.by<BoardPage[]>(() => {
-    const b = board;
-    if (!b) return [];
-    return b.pageOrder.map((page) => ({ page, items: pageItems(b, page).filter((it) => isDivider(it) || catByKey.has(it.key)) }));
-  });
-  /** The fixed area's drawn items. An emptied area shows only while arranging. */
-  const fixedItems = $derived((board?.fixed?.items ?? []).filter((it) => isDivider(it) || catByKey.has(it.key)));
-  const fixedArea = $derived(board?.fixed && (be.editMode || fixedItems.length) ? { cols: board.fixed.cols, items: fixedItems } : null);
   const inWorkbench = !!workbench;
   let arrangePlace = $state<FixedLayout['place']>();
-  const layoutBase = $derived({
-    bodyW, bodyH, mainW, nav: boardNav, density: prefs.density, phone: phoneBoard,
-    clearCorner: deviceClass !== 'desktop' && inWorkbench,
-    dockGutter: inWorkbench
-  });
-  const laidOut = $derived(layoutEditor(pages, fixedArea, { ...layoutBase, arrangePlace, editMode: be.editMode, frozenCell: be.frozenCell ?? undefined }));
-  const layouts = $derived(laidOut.layouts);
-  const fixedLay = $derived(laidOut.fixed);
-  const fixedMaxCols = $derived(fixedLay?.place === 'column' ? fixedColumnMax(mainW, fixedLay.c, fixedLay.g, boardNav, inWorkbench) : FIXED_MAX_COLS);
+  /** WP10: the source board's tallest page and widest canvas set the reference scale, so every page keeps
+   *  one cell size (also after a control was moved). Absent on the legacy path and on a fully degraded
+   *  board (that one is laid out by the legacy builder). */
+  const sourceScale = $derived(sourceResult && sourceResult.status !== 'degraded' && sourceResult.pages.length ? sourceResult : null);
+  const sourceRows = $derived(sourceScale ? Math.max(1, ...sourceScale.pages.map((p) => p.canvas.rows)) : undefined);
+  const sourceCols = $derived(sourceScale ? Math.max(1, ...sourceScale.pages.map((p) => p.canvas.cols)) : undefined);
+  /** The board geometry (pages, fixed area, one cell size, signature): one builder, shared with the Quick
+   *  Controls panel (boardLayout.ts). */
+  const built = $derived(
+    buildEditorBoardLayout({
+      board,
+      catalog: catByKey,
+      metrics: { bodyW, bodyH, mainW },
+      nav: boardNav,
+      density: prefs.density,
+      phone: phoneBoard,
+      clearCorner: deviceClass !== 'desktop' && inWorkbench,
+      dockGutter: inWorkbench,
+      editMode: be.editMode,
+      frozenCell: be.frozenCell,
+      arrangePlace,
+      ...(sourceRows != null ? { referenceRows: sourceRows } : {}),
+      ...(sourceCols != null ? { referenceCols: sourceCols } : {})
+    })
+  );
+  /** Items drawn per page: dividers, and controls whose key the catalog lists right now. */
+  const pages = $derived(built.pages);
+  /** The fixed area's drawn items. An emptied area shows only while arranging. */
+  const fixedItems = $derived(built.fixedItems);
+  const fixedArea = $derived(built.fixedArea);
+  const layouts = $derived(built.layouts);
+  const fixedLay = $derived(built.fixed);
+  const fixedMaxCols = $derived(built.fixedMaxCols);
   $effect(() => {
     if (be.editMode && !arrangePlace && fixedLay) arrangePlace = fixedLay.place;
   });
-  const liveCell = (): number | null => sharedCell(layoutEditor(pages, fixedItems.length ? fixedArea : null, { ...layoutBase, editMode: false }).layouts);
-  const layoutSig = $derived(
-    boardNav +
-      '|' +
-      prefs.density +
-      '|' +
-      pages.map((p) => (layouts[p.page] ? `${layouts[p.page]!.c}:${layouts[p.page]!.W}:${layouts[p.page]!.H}` : '')).join(',') +
-      (fixedLay ? `|${fixedLay.place}:${fixedLay.c}:${fixedLay.W}:${fixedLay.H}` : '')
-  );
+  const liveCell = (): number | null => built.liveCell();
+  const layoutSig = $derived(built.sig);
   /** Rendered height of a band at the bottom (0 without one). */
   let fixedH = $state(0);
   let fixedOverflows = $state(false);
   const bandH = $derived(fixedLay?.place === 'band' ? fixedH : 0);
 
   // ── visible / active page ──
-  let boardRef = $state<ReturnType<typeof BeBoard> | null>(null);
+  let boardRef: ReturnType<typeof createBeBoardApi> = createBeBoardApi();
   let fixedRef = $state<ReturnType<typeof BeFixed> | null>(null);
   let visible = $state<string[]>([]);
   let lockUntil = 0;
@@ -427,9 +508,126 @@
     };
   }
 
+  // ── cab Align traces (M16): the device's own IR traces, fetched BY THE SURFACE while the Align tile is
+  //    on screen (cap `graphCurves`), throttled, aborted when it leaves. Never a poll loop, never a read
+  //    from a render. The tile reads them through the host (`curve` / `zoomRaw`). ──
+  /** At most one read of the two traces this often (ms). */
+  const CURVE_MIN_MS = 400;
+  /** caps.graphCurves as one derived boolean: poll() swaps in an equal `caps` object every 5–15 s, and a
+   *  derived boolean only notifies when its value actually changes. */
+  const curvesOn = $derived(editor.hasGraphCurves);
+  let curveTraces = $state<Readonly<Record<number, readonly number[]>>>({});
+  let curveTilesVisible = $state(0);
+  let curveAbort: AbortController | null = null;
+  let curveSeq = 0;
+  let curveAt = 0;
+  let curveTimer: ReturnType<typeof setTimeout> | null = null;
+  let curveFor: number | null = null;
+  /** The cab's Zoom view (raw 0 = 2.67 ms, 1 = 10.7 ms): the block's own Zoom enum; null when it has none. */
+  const zoomRaw = $derived.by(() => {
+    const e = editor.enums.find((x) => /^zoom$/i.test(x.name.trim()) && Number.isFinite(x.value));
+    return e ? Number(e.value) : null;
+  });
+  /** What makes the served traces stale: the block, the cab selection (the slots' names) and the zoom view. */
+  const curveSig = $derived(cabTraceSignature({ owner: layoutOwnerEid, zoom: zoomRaw, slots: block?.cabSlots ?? [] }));
+  function cancelCurves(): void {
+    curveSeq++;
+    curveAbort?.abort();
+    curveAbort = null;
+    if (curveTimer) clearTimeout(curveTimer);
+    curveTimer = null;
+  }
+  async function fetchCurves(eid: number): Promise<void> {
+    if (!editor.blockCurve) return;
+    curveAt = Date.now();
+    cancelCurves();
+    const seq = curveSeq;
+    const ac = new AbortController();
+    curveAbort = ac;
+    const read = async (slot: number): Promise<readonly number[] | null> => {
+      try {
+        const r = await editor.blockCurve?.(eid, slot, ac.signal);
+        return r && Array.isArray(r.values) && r.values.length ? r.values : null;
+      } catch {
+        return null; // a failed trace is "no trace": the tile draws its empty state
+      }
+    };
+    const [s1, s2] = await Promise.all([read(0), read(1)]);
+    if (seq !== curveSeq) return;
+    curveAbort = null;
+    const next: Record<number, readonly number[]> = {};
+    if (s1) next[0] = s1;
+    if (s2) next[1] = s2;
+    curveTraces = next;
+  }
+  function requestCurves(): void {
+    const eid = layoutOwnerEid;
+    if (eid == null || !curveTilesVisible || !editor.hasGraphCurves || !editor.blockCurve) return;
+    if (pageHidden) return;
+    const wait = CURVE_MIN_MS - (Date.now() - curveAt);
+    if (wait > 0) {
+      if (curveTimer) clearTimeout(curveTimer);
+      curveTimer = setTimeout(() => {
+        curveTimer = null;
+        requestCurves();
+      }, wait);
+      return;
+    }
+    void fetchCurves(eid);
+  }
+  $effect(() => {
+    // subscribe: the cap, the block, the cab selection / zoom view and the tile's visibility — every one
+    // of them compares equal across a poll, so a refreshed caps object never re-runs this effect
+    const on = curvesOn;
+    const sig = curveSig;
+    const shown = curveTilesVisible > 0;
+    const hidden = pageHidden;
+    const eid = layoutOwnerEid;
+    void sig;
+    if (!on) {
+      // no traces are served (older server / another device): drop the drawn ones
+      cancelCurves();
+      if (curveFor !== null) {
+        curveFor = null;
+        curveTraces = {};
+      }
+      return;
+    }
+    if (eid == null || !shown || hidden) {
+      cancelCurves(); // off screen / tab hidden: keep what is drawn, stop the read
+      return;
+    }
+    if (curveFor !== eid) {
+      curveFor = eid;
+      curveTraces = {}; // never show the previous cab's trace while the new one loads
+    }
+    // the request (and editor.blockCurve's own caps read) is never a dependency of this effect
+    untrack(() => requestCurves());
+    return () => cancelCurves();
+  });
+  function observeGraphCurves(el: HTMLElement): (() => void) | undefined {
+    // the derived boolean, not the caps read: the tile's effect re-runs on a poll only if the value flips
+    if (!curvesOn || typeof IntersectionObserver === 'undefined') return;
+    let on = false;
+    const set = (next: boolean): void => {
+      if (next === on) return;
+      on = next;
+      curveTilesVisible = Math.max(0, curveTilesVisible + (next ? 1 : -1));
+    };
+    const io = new IntersectionObserver((entries) => {
+      const e = entries.at(-1);
+      set(!!e?.isIntersecting && e.intersectionRect.width > 0 && e.intersectionRect.height > 0);
+    });
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      io.takeRecords();
+      set(false);
+    };
+  }
+
   // called from the board's measuring effect: untracked, so that effect depends on its sections only
-  function onVisible(vis: string[]) {
-    untrack(() => {
+  function onVisible(vis: string[]) {    untrack(() => {
       if (vis.join('|') !== visible.join('|')) visible = vis;
       const b = be.board;
       if (!b) return;
@@ -439,7 +637,7 @@
   }
   function scrollSoon(page: string, smooth: boolean, lockMs: number) {
     holdActive(lockMs);
-    requestAnimationFrame(() => boardRef?.scrollToPage(page, smooth));
+    requestAnimationFrame(() => boardRef.scrollToPage(page, smooth));
   }
   /** Show a page (a tab, a jump); with `itemId` the board scrolls to that item of it (stacked pages). */
   function goPage(pg: string, itemId: string | null = null) {
@@ -450,7 +648,7 @@
     editingId = null;
     if (itemId) {
       holdActive(800);
-      requestAnimationFrame(() => boardRef?.scrollToItem(pg, itemId, true));
+      requestAnimationFrame(() => boardRef.scrollToItem(pg, itemId, true));
     } else scrollSoon(pg, true, 800);
     flashPage = pg;
     if (flashTimer) clearTimeout(flashTimer);
@@ -484,19 +682,19 @@
     ctl: (key) => catByKey.get(key),
     autoScroll: (x, y) => {
       // over the fixed area only the area scrolls, never the pages beside it; on the way there the pages wait
-      if (fixedRef?.autoScroll(x, y)) boardRef?.resetEdgeDwell();
-      else boardRef?.autoScroll(x, y, fixedLay ? (fixedLay.place === 'column' ? 'right' : 'bottom') : null);
+      if (fixedRef?.autoScroll(x, y)) boardRef.resetEdgeDwell();
+      else boardRef.autoScroll(x, y, fixedLay ? (fixedLay.place === 'column' ? 'right' : 'bottom') : null);
     },
     holdPage: () => {
       const pg = be.board?.page;
       holdActive(600);
-      if (pg) boardRef?.holdPage(pg);
+      if (pg) boardRef.holdPage(pg);
     },
     showPage: (pg) => scrollSoon(pg, true, 800),
     setPage: (pg) => be.setPage(pg),
-    focusBoard: () => boardRef?.focusBoard(),
+    focusBoard: () => boardRef.focusBoard(),
     reveal: (id) => {
-      if (!fixedRef?.revealItem(id)) boardRef?.revealItem(id);
+      if (!fixedRef?.revealItem(id)) boardRef.revealItem(id);
     },
     toast: (text, tone) => editor.showToast(text, TONE[tone]),
     leave: () => setEdit(false)
@@ -539,7 +737,7 @@
     const panel = hostPanelId();
     const L = be.board ? layouts[be.board.page] : undefined;
     if (!be.editMode || !ctl || !panel || !L) return;
-    const want = arrangeWantsMaximize({ deviceClass, bodyH: boardRef?.clientHeight() ?? bodyH, c: L.c, g: L.g, hasPanel: true, maximized: ctl.maximizedPanelId === panel });
+    const want = arrangeWantsMaximize({ deviceClass, bodyH: boardRef.clientHeight() ?? bodyH, c: L.c, g: L.g, hasPanel: true, maximized: ctl.maximizedPanelId === panel });
     if (!want) return;
     autoMaximized = panel;
     ctl.setMaximizedPanel(panel);
@@ -593,7 +791,7 @@
 
   // ── find a control (F5): popover groups; Enter / "Show all" = the flat results ──
   let findOpen = $state(false);
-  const findList = $derived(findOpen ? findGroups(catalog, board, q, findFilter) : []);
+  const findList = $derived(findOpen ? findGroups(catalog, board, q, findFilter, board?.page ?? '', catScope) : []);
   const catKeys = $derived(new Set(catalog.map((c) => c.key)));
   function findPreview(key: string): string {
     const c = catByKey.get(key);
@@ -636,7 +834,7 @@
     if (c) void pinControlToWorkbench(c);
   }
   // ── search results (flat, live, each control in its configured view) ──
-  const matches = $derived(resultsOpen ? flatMatches(catalog, q, findFilter, board) : []);
+  const matches = $derived(resultsOpen ? flatMatches(catalog, q, findFilter, board, catScope) : []);
   const viewByKey = $derived.by(() => {
     const m = new Map<string, BeControlItem['view']>();
     const b = board;
@@ -945,6 +1143,20 @@
   }
   /** The active layout differs from its seed (amber dot on ⋯, "Custom"); only drawn controls count. */
   const custom = $derived(!!board && !!be.seed && boardDiffersFromSeed(board, be.seed, catKeys));
+  /** WP10 P5: the source placeholders of the generated board, by the board's page name (a layout may repeat
+   *  a page name). Never on a custom board, and not while arranging (the surface grid owns that view). */
+  const placeholders = $derived.by(() => {
+    const out = new Map<string, SourcePlaceholder[]>();
+    if (!sourceResult || sourceResult.status === 'degraded' || custom || be.editMode) return out;
+    const pageName = new Map(sourceResult.pages.map((p) => [p.sourceName, p.name]));
+    for (const ph of sourceResult.placeholders) {
+      const name = pageName.get(ph.page) ?? ph.page;
+      const list = out.get(name) ?? [];
+      list.push(ph);
+      out.set(name, list);
+    }
+    return out;
+  });
   const pageCustom = $derived(!!board && !!be.seed && pageDiffersFromSeed(board, be.seed, board.page, catKeys));
   const pageInSeed = $derived(!!board && !!be.seed && be.seed.pageOrder.includes(board.page));
   const fixedStatus = $derived.by(() => {
@@ -995,7 +1207,7 @@
   let bmAnchor = $state<HTMLElement | null>(null);
   // one measurement: the header's own width (bound below), with the same ✕ / touch inputs BeHeader uses
   let headW = $state(0);
-  const bmInMore = $derived(bypassModeInMenu(headW, { hasEnd: !!headerEnd, touch: deviceClass !== 'desktop' }));
+  const bmInMore = $derived(bypassModeInMenu(headW, { hasEnd: !!headerEnd, touch: deviceClass !== 'desktop', cabSlots: !!block?.isCab }));
   const bmRows = (b: BeBlockChrome) => bypassModeMenu(b.blockState.bypassMode, b.channel, (v) => b.onBypassMode(v));
   const bmItems = $derived(bmOpen && block && !bmInMore ? bmRows(block) : []);
   $effect(() => {
@@ -1083,9 +1295,9 @@
             newCopy: addProfile,
   resetAllLayouts: () => {
     // every block family: drop the stored boards, their meta (active profile + prefs) and the saved family
-    // seeds, so each regenerates from its device layout with the built-in navigation (side list)
-    const n =
-      surfRemovePrefix('axs.be1meta.') + surfRemovePrefix('axs.be1seed.') + surfRemovePrefix('axs.be1.');
+    // seeds — in BOTH persistence families (`be1`, `be2` with its device scope) — so each regenerates from its
+    // device layout with the built-in navigation (side list)
+    const n = resetAllLayouts(surfRemovePrefix);
     editor.showToast(n ? `Reset every editor layout (${n} stored entries)` : 'Every editor layout was already the default', 'var(--accent)');
   },
             deleteCopy: deleteProfile,
@@ -1241,7 +1453,7 @@
   const pinnable = (c: BeCtl | undefined): c is BeCtl => !!c && isPinnableKind(c);
   function parameterSourceForControl(c: BeCtl): WorkbenchParameterSource | null {
     if (!pinnable(c)) return null;
-    return axisParameterSourceFromEditorParamId({ selected: editor.selected, params: editor.params, enums: editor.enums }, c.id);
+    return axisParameterSourceFromEditorParamId({ selected: editor.selected, params: editor.params, enums: editor.enums }, c.boundParamId ?? c.id);
   }
   /** Glyph (18 px) that recalls the control's kind on the drag chip; drawn in the current text colour. */
   function paramChipGlyph(kind: BeKind): string {
@@ -1253,8 +1465,8 @@
     }
     return `<svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="40 100" transform="rotate(135 16 16)"/><circle cx="16" cy="16" r="2.4" fill="currentColor"/></svg>`;
   }
-  /** Pin a control through the workbench pin action. No target = the default (⚡ click): a new custom panel
-   *  named after the control, as the arrange ⌖ of the previous editor did (pinActionArgs). */
+  /** Pin a control through the workbench pin action. No target = the default (⚡ click): the control
+   *  collects into the single Quick Controls panel (titleless pinActionArgs; the old per-control panel is gone). */
   async function pinControlToWorkbench(c: BeCtl, target?: AxisPinTarget) {
     if (!workbenchCanPin || !workbench || !pinnable(c)) return;
     const result = await workbench.registry.runActionResult(AXIS_PIN_SELECTED_PARAMETERS_ACTION, {
@@ -1419,6 +1631,7 @@
         pagesWithKey: new Set(pagesOf(b, c.key)),
         fixedCols: b?.fixed?.cols ?? null,
         canLayout: canArrangeOn(deviceClass),
+        ...(c.kind === 'eq' && it ? { eqStyle: eqStyleOf(it.eqStyle) } : {}),
         pinTargets: canPinIt && workbench ? pinTargetsFor(workbench.controller.document, c) : null,
         newTab: canPinIt && !!tab,
         canSwipe: c.kind === 'cont' && knobById.has(c.id),
@@ -1433,6 +1646,7 @@
         },
         modifier: () => openMod(c),
         view: (v) => arr.view(v, itemId),
+        eqStyle: (style) => arr.eqStyle(style, itemId),
         size: (w, h) => arr.size(w, h, itemId),
         move: (pg) => arr.moveTo(itemId, pg),
         swipe: () => toggleSwipe(c),
@@ -1547,6 +1761,7 @@
   }
   const barActions: BarActions = {
     view: (v) => arr.view(v),
+    style: (style) => arr.eqStyle(style),
     size: (w, h) => arr.size(w, h),
     pin: () => {
       const c = selCtl();
@@ -1565,6 +1780,7 @@
     closeGaps: () => arr.closeGaps(),
     tidy: () => arr.tidyUp(),
     autoPack: (on) => be.setAutoPack(on),
+    group: () => {},
     addFixed: () => arr.addFixedArea()
   };
   /** Where the bar's tools and the library act: the current page, or the fixed area while it is selected. */
@@ -1598,7 +1814,7 @@
   let libFilter = $state<FindFilter>('all');
   let libAnchor = $state<HTMLElement | null>(null);
   let barEl = $state<HTMLElement | null>(null);
-  const libGroups = $derived(arr.libOpen && be.editMode ? findGroups(catalog, board, libQuery, libFilter, barTarget) : []);
+  const libGroups = $derived(arr.libOpen && be.editMode ? findGroups(catalog, board, libQuery, libFilter, barTarget, catScope) : []);
   function libMeta(key: string): string {
     const c = catByKey.get(key);
     return c ? `${VIEW_NAME[c.view]} ${c.w}×${c.h}` : '';
@@ -1666,6 +1882,7 @@
     eqBandsFor: (view) => eqStyles.find((style) => style.view === view)?.bands,
     eqTitleFor: (view) => eqStyles.find((style) => style.view === view)?.title,
     eqGainRangeFor: (view) => eqStyles.find((style) => style.view === view)?.gainRange,
+    eqEnabledFor: (view) => eqStyles.find((style) => style.view === view)?.enabled,
     get eqGainRange() {
       return eqGainRange;
     },
@@ -1687,6 +1904,7 @@
     knob: (id) => knobById.get(id),
     enm: (id) => enumById.get(id),
     loopOn: (a) => !!loopLatch[a],
+    captionFor: (key) => captions.get(key),
     get bpm() {
       return editor.bpm;
     },
@@ -1705,6 +1923,10 @@
     playhead: setPlayhead,
     isLiveMeter: (ctl) => ctl.id < 0 || (!!ctl.meterParamName && !!editor.hasBlockMonitor?.(ctl.meterParamName)),
     observeTileTelemetry,
+    // cab Align: the served traces + the block's zoom view, and the visible-tile subscription
+    curve: (visual, slot) => (visual.kind === 'cabAlign' ? (curveTraces[slot] ?? null) : null),
+    zoomRaw: () => zoomRaw,
+    observeGraphCurves,
     get meteringOn() {
       return meteringOn;
     },
@@ -1724,6 +1946,7 @@
     },
     openSelect,
     bypass: () => void editor.toggleBypass(),
+    cabPicker: (slot: 0 | 1) => editor.openCabPicker(slot),
     loop: pressLoop,
     eqSet: (p: NamedParam, n: number) => editor.setParam(p, n),
     hover: (c) => {
@@ -1738,7 +1961,13 @@
     ctxMenu: ctxContext,
     ctxLongPress: ctxHold,
     ctxKey,
-    resizeDown: (e, id, tile) => arr.resizeDown(e, id, tile)
+    resizeDown: (e, id, tile) => arr.resizeDown(e, id, tile),
+    eqStyle: (target, style) => arr.eqStyle(style, target.id),
+    graphSet: (visual, role, norm) => {
+      const id = roleParamId(visual, role);
+      const param = id != null ? knobById.get(id) : undefined;
+      if (param) editor.setParam(param, norm);
+    }
   };
   setBeHost(host);
 
@@ -1773,6 +2002,8 @@
     {blockLibraryOpen}
     bind:blockLibraryAnchor
     onBlockLibrary={blockLibraryAvailable ? toggleBlockLibrary : undefined}
+    variant={variantSelector}
+    onVariant={(v) => variantSelector && editor.setEnum(variantSelector.en, v)}
     search={findField}
     end={headerEnd}
   />
@@ -1855,8 +2086,8 @@
       <!-- pages and fixed area: the area sits outside the pages' scroller (never scrolls with them) -->
       <div class="be-main" class:band={fixedLay?.place === 'band'} bind:clientWidth={mainW} bind:clientHeight={mainH}>
         <div class="be-pages">
-          <BeBoard
-            bind:this={boardRef}
+          <ParamBoard
+            state={be}
             {pages}
             {layouts}
             nav={boardNav}
@@ -1864,14 +2095,16 @@
             endPad={endPadOver(PHONE_END_PAD, bandH)}
             anchorWidth={fixedLay?.place === 'column' && be.editMode ? mainW : undefined}
             preserveStripOffset={fixedLay?.place === 'band'}
-            editMode={be.editMode}
             {highlight}
             {active}
             {flashPage}
             catalog={catByKey}
+            {placeholders}
             ghost={arr.drag?.target ?? null}
             dragging={!!arr.drag || arr.sizingFixed}
             canArrange={!isPhone}
+            api={boardRef}
+            host={host}
             onMeasure={(w, h) => {
               bodyW = w;
               bodyH = h;

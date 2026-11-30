@@ -262,7 +262,7 @@ test.describe('Block Editor Arrange (slice 5): the board', () => {
 
     await selectTile(page, 'k1');
     await ab(page, 'pin').click();
-    await expect(page.locator('.custom-panel .axis-widget.param').filter({ hasText: 'Bass' })).toHaveCount(1);
+    await expect(page.locator('.custom-panel .be-tile[data-be-view]').filter({ hasText: 'Bass' })).toHaveCount(1);
     await selectTile(page, 'k1');
     await ab(page, 'remove').click();
     await expect(onPage(page, 'Authentic', 'k1')).toHaveCount(0);
@@ -440,8 +440,10 @@ test.describe('Block Editor Arrange (slice 5): the bar', () => {
     await menu.locator('.be-pm-pin').click();
     const panel = page.locator('.custom-panel');
     await expect(panel).toHaveCount(1);
-    await expect(panel.locator('.axis-widget.param')).toHaveCount(8);
-    await expect(panel.locator('.axis-widget.param').filter({ hasText: 'Drive' })).toHaveCount(1);
+    // 8 control tiles, grouped by block: one auto divider per block that has pins
+    await expect(panel.locator('.be-tile[data-be-view]:not(.divider)')).toHaveCount(8);
+    await expect(panel.locator('.be-tile.divider')).toHaveCount(1);
+    await expect(panel.locator('.be-tile[data-be-view]:not(.divider)').filter({ hasText: 'Drive' })).toHaveCount(1);
   });
 
   test('the Add library: a click adds at the first free spot, a drag places it exactly; marks what is on the page', async ({ page }) => {

@@ -90,6 +90,25 @@ describe('fitWidgetZones (slice 4b: the fit includes the "+" buttons)', () => {
     expect(fit.overflow.size).toBe(0);
   });
 
+  it('fits a three-zone bottom group jointly', () => {
+    const BOTTOM_BAR = [
+      { zone: 'bottom', units: [d('hint', 40)] },
+      { zone: 'bottom.center', units: [d('center', 80)] },
+      { zone: 'bottom.right', units: [d('legal', 120, true)] }
+    ];
+    const flat = BOTTOM_BAR.flatMap((zone) => zone.units);
+    for (const avail of [900, 400, 200]) {
+      const got = fitWidgetZones({ zones: BOTTOM_BAR, avail, gap: 10, editing: false, canAdd: true });
+      const want = fitZone(flat, avail, 10);
+      expect(got.size).toBe(want.size);
+      expect([...got.overflow]).toEqual([...want.overflow]);
+    }
+    // Editing reserves the compact "+" plus one gap in every occupied zone.
+    const edit = fitWidgetZones({ zones: BOTTOM_BAR, avail: 900, gap: 10, editing: true, canAdd: true });
+    expect(edit.reserve).toBe(3 * (WIDGET_ZONE_ADD_BUTTON_PX + WIDGET_ZONE_EDIT_GAP_PX));
+    expect(edit.overflow.size).toBe(0);
+  });
+
   it('without an Add palette the empty placeholder is reserved, no "+"', () => {
     const fit = fitWidgetZones({ zones: TOP_BAR, avail: 1382, gap: 12, editing: true, canAdd: false });
     expect(fit.reserve).toBe(WIDGET_ZONE_EMPTY_PLACEHOLDER_PX);

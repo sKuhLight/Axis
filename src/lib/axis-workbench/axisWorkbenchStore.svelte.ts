@@ -17,6 +17,8 @@ import { registerAxisWorkbenchBindings } from './axisWorkbenchBindings';
 import { createAxisWorkbenchDefaultDocument, ensureAxisGridControlWidgets, pruneAxisRetiredRailWidgets } from './axisWorkbenchDefaults';
 import { ensureAxisConvertPage, ensureAxisSeedPages } from './axisWorkbenchPages';
 import { AXIS_MOBILE_PROFILE_ID } from './axisWorkbenchLayoutActions';
+import { panelWidgetZoneId, type JsonObject } from '../workbench';
+import { convertPanelWidgets, isPanelTransportWidget } from './panelTransport';
 
 export const AXIS_WORKBENCH_CONFIG_DOC = 'workbench';
 export { AXIS_WORKBENCH_CACHE_KEY };
@@ -63,7 +65,7 @@ export function normalizeAxisWorkbenchDocument(input: unknown): WorkbenchDocumen
   // runs after ensureAxisSeedPages so a pre-Pages doc already has its `pages` map, and is idempotent.
   return ensureAxisMobileBottomNav(
     pruneAxisRetiredRailWidgets(
-      ensureAxisGridControlWidgets(ensureAxisConvertPage(ensureAxisSeedPages(migrateWorkbenchDocument(input))))
+      ensureAxisGridControlWidgets(ensureAxisPanelBoards(ensureAxisConvertPage(ensureAxisSeedPages(migrateWorkbenchDocument(input)))))
     )
   );
 }
@@ -78,6 +80,35 @@ export function normalizeAxisWorkbenchDocument(input: unknown): WorkbenchDocumen
  * mobile is never overridden again.
  */
 const AXIS_MOBILE_BOTTOM_NAV_MARKER = 'axisMobileBottomNav';
+
+/**
+ * M11 B2: a stored document can still carry the Quick Controls panel's transport widgets (a pinned
+ * `axis.paramControl`, a `axis.blockFavorite`, a user `axis.divider`). They become board items in
+ * `panel.state` once and are removed from the document; the same pure conversion the panel runs on arrival
+ * (`panelTransport.ts`), so running it again changes nothing.
+ */
+export function ensureAxisPanelBoards(doc: WorkbenchDocument): WorkbenchDocument {
+  for (const layout of Object.values(doc.layouts ?? {})) {
+    const widgets = layout.widgets ?? {};
+    for (const panel of Object.values(layout.panels ?? {})) {
+      const zone = panelWidgetZoneId(panel.id);
+      const pending = Object.values(widgets)
+        .filter((widget) => widget.zone === zone && isPanelTransportWidget(widget))
+        .sort((a, b) => a.order - b.order);
+      if (!pending.length) continue;
+      const result = convertPanelWidgets({ state: panel.state, widgets: pending });
+      if (result.changed) {
+        panel.state = { ...(panel.state ?? {}), board: result.board, pins: result.pins, actions: result.actions } as unknown as JsonObject;
+      }
+      const gone = new Set(result.removeWidgetIds);
+      for (const id of gone) delete widgets[id];
+      for (const group of Object.values(layout.widgetGroups ?? {})) {
+        if (group.widgetIds.some((id) => gone.has(id))) group.widgetIds = group.widgetIds.filter((id) => !gone.has(id));
+      }
+    }
+  }
+  return doc;
+}
 
 export function ensureAxisMobileBottomNav(doc: WorkbenchDocument): WorkbenchDocument {
   if (doc.metadata?.[AXIS_MOBILE_BOTTOM_NAV_MARKER]) return doc;

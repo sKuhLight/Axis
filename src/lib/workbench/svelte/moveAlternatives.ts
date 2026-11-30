@@ -18,7 +18,9 @@ export const WIDGET_ZONE_MOVE_OPTIONS: readonly WorkbenchMoveOption<WidgetZoneId
   { id: 'top.center', label: 'Move To Top Center' },
   { id: 'top.right', label: 'Move To Top Right' },
   { id: 'rail', label: 'Move To Rail' },
-  { id: 'bottom', label: 'Move To Bottom Bar' },
+  { id: 'bottom', label: 'Move To Bottom Left' },
+  { id: 'bottom.center', label: 'Move To Bottom Center' },
+  { id: 'bottom.right', label: 'Move To Bottom Right' },
   { id: 'floating', label: 'Move To Floating' },
   { id: 'hidden', label: 'Hide In Library' }
 ];

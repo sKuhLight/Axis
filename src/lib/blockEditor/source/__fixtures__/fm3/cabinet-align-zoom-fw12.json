@@ -1,0 +1,4256 @@
+{
+  "_meta": {
+    "codecVersion": "0.4.3",
+    "familyRevision": "74273add67977028",
+    "schema": 1,
+    "resolver": 1,
+    "case": "fm3/cabinet-align-zoom-fw12",
+    "firmware": {
+      "major": 12,
+      "minor": 0
+    }
+  },
+  "block": "Cab",
+  "blockState": {
+    "bypassMode": {
+      "options": [
+        {
+          "label": "THRU",
+          "muting": false,
+          "value": 0
+        },
+        {
+          "label": "MUTE",
+          "muting": true,
+          "value": 1
+        }
+      ],
+      "paramId": 30,
+      "value": 0
+    },
+    "sceneIgnore": {
+      "paramId": 84,
+      "supported": true,
+      "value": 0
+    }
+  },
+  "enums": [
+    {
+      "id": 0,
+      "name": "Bank 1",
+      "options": [
+        {
+          "label": "FACTORY 1",
+          "value": 0
+        },
+        {
+          "label": "FACTORY 2",
+          "value": 1
+        },
+        {
+          "label": "USER",
+          "value": 2
+        },
+        {
+          "label": "LEGACY",
+          "value": 3
+        },
+        {
+          "label": "SCRATCHPAD",
+          "value": 4
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 1,
+      "name": "Bank 2",
+      "options": [
+        {
+          "label": "FACTORY 1",
+          "value": 0
+        },
+        {
+          "label": "FACTORY 2",
+          "value": 1
+        },
+        {
+          "label": "USER",
+          "value": 2
+        },
+        {
+          "label": "LEGACY",
+          "value": 3
+        },
+        {
+          "label": "SCRATCHPAD",
+          "value": 4
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 24,
+      "name": "MUTE1",
+      "options": [
+        {
+          "label": "--",
+          "value": 0
+        },
+        {
+          "label": "MUTE",
+          "value": 1
+        },
+        {
+          "label": "SOLO",
+          "value": 2
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 25,
+      "name": "MUTE2",
+      "options": [
+        {
+          "label": "--",
+          "value": 0
+        },
+        {
+          "label": "MUTE",
+          "value": 1
+        },
+        {
+          "label": "SOLO",
+          "value": 2
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 30,
+      "name": "Bypass Mode",
+      "options": [
+        {
+          "label": "THRU",
+          "value": 0
+        },
+        {
+          "label": "MUTE",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 31,
+      "name": "MODE",
+      "options": [
+        {
+          "label": "LEGACY",
+          "value": 0
+        },
+        {
+          "label": "DYNA-CAB",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "admitted": "floatRow",
+      "id": 40,
+      "name": "Zoom",
+      "options": [
+        {
+          "label": "OFF",
+          "value": 0
+        },
+        {
+          "label": "ON",
+          "value": 1
+        }
+      ],
+      "value": 1
+    },
+    {
+      "id": 42,
+      "name": "Input Mode",
+      "options": [
+        {
+          "label": "STEREO",
+          "value": 0
+        },
+        {
+          "label": "LEFT",
+          "value": 1
+        },
+        {
+          "label": "RIGHT",
+          "value": 2
+        },
+        {
+          "label": "SUM L+R",
+          "value": 3
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 43,
+      "name": "Preamp Type",
+      "options": [
+        {
+          "label": "NONE",
+          "value": 0
+        },
+        {
+          "label": "TUBE",
+          "value": 1
+        },
+        {
+          "label": "BIPOLAR",
+          "value": 2
+        },
+        {
+          "label": "FET I",
+          "value": 3
+        },
+        {
+          "label": "FET II",
+          "value": 4
+        },
+        {
+          "label": "TRANSFORMER",
+          "value": 5
+        },
+        {
+          "label": "TAPE 70us",
+          "value": 6
+        },
+        {
+          "label": "TAPE 50us",
+          "value": 7
+        },
+        {
+          "label": "TAPE 35us",
+          "value": 8
+        },
+        {
+          "label": "VINTAGE",
+          "value": 9
+        },
+        {
+          "label": "MODERN",
+          "value": 10
+        },
+        {
+          "label": "EXCITER",
+          "value": 11
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 47,
+      "name": "Preamp Mode",
+      "options": [
+        {
+          "label": "ECONOMY",
+          "value": 0
+        },
+        {
+          "label": "HIGH QUALITY",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 56,
+      "name": "Room Shape",
+      "options": [
+        {
+          "label": "HALL",
+          "value": 0
+        },
+        {
+          "label": "ROOM",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 70,
+      "name": "IR Length 1",
+      "options": [
+        {
+          "label": "STANDARD",
+          "value": 0
+        },
+        {
+          "label": "ULTRA-RES",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 71,
+      "name": "IR Length 2",
+      "options": [
+        {
+          "label": "STANDARD",
+          "value": 0
+        },
+        {
+          "label": "ULTRA-RES",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 74,
+      "name": "Low Slope 1",
+      "options": [
+        {
+          "label": "6 dB/OCT",
+          "value": 0
+        },
+        {
+          "label": "12 dB/OCT",
+          "value": 1
+        },
+        {
+          "label": "18 dB/OCT",
+          "value": 2
+        },
+        {
+          "label": "24 dB/OCT",
+          "value": 3
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 75,
+      "name": "Low Slope 2",
+      "options": [
+        {
+          "label": "6 dB/OCT",
+          "value": 0
+        },
+        {
+          "label": "12 dB/OCT",
+          "value": 1
+        },
+        {
+          "label": "18 dB/OCT",
+          "value": 2
+        },
+        {
+          "label": "24 dB/OCT",
+          "value": 3
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 78,
+      "name": "High Slope 1",
+      "options": [
+        {
+          "label": "6 dB/OCT",
+          "value": 0
+        },
+        {
+          "label": "12 dB/OCT",
+          "value": 1
+        },
+        {
+          "label": "18 dB/OCT",
+          "value": 2
+        },
+        {
+          "label": "24 dB/OCT",
+          "value": 3
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 79,
+      "name": "High Slope 2",
+      "options": [
+        {
+          "label": "6 dB/OCT",
+          "value": 0
+        },
+        {
+          "label": "12 dB/OCT",
+          "value": 1
+        },
+        {
+          "label": "18 dB/OCT",
+          "value": 2
+        },
+        {
+          "label": "24 dB/OCT",
+          "value": 3
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 82,
+      "name": "Low Cut Slope",
+      "options": [
+        {
+          "label": "6 dB/OCT",
+          "value": 0
+        },
+        {
+          "label": "12 dB/OCT",
+          "value": 1
+        },
+        {
+          "label": "18 dB/OCT",
+          "value": 2
+        },
+        {
+          "label": "24 dB/OCT",
+          "value": 3
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 83,
+      "name": "High Cut Slope",
+      "options": [
+        {
+          "label": "6 dB/OCT",
+          "value": 0
+        },
+        {
+          "label": "12 dB/OCT",
+          "value": 1
+        },
+        {
+          "label": "18 dB/OCT",
+          "value": 2
+        },
+        {
+          "label": "24 dB/OCT",
+          "value": 3
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 84,
+      "name": "Scene Ignore",
+      "options": [
+        {
+          "label": "OFF",
+          "value": 0
+        },
+        {
+          "label": "ON",
+          "value": 1
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 85,
+      "name": "DYNACAB TYPE1",
+      "options": [
+        {
+          "label": "1x8 5F1 TWEED",
+          "value": 0
+        },
+        {
+          "label": "1x8 PRINCETONE",
+          "value": 1
+        },
+        {
+          "label": "1x10 BF PRINCETONE",
+          "value": 2
+        },
+        {
+          "label": "1x10 METRO BLUES",
+          "value": 3
+        },
+        {
+          "label": "1x10 SF PRINCETONE",
+          "value": 4
+        },
+        {
+          "label": "1x12 AC20",
+          "value": 5
+        },
+        {
+          "label": "1x12 BLACK MAGICK",
+          "value": 6
+        },
+        {
+          "label": "1x12 CAR AMBLER",
+          "value": 7
+        },
+        {
+          "label": "1x12 DELUXE TWEED",
+          "value": 8
+        },
+        {
+          "label": "1x12 DELUXE VERB",
+          "value": 9
+        },
+        {
+          "label": "1x12 DIV13 CJ11",
+          "value": 10
+        },
+        {
+          "label": "1x12 G12T-100",
+          "value": 11
+        },
+        {
+          "label": "1x12 HOT KITTY",
+          "value": 12
+        },
+        {
+          "label": "1x12 JR BLUES",
+          "value": 13
+        },
+        {
+          "label": "1x12 NUCLEAR TONE",
+          "value": 14
+        },
+        {
+          "label": "1x12 SCHOLZ",
+          "value": 15
+        },
+        {
+          "label": "1x12 TWEED 20112",
+          "value": 16
+        },
+        {
+          "label": "1x12 VIBRATO LUX",
+          "value": 17
+        },
+        {
+          "label": "1x15 HEART KEY",
+          "value": 18
+        },
+        {
+          "label": "1x15 PORTABASS",
+          "value": 19
+        },
+        {
+          "label": "1x15 VIBROVERB",
+          "value": 20
+        },
+        {
+          "label": "2x10 HEART KEY",
+          "value": 21
+        },
+        {
+          "label": "2x10 SUPER 6G4",
+          "value": 22
+        },
+        {
+          "label": "2x12 5153 STEALTH",
+          "value": 23
+        },
+        {
+          "label": "2x12 65 BASSGUY",
+          "value": 24
+        },
+        {
+          "label": "2x12 CHIEFMAN",
+          "value": 25
+        },
+        {
+          "label": "2x12 CLASS-A 30W",
+          "value": 26
+        },
+        {
+          "label": "2x12 DOUBLE VERB",
+          "value": 27
+        },
+        {
+          "label": "2x12 LEAD 80",
+          "value": 28
+        },
+        {
+          "label": "2x12 TEXAS STAR",
+          "value": 29
+        },
+        {
+          "label": "4x10 BASSGUY RI",
+          "value": 30
+        },
+        {
+          "label": "4x12 1960TV",
+          "value": 31
+        },
+        {
+          "label": "4x12 5153",
+          "value": 32
+        },
+        {
+          "label": "4x12 5153 STEALTH",
+          "value": 33
+        },
+        {
+          "label": "4x12 CITRUS",
+          "value": 34
+        },
+        {
+          "label": "4x12 FRIEDMAN GB",
+          "value": 35
+        },
+        {
+          "label": "4x12 FRIEDMAN V30",
+          "value": 36
+        },
+        {
+          "label": "4x12 LERXST",
+          "value": 37
+        },
+        {
+          "label": "4x12 RECTO SLANT",
+          "value": 38
+        },
+        {
+          "label": "4x12 RECTO STRAIGHT",
+          "value": 39
+        },
+        {
+          "label": "4x12 RUMBLE EV12L",
+          "value": 40
+        },
+        {
+          "label": "4x12 RUMBLE EV12S",
+          "value": 41
+        },
+        {
+          "label": "4x12 SOLO 100",
+          "value": 42
+        },
+        {
+          "label": "4x12 USA MC90",
+          "value": 43
+        },
+        {
+          "label": "8x10 SV BASS",
+          "value": 44
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 86,
+      "name": "DYNACAB TYPE2",
+      "options": [
+        {
+          "label": "1x8 5F1 TWEED",
+          "value": 0
+        },
+        {
+          "label": "1x8 PRINCETONE",
+          "value": 1
+        },
+        {
+          "label": "1x10 BF PRINCETONE",
+          "value": 2
+        },
+        {
+          "label": "1x10 METRO BLUES",
+          "value": 3
+        },
+        {
+          "label": "1x10 SF PRINCETONE",
+          "value": 4
+        },
+        {
+          "label": "1x12 AC20",
+          "value": 5
+        },
+        {
+          "label": "1x12 BLACK MAGICK",
+          "value": 6
+        },
+        {
+          "label": "1x12 CAR AMBLER",
+          "value": 7
+        },
+        {
+          "label": "1x12 DELUXE TWEED",
+          "value": 8
+        },
+        {
+          "label": "1x12 DELUXE VERB",
+          "value": 9
+        },
+        {
+          "label": "1x12 DIV13 CJ11",
+          "value": 10
+        },
+        {
+          "label": "1x12 G12T-100",
+          "value": 11
+        },
+        {
+          "label": "1x12 HOT KITTY",
+          "value": 12
+        },
+        {
+          "label": "1x12 JR BLUES",
+          "value": 13
+        },
+        {
+          "label": "1x12 NUCLEAR TONE",
+          "value": 14
+        },
+        {
+          "label": "1x12 SCHOLZ",
+          "value": 15
+        },
+        {
+          "label": "1x12 TWEED 20112",
+          "value": 16
+        },
+        {
+          "label": "1x12 VIBRATO LUX",
+          "value": 17
+        },
+        {
+          "label": "1x15 HEART KEY",
+          "value": 18
+        },
+        {
+          "label": "1x15 PORTABASS",
+          "value": 19
+        },
+        {
+          "label": "1x15 VIBROVERB",
+          "value": 20
+        },
+        {
+          "label": "2x10 HEART KEY",
+          "value": 21
+        },
+        {
+          "label": "2x10 SUPER 6G4",
+          "value": 22
+        },
+        {
+          "label": "2x12 5153 STEALTH",
+          "value": 23
+        },
+        {
+          "label": "2x12 65 BASSGUY",
+          "value": 24
+        },
+        {
+          "label": "2x12 CHIEFMAN",
+          "value": 25
+        },
+        {
+          "label": "2x12 CLASS-A 30W",
+          "value": 26
+        },
+        {
+          "label": "2x12 DOUBLE VERB",
+          "value": 27
+        },
+        {
+          "label": "2x12 LEAD 80",
+          "value": 28
+        },
+        {
+          "label": "2x12 TEXAS STAR",
+          "value": 29
+        },
+        {
+          "label": "4x10 BASSGUY RI",
+          "value": 30
+        },
+        {
+          "label": "4x12 1960TV",
+          "value": 31
+        },
+        {
+          "label": "4x12 5153",
+          "value": 32
+        },
+        {
+          "label": "4x12 5153 STEALTH",
+          "value": 33
+        },
+        {
+          "label": "4x12 CITRUS",
+          "value": 34
+        },
+        {
+          "label": "4x12 FRIEDMAN GB",
+          "value": 35
+        },
+        {
+          "label": "4x12 FRIEDMAN V30",
+          "value": 36
+        },
+        {
+          "label": "4x12 LERXST",
+          "value": 37
+        },
+        {
+          "label": "4x12 RECTO SLANT",
+          "value": 38
+        },
+        {
+          "label": "4x12 RECTO STRAIGHT",
+          "value": 39
+        },
+        {
+          "label": "4x12 RUMBLE EV12L",
+          "value": 40
+        },
+        {
+          "label": "4x12 RUMBLE EV12S",
+          "value": 41
+        },
+        {
+          "label": "4x12 SOLO 100",
+          "value": 42
+        },
+        {
+          "label": "4x12 USA MC90",
+          "value": 43
+        },
+        {
+          "label": "8x10 SV BASS",
+          "value": 44
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 89,
+      "name": "DYNACAB MIC1",
+      "options": [
+        {
+          "label": "Condenser",
+          "value": 0
+        },
+        {
+          "label": "Ribbon",
+          "value": 1
+        },
+        {
+          "label": "Dynamic 1",
+          "value": 2
+        },
+        {
+          "label": "Dynamic 2",
+          "value": 3
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 90,
+      "name": "DYNACAB MIC2",
+      "options": [
+        {
+          "label": "Condenser",
+          "value": 0
+        },
+        {
+          "label": "Ribbon",
+          "value": 1
+        },
+        {
+          "label": "Dynamic 1",
+          "value": 2
+        },
+        {
+          "label": "Dynamic 2",
+          "value": 3
+        }
+      ],
+      "value": 0
+    },
+    {
+      "id": 105,
+      "name": "Auto Align",
+      "options": [
+        {
+          "label": "OFF",
+          "value": 0
+        },
+        {
+          "label": "ON",
+          "value": 1
+        }
+      ],
+      "value": 0
+    }
+  ],
+  "layout": {
+    "editorName": "Cab",
+    "family": "CABINET",
+    "pages": [
+      {
+        "fixed": {
+          "bypass": "1188,360",
+          "sceneIgnore": "1188,325"
+        },
+        "fw": {
+          "gtet": "6,03"
+        },
+        "geometry": {
+          "canvas": {
+            "h": 378,
+            "w": 972,
+            "x": 300,
+            "y": 18
+          },
+          "issues": [
+            {
+              "issue": "zero-extent",
+              "oid": "CABINET:0:0-cab~gte6-03/p.0.0"
+            },
+            {
+              "issue": "zero-extent",
+              "oid": "CABINET:0:0-cab~gte6-03/p.1.0"
+            }
+          ],
+          "mixer": {
+            "cols": 1,
+            "divider": {
+              "h": 333,
+              "w": 6,
+              "x": 1167,
+              "y": 42
+            },
+            "dx": 85,
+            "dy": 180,
+            "rows": 2,
+            "x": 1179,
+            "y": 50
+          },
+          "parameters": {
+            "cols": 10,
+            "dx": 85,
+            "dy": 180,
+            "rows": 2,
+            "x": 305,
+            "y": 50
+          },
+          "schema": 1,
+          "side": {
+            "h": 85,
+            "w": 83,
+            "x": 196,
+            "y": 230
+          },
+          "status": "complete"
+        },
+        "id": "CABINET:0:0-cab~gte6-03",
+        "layoutName": "LAYOUT_MIXER1",
+        "name": "Cab",
+        "pageControls": [
+          {
+            "geo": {
+              "compact": true,
+              "how": "exact",
+              "kind": "dropdown",
+              "rect": {
+                "h": 85,
+                "w": 83,
+                "x": 196,
+                "y": 230
+              },
+              "region": "side"
+            },
+            "label": "Input\nMode",
+            "oid": "CABINET:0:0-cab~gte6-03/pc.0.0",
+            "ord": 0,
+            "paramId": 42,
+            "paramName": "CABINET_INPUTSEL",
+            "placement": {
+              "positionExact": "196,230"
+            },
+            "rawWidget": "dropdown1Tight",
+            "widget": "dropdown"
+          }
+        ],
+        "pageNum": 0,
+        "rows": [
+          {
+            "controls": [
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "issue": "zero-extent",
+                  "kind": "label",
+                  "rect": {
+                    "h": 28,
+                    "w": 0,
+                    "x": 315,
+                    "y": 63
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "CAB 1",
+                "oid": "CABINET:0:0-cab~gte6-03/p.0.0",
+                "ord": 0,
+                "paramId": 65284,
+                "paramName": "CABINET_LABEL1",
+                "placement": {
+                  "positionExact": "315,63"
+                },
+                "rawWidget": "labelBold",
+                "widget": "label"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "button",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 376,
+                    "y": 63
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Picker",
+                "oid": "CABINET:0:0-cab~gte6-03/p.0.1",
+                "ord": 1,
+                "paramId": 65280,
+                "paramName": "CABINET_PICKER1",
+                "placement": {
+                  "positionExact": "376,63"
+                },
+                "rawWidget": "btnRectangle",
+                "widget": "button"
+              },
+              {
+                "boundParamId": 24,
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "button",
+                  "rect": {
+                    "h": 28,
+                    "w": 28,
+                    "x": 455,
+                    "y": 63
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "M",
+                "oid": "CABINET:0:0-cab~gte6-03/p.0.2",
+                "ord": 2,
+                "paramId": 65286,
+                "paramName": "CABINET_BTN_MUTE1",
+                "placement": {
+                  "positionExact": "455,63"
+                },
+                "rawWidget": "btnSquare",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "button",
+                  "rect": {
+                    "h": 28,
+                    "w": 28,
+                    "x": 491,
+                    "y": 63
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "S",
+                "oid": "CABINET:0:0-cab~gte6-03/p.0.3",
+                "ord": 3,
+                "paramId": 65288,
+                "paramName": "CABINET_BTN_SOLO1",
+                "placement": {
+                  "positionExact": "491,63"
+                },
+                "rawWidget": "btnSquare",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 24,
+                    "w": 117,
+                    "x": 321,
+                    "y": 105
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Bank",
+                "oid": "CABINET:0:0-cab~gte6-03/p.0.4",
+                "ord": 4,
+                "paramId": 0,
+                "paramName": "CABINET_BANK1",
+                "placement": {
+                  "positionExact": "321,105"
+                },
+                "rawWidget": "dropdownCabBank",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "readout",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 24,
+                    "w": 80,
+                    "x": 440,
+                    "y": 105
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Type",
+                "oid": "CABINET:0:0-cab~gte6-03/p.0.5",
+                "ord": 5,
+                "paramId": 4,
+                "paramName": "CABINET_TYPE1",
+                "placement": {
+                  "positionExact": "440,105"
+                },
+                "rawWidget": "readoutCabNumber",
+                "widget": "readout"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "label",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 25,
+                    "w": 200,
+                    "x": 321,
+                    "y": 135
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Name",
+                "oid": "CABINET:0:0-cab~gte6-03/p.0.6",
+                "ord": 6,
+                "paramId": 65282,
+                "paramName": "CABINET_NAME1",
+                "placement": {
+                  "positionExact": "321,135"
+                },
+                "rawWidget": "labelCabName",
+                "size": {
+                  "h": 1,
+                  "w": 2
+                },
+                "widget": "label"
+              },
+              {
+                "fw": {
+                  "gtet": "3,3"
+                },
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 25,
+                    "w": 200,
+                    "x": 321,
+                    "y": 165
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "IR Length",
+                "oid": "CABINET:0:0-cab~gte6-03/p.0.7",
+                "ord": 7,
+                "paramId": 70,
+                "paramName": "CABINET_LENGTH1",
+                "placement": {
+                  "positionExact": "321,165"
+                },
+                "rawWidget": "dropdownLeftLabelLong",
+                "size": {
+                  "h": 1,
+                  "w": 2
+                },
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 3,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 560,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Level",
+                "oid": "CABINET:0:0-cab~gte6-03/p.0.8",
+                "ord": 8,
+                "paramId": 8,
+                "paramName": "CABINET_LEVEL1",
+                "placement": {
+                  "col": 3
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 4,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 645,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Pan",
+                "oid": "CABINET:0:0-cab~gte6-03/p.0.9",
+                "ord": 9,
+                "paramId": 12,
+                "paramName": "CABINET_PAN1",
+                "placement": {
+                  "col": 4
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 5,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 730,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Low Cut",
+                "oid": "CABINET:0:0-cab~gte6-03/p.0.10",
+                "ord": 10,
+                "paramId": 62,
+                "paramName": "CABINET_LOCUT1",
+                "placement": {
+                  "col": 5
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 6,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 815,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "High Cut",
+                "oid": "CABINET:0:0-cab~gte6-03/p.0.11",
+                "ord": 11,
+                "paramId": 66,
+                "paramName": "CABINET_HICUT1",
+                "placement": {
+                  "col": 6
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 7,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 900,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Low Slope",
+                "oid": "CABINET:0:0-cab~gte6-03/p.0.12",
+                "ord": 12,
+                "paramId": 74,
+                "paramName": "CABINET_LOSLOPE1",
+                "placement": {
+                  "col": 7
+                },
+                "rawWidget": "dropdown1",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 8,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 985,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "High Slope",
+                "oid": "CABINET:0:0-cab~gte6-03/p.0.13",
+                "ord": 13,
+                "paramId": 78,
+                "paramName": "CABINET_HISLOPE1",
+                "placement": {
+                  "col": 8
+                },
+                "rawWidget": "dropdown1",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 9,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 1070,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Proximity",
+                "oid": "CABINET:0:0-cab~gte6-03/p.0.14",
+                "ord": 14,
+                "paramId": 20,
+                "paramName": "CABINET_PROXIMITY1",
+                "placement": {
+                  "col": 9
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "issue": "zero-extent",
+                  "kind": "label",
+                  "rect": {
+                    "h": 28,
+                    "w": 0,
+                    "x": 315,
+                    "y": 243
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "CAB 2",
+                "oid": "CABINET:0:0-cab~gte6-03/p.1.0",
+                "ord": 0,
+                "paramId": 65285,
+                "paramName": "CABINET_LABEL2",
+                "placement": {
+                  "positionExact": "315,243"
+                },
+                "rawWidget": "labelBold",
+                "widget": "label"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "button",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 376,
+                    "y": 243
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Picker",
+                "oid": "CABINET:0:0-cab~gte6-03/p.1.1",
+                "ord": 1,
+                "paramId": 65281,
+                "paramName": "CABINET_PICKER2",
+                "placement": {
+                  "positionExact": "376,243"
+                },
+                "rawWidget": "btnRectangle",
+                "widget": "button"
+              },
+              {
+                "boundParamId": 25,
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "button",
+                  "rect": {
+                    "h": 28,
+                    "w": 28,
+                    "x": 455,
+                    "y": 243
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "M",
+                "oid": "CABINET:0:0-cab~gte6-03/p.1.2",
+                "ord": 2,
+                "paramId": 65287,
+                "paramName": "CABINET_BTN_MUTE2",
+                "placement": {
+                  "positionExact": "455,243"
+                },
+                "rawWidget": "btnSquare",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "button",
+                  "rect": {
+                    "h": 28,
+                    "w": 28,
+                    "x": 491,
+                    "y": 243
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "S",
+                "oid": "CABINET:0:0-cab~gte6-03/p.1.3",
+                "ord": 3,
+                "paramId": 65289,
+                "paramName": "CABINET_BTN_SOLO2",
+                "placement": {
+                  "positionExact": "491,243"
+                },
+                "rawWidget": "btnSquare",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 24,
+                    "w": 117,
+                    "x": 321,
+                    "y": 285
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Bank",
+                "oid": "CABINET:0:0-cab~gte6-03/p.1.4",
+                "ord": 4,
+                "paramId": 1,
+                "paramName": "CABINET_BANK2",
+                "placement": {
+                  "positionExact": "321,285"
+                },
+                "rawWidget": "dropdownCabBank",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "readout",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 24,
+                    "w": 80,
+                    "x": 440,
+                    "y": 285
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Type",
+                "oid": "CABINET:0:0-cab~gte6-03/p.1.5",
+                "ord": 5,
+                "paramId": 5,
+                "paramName": "CABINET_TYPE2",
+                "placement": {
+                  "positionExact": "440,285"
+                },
+                "rawWidget": "readoutCabNumber",
+                "widget": "readout"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "label",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 25,
+                    "w": 200,
+                    "x": 321,
+                    "y": 315
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Name",
+                "oid": "CABINET:0:0-cab~gte6-03/p.1.6",
+                "ord": 6,
+                "paramId": 65283,
+                "paramName": "CABINET_NAME2",
+                "placement": {
+                  "positionExact": "321,315"
+                },
+                "rawWidget": "labelCabName",
+                "size": {
+                  "h": 1,
+                  "w": 2
+                },
+                "widget": "label"
+              },
+              {
+                "fw": {
+                  "gtet": "3,3"
+                },
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 25,
+                    "w": 200,
+                    "x": 321,
+                    "y": 345
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "IR Length",
+                "oid": "CABINET:0:0-cab~gte6-03/p.1.7",
+                "ord": 7,
+                "paramId": 71,
+                "paramName": "CABINET_LENGTH2",
+                "placement": {
+                  "positionExact": "321,345"
+                },
+                "rawWidget": "dropdownLeftLabelLong",
+                "size": {
+                  "h": 1,
+                  "w": 2
+                },
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 3,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 560,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Level",
+                "oid": "CABINET:0:0-cab~gte6-03/p.1.8",
+                "ord": 8,
+                "paramId": 9,
+                "paramName": "CABINET_LEVEL2",
+                "placement": {
+                  "col": 3
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 4,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 645,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Pan",
+                "oid": "CABINET:0:0-cab~gte6-03/p.1.9",
+                "ord": 9,
+                "paramId": 13,
+                "paramName": "CABINET_PAN2",
+                "placement": {
+                  "col": 4
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 5,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 730,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Low Cut",
+                "oid": "CABINET:0:0-cab~gte6-03/p.1.10",
+                "ord": 10,
+                "paramId": 63,
+                "paramName": "CABINET_LOCUT2",
+                "placement": {
+                  "col": 5
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 6,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 815,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "High Cut",
+                "oid": "CABINET:0:0-cab~gte6-03/p.1.11",
+                "ord": 11,
+                "paramId": 67,
+                "paramName": "CABINET_HICUT2",
+                "placement": {
+                  "col": 6
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 7,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 900,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Low Slope",
+                "oid": "CABINET:0:0-cab~gte6-03/p.1.12",
+                "ord": 12,
+                "paramId": 75,
+                "paramName": "CABINET_LOSLOPE2",
+                "placement": {
+                  "col": 7
+                },
+                "rawWidget": "dropdown1",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 8,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 985,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "High Slope",
+                "oid": "CABINET:0:0-cab~gte6-03/p.1.13",
+                "ord": 13,
+                "paramId": 79,
+                "paramName": "CABINET_HISLOPE2",
+                "placement": {
+                  "col": 8
+                },
+                "rawWidget": "dropdown1",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 9,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 1070,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Proximity",
+                "oid": "CABINET:0:0-cab~gte6-03/p.1.14",
+                "ord": 14,
+                "paramId": 21,
+                "paramName": "CABINET_PROXIMITY2",
+                "placement": {
+                  "col": 9
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              }
+            ],
+            "index": 1,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1179,
+                    "y": 50
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Level",
+                "oid": "CABINET:0:0-cab~gte6-03/m.0.0",
+                "ord": 0,
+                "paramId": 28,
+                "paramName": "CABINET_LEVEL",
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1179,
+                    "y": 185
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Balance",
+                "oid": "CABINET:0:0-cab~gte6-03/m.1.0",
+                "ord": 0,
+                "paramId": 29,
+                "paramName": "CABINET_PAN",
+                "placement": {
+                  "positionExact": "1179,185"
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1188,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Bypass",
+                "oid": "CABINET:0:0-cab~gte6-03/m.1.1",
+                "ord": 1,
+                "paramId": 32,
+                "paramName": "CABINET_BYPASS",
+                "rawWidget": "btnBypass",
+                "widget": "button"
+              },
+              {
+                "fw": {
+                  "gtet": "5,3"
+                },
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1188,
+                    "y": 325
+                  },
+                  "region": "page"
+                },
+                "label": "Scene\nIgnore",
+                "oid": "CABINET:0:0-cab~gte6-03/m.1.2",
+                "ord": 2,
+                "paramId": 84,
+                "paramName": "CABINET_SCENEIGNORE",
+                "rawWidget": "btnIgnoreScene",
+                "widget": "button"
+              }
+            ],
+            "index": 1,
+            "section": "mixer"
+          }
+        ],
+        "template": {
+          "mixer": {
+            "dx": 85,
+            "dy": 180,
+            "x": 1179,
+            "y": 50
+          },
+          "name": "LAYOUT_MIXER1",
+          "parameters": {
+            "dx": 85,
+            "dy": 180,
+            "x": 305,
+            "y": 50
+          }
+        }
+      },
+      {
+        "fixed": {
+          "bypass": "1188,360",
+          "sceneIgnore": "1104,360"
+        },
+        "geometry": {
+          "canvas": {
+            "h": 378,
+            "w": 972,
+            "x": 300,
+            "y": 18
+          },
+          "issues": [],
+          "mixer": {
+            "cols": 2,
+            "divider": {
+              "h": 333,
+              "w": 6,
+              "x": 1082,
+              "y": 42
+            },
+            "dx": 85,
+            "dy": 180,
+            "rows": 2,
+            "x": 1094,
+            "y": 50
+          },
+          "parameters": {
+            "cols": 8,
+            "dx": 85,
+            "dy": 180,
+            "rows": 2,
+            "x": 305,
+            "y": 50
+          },
+          "schema": 1,
+          "status": "complete"
+        },
+        "id": "CABINET:0:1-preamp",
+        "layoutName": "LAYOUT_MIXER2",
+        "name": "Preamp",
+        "pageControls": [
+          {
+            "geo": {
+              "compact": true,
+              "how": "exact",
+              "kind": "sectionLabel",
+              "orientation": "horizontal",
+              "rect": {
+                "h": 20,
+                "w": 255,
+                "x": 305,
+                "y": 209
+              },
+              "region": "page"
+            },
+            "label": "TONE",
+            "oid": "CABINET:0:1-preamp/pc.0.0",
+            "ord": 0,
+            "paramId": null,
+            "paramName": null,
+            "placement": {
+              "positionExact": "305,209"
+            },
+            "rawWidget": "sectionLabel",
+            "span": {
+              "cols": 3
+            },
+            "widget": "label"
+          },
+          {
+            "fw": {
+              "gtet": "4"
+            },
+            "geo": {
+              "compact": true,
+              "how": "exact",
+              "kind": "sectionLabel",
+              "orientation": "horizontal",
+              "rect": {
+                "h": 20,
+                "w": 340,
+                "x": 647,
+                "y": 209
+              },
+              "region": "page"
+            },
+            "label": "FILTERS",
+            "oid": "CABINET:0:1-preamp/pc.0.2",
+            "ord": 2,
+            "paramId": null,
+            "paramName": null,
+            "placement": {
+              "positionExact": "647,209"
+            },
+            "rawWidget": "sectionLabel",
+            "span": {
+              "cols": 4
+            },
+            "widget": "label"
+          }
+        ],
+        "pageNum": 1,
+        "rows": [
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 136,
+                    "w": 124,
+                    "x": 305,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Preamp Type",
+                "oid": "CABINET:0:1-preamp/p.0.0",
+                "ord": 0,
+                "paramId": 43,
+                "paramName": "CABINET_PRETYPE",
+                "rawWidget": "dropdown1p5",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 136,
+                    "w": 124,
+                    "x": 435,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Preamp Mode",
+                "oid": "CABINET:0:1-preamp/p.0.1",
+                "ord": 1,
+                "paramId": 47,
+                "paramName": "CABINET_OVERSAMPLE",
+                "placement": {
+                  "positionExact": "435,50"
+                },
+                "rawWidget": "dropdown1p5",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "spacer",
+                  "rect": null,
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "",
+                "oid": "CABINET:0:1-preamp/p.0.2",
+                "ord": 2,
+                "paramId": null,
+                "paramName": null,
+                "rawWidget": "spacer",
+                "widget": "spacer"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "spacer",
+                  "rect": null,
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "",
+                "oid": "CABINET:0:1-preamp/p.0.3",
+                "ord": 3,
+                "paramId": null,
+                "paramName": null,
+                "rawWidget": "spacer",
+                "widget": "spacer"
+              },
+              {
+                "geo": {
+                  "col": 3,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 560,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Drive",
+                "oid": "CABINET:0:1-preamp/p.0.4",
+                "ord": 4,
+                "paramId": 33,
+                "paramName": "CABINET_DRIVE",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 4,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 645,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Saturation",
+                "oid": "CABINET:0:1-preamp/p.0.5",
+                "ord": 5,
+                "paramId": 34,
+                "paramName": "CABINET_BIAS",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 5,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "spacer",
+                  "rect": null,
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "",
+                "oid": "CABINET:0:1-preamp/p.0.6",
+                "ord": 6,
+                "paramId": null,
+                "paramName": null,
+                "rawWidget": "spacer",
+                "widget": "spacer"
+              },
+              {
+                "geo": {
+                  "col": 6,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "spacer",
+                  "rect": null,
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "",
+                "oid": "CABINET:0:1-preamp/p.0.7",
+                "ord": 7,
+                "paramId": null,
+                "paramName": null,
+                "rawWidget": "spacer",
+                "widget": "spacer"
+              },
+              {
+                "geo": {
+                  "col": 7,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "meter",
+                  "rect": {
+                    "h": 320,
+                    "w": 73,
+                    "x": 900,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "VU",
+                "oid": "CABINET:0:1-preamp/p.0.8",
+                "ord": 8,
+                "paramId": 61,
+                "paramName": "CABINET_VUMETER",
+                "rawWidget": "meterVuVert",
+                "size": {
+                  "h": 2,
+                  "w": 1
+                },
+                "widget": "meter"
+              }
+            ],
+            "index": 0,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 305,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Bass",
+                "oid": "CABINET:0:1-preamp/p.1.0",
+                "ord": 0,
+                "paramId": 44,
+                "paramName": "CABINET_BASS",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 390,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Mid",
+                "oid": "CABINET:0:1-preamp/p.1.1",
+                "ord": 1,
+                "paramId": 45,
+                "paramName": "CABINET_MID",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 475,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Treble",
+                "oid": "CABINET:0:1-preamp/p.1.2",
+                "ord": 2,
+                "paramId": 46,
+                "paramName": "CABINET_TREBLE",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 3,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "spacer",
+                  "rect": null,
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "",
+                "oid": "CABINET:0:1-preamp/p.1.3",
+                "ord": 3,
+                "paramId": null,
+                "paramName": null,
+                "rawWidget": "spacer",
+                "widget": "spacer"
+              },
+              {
+                "fw": {
+                  "gtet": "4"
+                },
+                "geo": {
+                  "col": 4,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 645,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Low\nCut",
+                "oid": "CABINET:0:1-preamp/p.1.7",
+                "ord": 7,
+                "paramId": 38,
+                "paramName": "CABINET_LOCUT",
+                "placement": {
+                  "col": 4
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "fw": {
+                  "gtet": "4"
+                },
+                "geo": {
+                  "col": 5,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 730,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Low Cut\nSlope",
+                "oid": "CABINET:0:1-preamp/p.1.8",
+                "ord": 8,
+                "paramId": 82,
+                "paramName": "CABINET_PRELOSLOPE",
+                "placement": {
+                  "col": 5
+                },
+                "rawWidget": "dropdown1",
+                "widget": "dropdown"
+              },
+              {
+                "fw": {
+                  "gtet": "4"
+                },
+                "geo": {
+                  "col": 6,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 815,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "High\nCut",
+                "oid": "CABINET:0:1-preamp/p.1.9",
+                "ord": 9,
+                "paramId": 39,
+                "paramName": "CABINET_HICUT",
+                "placement": {
+                  "col": 6
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "fw": {
+                  "gtet": "4"
+                },
+                "geo": {
+                  "col": 7,
+                  "compact": false,
+                  "how": "col",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 900,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "High Cut\nSlope",
+                "oid": "CABINET:0:1-preamp/p.1.10",
+                "ord": 10,
+                "paramId": 83,
+                "paramName": "CABINET_PREHISLOPE",
+                "placement": {
+                  "col": 7
+                },
+                "rawWidget": "dropdown1",
+                "widget": "dropdown"
+              }
+            ],
+            "index": 1,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 1094,
+                    "y": 50
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Level",
+                "oid": "CABINET:0:1-preamp/m.0.0",
+                "ord": 0,
+                "paramId": 28,
+                "paramName": "CABINET_LEVEL",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 1179,
+                    "y": 50
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Balance",
+                "oid": "CABINET:0:1-preamp/m.0.1",
+                "ord": 1,
+                "paramId": 29,
+                "paramName": "CABINET_PAN",
+                "rawWidget": "knob",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": true,
+                  "how": "cursor",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 85,
+                    "w": 83,
+                    "x": 1094,
+                    "y": 230
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Input\nMode",
+                "oid": "CABINET:0:1-preamp/m.1.0",
+                "ord": 0,
+                "paramId": 42,
+                "paramName": "CABINET_INPUTSEL",
+                "rawWidget": "dropdown1Tight",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": true,
+                  "how": "cursor",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 85,
+                    "w": 83,
+                    "x": 1179,
+                    "y": 230
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Bypass\nMode",
+                "oid": "CABINET:0:1-preamp/m.1.1",
+                "ord": 1,
+                "paramId": 30,
+                "paramName": "CABINET_BYPASSMODE",
+                "rawWidget": "dropdown1Tight",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1188,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Bypass",
+                "oid": "CABINET:0:1-preamp/m.1.2",
+                "ord": 2,
+                "paramId": 32,
+                "paramName": "CABINET_BYPASS",
+                "rawWidget": "btnBypass",
+                "widget": "button"
+              },
+              {
+                "fw": {
+                  "gtet": "5,3"
+                },
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1104,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Scene\nIgnore",
+                "oid": "CABINET:0:1-preamp/m.1.3",
+                "ord": 3,
+                "paramId": 84,
+                "paramName": "CABINET_SCENEIGNORE",
+                "rawWidget": "btnIgnoreScene",
+                "widget": "button"
+              }
+            ],
+            "index": 1,
+            "section": "mixer"
+          }
+        ],
+        "template": {
+          "mixer": {
+            "dx": 85,
+            "dy": 180,
+            "x": 1094,
+            "y": 50
+          },
+          "name": "LAYOUT_MIXER2",
+          "parameters": {
+            "dx": 85,
+            "dy": 180,
+            "x": 305,
+            "y": 50
+          }
+        }
+      },
+      {
+        "fixed": {
+          "bypass": "1188,360",
+          "sceneIgnore": "1104,360"
+        },
+        "geometry": {
+          "canvas": {
+            "h": 378,
+            "w": 972,
+            "x": 300,
+            "y": 18
+          },
+          "issues": [],
+          "mixer": {
+            "cols": 2,
+            "divider": {
+              "h": 333,
+              "w": 6,
+              "x": 1082,
+              "y": 42
+            },
+            "dx": 85,
+            "dy": 180,
+            "rows": 2,
+            "x": 1094,
+            "y": 50
+          },
+          "parameters": {
+            "cols": 8,
+            "dx": 85,
+            "dy": 180,
+            "rows": 2,
+            "x": 305,
+            "y": 50
+          },
+          "schema": 1,
+          "status": "complete"
+        },
+        "id": "CABINET:0:2-room-air",
+        "layoutName": "LAYOUT_MIXER2",
+        "name": "Room/Air",
+        "pageControls": [
+          {
+            "geo": {
+              "compact": true,
+              "how": "exact",
+              "kind": "sectionLabel",
+              "orientation": "horizontal",
+              "rect": {
+                "h": 20,
+                "w": 680,
+                "x": 305,
+                "y": 29
+              },
+              "region": "page"
+            },
+            "label": "ROOM",
+            "oid": "CABINET:0:2-room-air/pc.0.0",
+            "ord": 0,
+            "paramId": null,
+            "paramName": null,
+            "placement": {
+              "positionExact": "305,29"
+            },
+            "rawWidget": "sectionLabel",
+            "span": {
+              "cols": 8
+            },
+            "widget": "label"
+          },
+          {
+            "geo": {
+              "compact": true,
+              "how": "exact",
+              "kind": "sectionLabel",
+              "orientation": "horizontal",
+              "rect": {
+                "h": 20,
+                "w": 170,
+                "x": 305,
+                "y": 209
+              },
+              "region": "page"
+            },
+            "label": "AIR",
+            "oid": "CABINET:0:2-room-air/pc.0.1",
+            "ord": 1,
+            "paramId": null,
+            "paramName": null,
+            "placement": {
+              "positionExact": "305,209"
+            },
+            "rawWidget": "sectionLabel",
+            "span": {
+              "cols": 2
+            },
+            "widget": "label"
+          }
+        ],
+        "pageNum": 2,
+        "rows": [
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 305,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Room\nLevel",
+                "oid": "CABINET:0:2-room-air/p.0.0",
+                "ord": 0,
+                "paramId": 35,
+                "paramName": "CABINET_ROOMMIX",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 390,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Room\nSize",
+                "oid": "CABINET:0:2-room-air/p.0.1",
+                "ord": 1,
+                "paramId": 36,
+                "paramName": "CABINET_ROOMSIZE",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 475,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Room\nShape",
+                "oid": "CABINET:0:2-room-air/p.0.2",
+                "ord": 2,
+                "paramId": 56,
+                "paramName": "CABINET_ROOMSHAPE",
+                "rawWidget": "dropdown1",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 3,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 560,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Floor\nReflections",
+                "oid": "CABINET:0:2-room-air/p.0.3",
+                "ord": 3,
+                "paramId": 53,
+                "paramName": "CABINET_FLOORLVL",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 4,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 645,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Room\nDiffusion",
+                "oid": "CABINET:0:2-room-air/p.0.4",
+                "ord": 4,
+                "paramId": 59,
+                "paramName": "CABINET_DIFFUSION",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 5,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 730,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "LF\nDamping",
+                "oid": "CABINET:0:2-room-air/p.0.5",
+                "ord": 5,
+                "paramId": 57,
+                "paramName": "CABINET_LFDAMPING",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 6,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 815,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "HF\nDamping",
+                "oid": "CABINET:0:2-room-air/p.0.6",
+                "ord": 6,
+                "paramId": 58,
+                "paramName": "CABINET_HFDAMPING",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 7,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 900,
+                    "y": 50
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Mic\nSpacing",
+                "oid": "CABINET:0:2-room-air/p.0.7",
+                "ord": 7,
+                "paramId": 37,
+                "paramName": "CABINET_MICSPACE",
+                "rawWidget": "knob",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 305,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Air",
+                "oid": "CABINET:0:2-room-air/p.1.0",
+                "ord": 0,
+                "paramId": 54,
+                "paramName": "CABINET_AIR",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 390,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Frequency",
+                "oid": "CABINET:0:2-room-air/p.1.1",
+                "ord": 1,
+                "paramId": 55,
+                "paramName": "CABINET_AIRFREQ",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 2,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "spacer",
+                  "rect": null,
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "",
+                "oid": "CABINET:0:2-room-air/p.1.2",
+                "ord": 2,
+                "paramId": null,
+                "paramName": null,
+                "rawWidget": "spacer",
+                "widget": "spacer"
+              },
+              {
+                "geo": {
+                  "col": 3,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 560,
+                    "y": 230
+                  },
+                  "region": "parameters",
+                  "row": 1
+                },
+                "label": "Proximity\nFrequency",
+                "oid": "CABINET:0:2-room-air/p.1.3",
+                "ord": 3,
+                "paramId": 41,
+                "paramName": "CABINET_PROXFREQ",
+                "rawWidget": "knob",
+                "widget": "knob"
+              }
+            ],
+            "index": 1,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 1094,
+                    "y": 50
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Level",
+                "oid": "CABINET:0:2-room-air/m.0.0",
+                "ord": 0,
+                "paramId": 28,
+                "paramName": "CABINET_LEVEL",
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 1179,
+                    "y": 50
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Balance",
+                "oid": "CABINET:0:2-room-air/m.0.1",
+                "ord": 1,
+                "paramId": 29,
+                "paramName": "CABINET_PAN",
+                "rawWidget": "knob",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": true,
+                  "how": "cursor",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 85,
+                    "w": 83,
+                    "x": 1094,
+                    "y": 230
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Input\nMode",
+                "oid": "CABINET:0:2-room-air/m.1.0",
+                "ord": 0,
+                "paramId": 42,
+                "paramName": "CABINET_INPUTSEL",
+                "rawWidget": "dropdown1Tight",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "col": 1,
+                  "compact": true,
+                  "how": "cursor",
+                  "kind": "dropdown",
+                  "rect": {
+                    "h": 85,
+                    "w": 83,
+                    "x": 1179,
+                    "y": 230
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Bypass\nMode",
+                "oid": "CABINET:0:2-room-air/m.1.1",
+                "ord": 1,
+                "paramId": 30,
+                "paramName": "CABINET_BYPASSMODE",
+                "rawWidget": "dropdown1Tight",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1188,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Bypass",
+                "oid": "CABINET:0:2-room-air/m.1.2",
+                "ord": 2,
+                "paramId": 32,
+                "paramName": "CABINET_BYPASS",
+                "rawWidget": "btnBypass",
+                "widget": "button"
+              },
+              {
+                "fw": {
+                  "gtet": "5,3"
+                },
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1104,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Scene\nIgnore",
+                "oid": "CABINET:0:2-room-air/m.1.3",
+                "ord": 3,
+                "paramId": 84,
+                "paramName": "CABINET_SCENEIGNORE",
+                "rawWidget": "btnIgnoreScene",
+                "widget": "button"
+              }
+            ],
+            "index": 1,
+            "section": "mixer"
+          }
+        ],
+        "template": {
+          "mixer": {
+            "dx": 85,
+            "dy": 180,
+            "x": 1094,
+            "y": 50
+          },
+          "name": "LAYOUT_MIXER2",
+          "parameters": {
+            "dx": 85,
+            "dy": 180,
+            "x": 305,
+            "y": 50
+          }
+        }
+      },
+      {
+        "fixed": {
+          "bypass": "1188,360",
+          "sceneIgnore": "1188,325"
+        },
+        "fw": {
+          "gtet": "6,03"
+        },
+        "geometry": {
+          "canvas": {
+            "h": 378,
+            "w": 972,
+            "x": 300,
+            "y": 18
+          },
+          "issues": [],
+          "mixer": {
+            "cols": 1,
+            "divider": {
+              "h": 333,
+              "w": 6,
+              "x": 1167,
+              "y": 42
+            },
+            "dx": 85,
+            "dy": 180,
+            "rows": 2,
+            "x": 1179,
+            "y": 50
+          },
+          "parameters": {
+            "cols": 0,
+            "dx": 85,
+            "dy": 180,
+            "rows": 1,
+            "x": 305,
+            "y": 50
+          },
+          "schema": 1,
+          "side": {
+            "h": 136,
+            "w": 83,
+            "x": 196,
+            "y": 230
+          },
+          "status": "complete"
+        },
+        "id": "CABINET:0:3-align~gte6-03",
+        "layoutName": "LAYOUT_MIXER1",
+        "name": "Align",
+        "pageNum": 3,
+        "rows": [
+          {
+            "controls": [
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "toggle",
+                  "rect": {
+                    "h": 136,
+                    "w": 83,
+                    "x": 196,
+                    "y": 230
+                  },
+                  "region": "side",
+                  "row": 0
+                },
+                "label": "Zoom",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.0",
+                "ord": 0,
+                "paramId": 40,
+                "paramName": "CABINET_ZOOM",
+                "placement": {
+                  "positionExact": "196,230"
+                },
+                "rawWidget": "toggle",
+                "widget": "toggle"
+              },
+              {
+                "fw": {
+                  "gtet": "12,00"
+                },
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "graph",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 200,
+                    "w": 856,
+                    "x": 305,
+                    "y": 18
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "graphKey": "cabAlign",
+                "label": "Graph",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.3",
+                "ord": 3,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "305,18"
+                },
+                "rawWidget": "graph_cab_mm",
+                "size": {
+                  "h": 1,
+                  "w": 10
+                },
+                "visibleIf": {
+                  "anyValue": [
+                    0
+                  ],
+                  "paramId": 40
+                },
+                "widget": "graph"
+              },
+              {
+                "fw": {
+                  "gtet": "12,00"
+                },
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "graph",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 200,
+                    "w": 856,
+                    "x": 305,
+                    "y": 18
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "graphKey": "cabAlign",
+                "label": "Graph",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.4",
+                "ord": 4,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "305,18"
+                },
+                "rawWidget": "graph_cabZoom_mm",
+                "size": {
+                  "h": 1,
+                  "w": 10
+                },
+                "visibleIf": {
+                  "anyValue": [
+                    1
+                  ],
+                  "paramId": 40
+                },
+                "widget": "graph"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 24,
+                    "w": 117,
+                    "x": 311,
+                    "y": 223
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Bank",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.5",
+                "ord": 5,
+                "paramId": 0,
+                "paramName": "CABINET_BANK1",
+                "placement": {
+                  "positionExact": "311,223"
+                },
+                "rawWidget": "dropdownCabBank",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "readout",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 24,
+                    "w": 80,
+                    "x": 430,
+                    "y": 223
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Type",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.6",
+                "ord": 6,
+                "paramId": 4,
+                "paramName": "CABINET_TYPE1",
+                "placement": {
+                  "positionExact": "430,223"
+                },
+                "rawWidget": "readoutCabNumber",
+                "widget": "readout"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "label",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 25,
+                    "w": 200,
+                    "x": 311,
+                    "y": 253
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Name",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.7",
+                "ord": 7,
+                "paramId": 65282,
+                "paramName": "CABINET_NAME1",
+                "placement": {
+                  "positionExact": "311,253"
+                },
+                "rawWidget": "labelCabName",
+                "size": {
+                  "h": 1,
+                  "w": 2
+                },
+                "widget": "label"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "button",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 326,
+                    "y": 305
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Picker",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.8",
+                "ord": 8,
+                "paramId": 65280,
+                "paramName": "CABINET_PICKER1",
+                "placement": {
+                  "positionExact": "326,305"
+                },
+                "rawWidget": "btnRectangle",
+                "widget": "button"
+              },
+              {
+                "boundParamId": 24,
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "button",
+                  "rect": {
+                    "h": 28,
+                    "w": 28,
+                    "x": 330,
+                    "y": 344
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "M",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.9",
+                "ord": 9,
+                "paramId": 65286,
+                "paramName": "CABINET_BTN_MUTE1",
+                "placement": {
+                  "positionExact": "330,344"
+                },
+                "rawWidget": "btnSquare",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "button",
+                  "rect": {
+                    "h": 28,
+                    "w": 28,
+                    "x": 366,
+                    "y": 344
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "S",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.10",
+                "ord": 10,
+                "paramId": 65288,
+                "paramName": "CABINET_BTN_SOLO1",
+                "placement": {
+                  "positionExact": "366,344"
+                },
+                "rawWidget": "btnSquare",
+                "widget": "button"
+              },
+              {
+                "fw": {
+                  "gtet": "12,00"
+                },
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 96,
+                    "w": 80,
+                    "x": 416,
+                    "y": 282
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Delay 1",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.12",
+                "ord": 12,
+                "paramId": 16,
+                "paramName": "CABINET_DELAY1",
+                "placement": {
+                  "positionExact": "416,282"
+                },
+                "rawWidget": "knobMiniReadout",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "separator",
+                  "orientation": "vertical",
+                  "rect": {
+                    "h": 125,
+                    "w": 2,
+                    "x": 518,
+                    "y": 245
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Seperator",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.13",
+                "ord": 13,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "518,245"
+                },
+                "rawWidget": "labelSeperator",
+                "span": {
+                  "height": 125
+                },
+                "widget": "label"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "dropdown",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 24,
+                    "w": 117,
+                    "x": 526,
+                    "y": 223
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Bank",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.14",
+                "ord": 14,
+                "paramId": 1,
+                "paramName": "CABINET_BANK2",
+                "placement": {
+                  "positionExact": "526,223"
+                },
+                "rawWidget": "dropdownCabBank",
+                "widget": "dropdown"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "readout",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 24,
+                    "w": 80,
+                    "x": 645,
+                    "y": 223
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Type",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.15",
+                "ord": 15,
+                "paramId": 5,
+                "paramName": "CABINET_TYPE2",
+                "placement": {
+                  "positionExact": "645,223"
+                },
+                "rawWidget": "readoutCabNumber",
+                "widget": "readout"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "label",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 25,
+                    "w": 200,
+                    "x": 526,
+                    "y": 253
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Name",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.16",
+                "ord": 16,
+                "paramId": 65283,
+                "paramName": "CABINET_NAME2",
+                "placement": {
+                  "positionExact": "526,253"
+                },
+                "rawWidget": "labelCabName",
+                "size": {
+                  "h": 1,
+                  "w": 2
+                },
+                "widget": "label"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "button",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 541,
+                    "y": 305
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Picker",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.17",
+                "ord": 17,
+                "paramId": 65281,
+                "paramName": "CABINET_PICKER2",
+                "placement": {
+                  "positionExact": "541,305"
+                },
+                "rawWidget": "btnRectangle",
+                "widget": "button"
+              },
+              {
+                "boundParamId": 25,
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "button",
+                  "rect": {
+                    "h": 28,
+                    "w": 28,
+                    "x": 545,
+                    "y": 344
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "M",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.18",
+                "ord": 18,
+                "paramId": 65287,
+                "paramName": "CABINET_BTN_MUTE2",
+                "placement": {
+                  "positionExact": "545,344"
+                },
+                "rawWidget": "btnSquare",
+                "widget": "button"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "button",
+                  "rect": {
+                    "h": 28,
+                    "w": 28,
+                    "x": 581,
+                    "y": 344
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "S",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.19",
+                "ord": 19,
+                "paramId": 65289,
+                "paramName": "CABINET_BTN_SOLO2",
+                "placement": {
+                  "positionExact": "581,344"
+                },
+                "rawWidget": "btnSquare",
+                "widget": "button"
+              },
+              {
+                "fw": {
+                  "gtet": "12,00"
+                },
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 96,
+                    "w": 80,
+                    "x": 631,
+                    "y": 282
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Delay 2",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.21",
+                "ord": 21,
+                "paramId": 17,
+                "paramName": "CABINET_DELAY2",
+                "placement": {
+                  "positionExact": "631,282"
+                },
+                "rawWidget": "knobMiniReadout",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "exact",
+                  "kind": "separator",
+                  "orientation": "vertical",
+                  "rect": {
+                    "h": 125,
+                    "w": 2,
+                    "x": 733,
+                    "y": 245
+                  },
+                  "region": "parameters",
+                  "row": 0
+                },
+                "label": "Seperator",
+                "oid": "CABINET:0:3-align~gte6-03/p.0.22",
+                "ord": 22,
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "733,245"
+                },
+                "rawWidget": "labelSeperator",
+                "span": {
+                  "height": 125
+                },
+                "widget": "label"
+              }
+            ],
+            "index": 0,
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "col": 0,
+                  "compact": false,
+                  "how": "cursor",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1179,
+                    "y": 50
+                  },
+                  "region": "mixer",
+                  "row": 0
+                },
+                "label": "Level",
+                "oid": "CABINET:0:3-align~gte6-03/m.0.0",
+                "ord": 0,
+                "paramId": 28,
+                "paramName": "CABINET_LEVEL",
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              }
+            ],
+            "index": 0,
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "geo": {
+                  "compact": false,
+                  "how": "exact",
+                  "kind": "knob",
+                  "rect": {
+                    "h": 120,
+                    "w": 83,
+                    "x": 1179,
+                    "y": 185
+                  },
+                  "region": "mixer",
+                  "row": 1
+                },
+                "label": "Balance",
+                "oid": "CABINET:0:3-align~gte6-03/m.1.0",
+                "ord": 0,
+                "paramId": 29,
+                "paramName": "CABINET_PAN",
+                "placement": {
+                  "positionExact": "1179,185"
+                },
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1188,
+                    "y": 360
+                  },
+                  "region": "page"
+                },
+                "label": "Bypass",
+                "oid": "CABINET:0:3-align~gte6-03/m.1.1",
+                "ord": 1,
+                "paramId": 32,
+                "paramName": "CABINET_BYPASS",
+                "rawWidget": "btnBypass",
+                "widget": "button"
+              },
+              {
+                "fw": {
+                  "gtet": "5,3"
+                },
+                "geo": {
+                  "compact": true,
+                  "how": "fixed-anchor",
+                  "kind": "fixedButton",
+                  "orientation": "horizontal",
+                  "rect": {
+                    "h": 28,
+                    "w": 74,
+                    "x": 1188,
+                    "y": 325
+                  },
+                  "region": "page"
+                },
+                "label": "Scene\nIgnore",
+                "oid": "CABINET:0:3-align~gte6-03/m.1.2",
+                "ord": 2,
+                "paramId": 84,
+                "paramName": "CABINET_SCENEIGNORE",
+                "rawWidget": "btnIgnoreScene",
+                "widget": "button"
+              }
+            ],
+            "index": 1,
+            "section": "mixer"
+          }
+        ],
+        "template": {
+          "mixer": {
+            "dx": 85,
+            "dy": 180,
+            "x": 1179,
+            "y": 50
+          },
+          "name": "LAYOUT_MIXER1",
+          "parameters": {
+            "dx": 85,
+            "dy": 180,
+            "x": 305,
+            "y": 50
+          }
+        }
+      }
+    ],
+    "revision": "341249102c148197",
+    "selection": {
+      "firmware": {
+        "major": 12,
+        "minor": 0
+      },
+      "firmwareSource": "running",
+      "id": "c50a96ca75912e8c",
+      "selectors": {
+        "CABINET_MODE": 0
+      },
+      "variantName": "0",
+      "variantValue": "0"
+    },
+    "source": {
+      "codecVersion": "0.4.3",
+      "device": "fm3",
+      "editor": "FM3-Edit",
+      "editorVersion": "1.07.15",
+      "revision": "74273add67977028",
+      "schema": 1
+    },
+    "variantName": "0",
+    "variantSelector": {
+      "paramId": 31,
+      "paramName": "CABINET_MODE"
+    },
+    "variantValue": "0"
+  },
+  "named": [
+    {
+      "id": 4,
+      "max": 1023,
+      "min": 0,
+      "name": "Type 1",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 5,
+      "max": 1023,
+      "min": 0,
+      "name": "Type 2",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 8,
+      "max": 0,
+      "min": -40,
+      "name": "Level 1",
+      "norm": 0,
+      "value": -40
+    },
+    {
+      "id": 9,
+      "max": 0,
+      "min": -40,
+      "name": "Level 2",
+      "norm": 0,
+      "value": -40
+    },
+    {
+      "id": 12,
+      "max": 100,
+      "min": -100,
+      "name": "Pan 1",
+      "norm": 0,
+      "unit": "%",
+      "value": -100
+    },
+    {
+      "id": 13,
+      "max": 100,
+      "min": -100,
+      "name": "Pan 2",
+      "norm": 0,
+      "unit": "%",
+      "value": -100
+    },
+    {
+      "id": 16,
+      "max": 1,
+      "min": 0,
+      "name": "Distance 1",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 17,
+      "max": 1,
+      "min": 0,
+      "name": "Distance 2",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 20,
+      "max": 10,
+      "min": 0,
+      "name": "Proximity 1",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 21,
+      "max": 10,
+      "min": 0,
+      "name": "Proximity 2",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 28,
+      "max": 20,
+      "min": -80,
+      "name": "Level 3",
+      "norm": 0,
+      "value": -80
+    },
+    {
+      "id": 29,
+      "max": 100,
+      "min": -100,
+      "name": "Balance",
+      "norm": 0,
+      "unit": "%",
+      "value": -100
+    },
+    {
+      "id": 33,
+      "max": 10,
+      "min": 0,
+      "name": "Drive",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 34,
+      "max": 10,
+      "min": 0,
+      "name": "Saturation",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 35,
+      "max": 100,
+      "min": 0,
+      "name": "Room Level",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 36,
+      "log": true,
+      "max": 30,
+      "min": 3,
+      "name": "Room Size",
+      "norm": 0,
+      "value": 3
+    },
+    {
+      "id": 37,
+      "max": 100,
+      "min": 0,
+      "name": "Mic Spacing",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 38,
+      "log": true,
+      "max": 2000,
+      "min": 20,
+      "name": "Low Cut 1",
+      "norm": 0,
+      "value": 20
+    },
+    {
+      "id": 39,
+      "log": true,
+      "max": 20000,
+      "min": 200,
+      "name": "High Cut 1",
+      "norm": 0,
+      "value": 200
+    },
+    {
+      "id": 41,
+      "log": true,
+      "max": 200,
+      "min": 20,
+      "name": "Proximity Frequency",
+      "norm": 0,
+      "value": 20
+    },
+    {
+      "id": 44,
+      "max": 12,
+      "min": -12,
+      "name": "Bass",
+      "norm": 0,
+      "value": -12
+    },
+    {
+      "id": 45,
+      "max": 12,
+      "min": -12,
+      "name": "Mid",
+      "norm": 0,
+      "value": -12
+    },
+    {
+      "id": 46,
+      "max": 12,
+      "min": -12,
+      "name": "Treble",
+      "norm": 0,
+      "value": -12
+    },
+    {
+      "id": 53,
+      "max": 100,
+      "min": -100,
+      "name": "Floor Reflections",
+      "norm": 0,
+      "value": -100
+    },
+    {
+      "id": 54,
+      "max": 100,
+      "min": 0,
+      "name": "Air",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 55,
+      "log": true,
+      "max": 20000,
+      "min": 2000,
+      "name": "Frequency",
+      "norm": 0,
+      "value": 2000
+    },
+    {
+      "id": 57,
+      "max": 10,
+      "min": 0,
+      "name": "LF Damping",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 58,
+      "max": 10,
+      "min": 0,
+      "name": "HF Damping",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 59,
+      "max": 100,
+      "min": 0,
+      "name": "Room Diffusion",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 62,
+      "log": true,
+      "max": 200,
+      "min": 20,
+      "name": "Low Cut 2",
+      "norm": 0,
+      "value": 20
+    },
+    {
+      "id": 63,
+      "log": true,
+      "max": 200,
+      "min": 20,
+      "name": "Low Cut 3",
+      "norm": 0,
+      "value": 20
+    },
+    {
+      "id": 66,
+      "log": true,
+      "max": 20000,
+      "min": 2000,
+      "name": "High Cut 2",
+      "norm": 0,
+      "value": 2000
+    },
+    {
+      "id": 67,
+      "log": true,
+      "max": 20000,
+      "min": 2000,
+      "name": "High Cut 3",
+      "norm": 0,
+      "value": 2000
+    },
+    {
+      "id": 93,
+      "max": 10,
+      "min": 0,
+      "name": "DynaCab 1",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 94,
+      "max": 10,
+      "min": 0,
+      "name": "DynaCab 2",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 97,
+      "max": 24,
+      "min": 0,
+      "name": "Distance 1",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "id": 98,
+      "max": 24,
+      "min": 0,
+      "name": "Distance 2",
+      "norm": 0,
+      "value": 0
+    },
+    {
+      "admitted": "meter",
+      "id": 61,
+      "name": "VU",
+      "norm": 0,
+      "value": 0
+    }
+  ],
+  "page": 62,
+  "paramScope": {
+    "extra": [],
+    "inactive": [
+      85,
+      86,
+      89,
+      90,
+      93,
+      94,
+      97,
+      98,
+      105
+    ]
+  },
+  "slug": "cab",
+  "type": null,
+  "visuals": [
+    {
+      "key": "cabAlign",
+      "kind": "cabAlign",
+      "roles": {
+        "delay1": 16,
+        "delay2": 17
+      },
+      "title": "Cab alignment"
+    }
+  ]
+}

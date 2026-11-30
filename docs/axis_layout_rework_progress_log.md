@@ -3003,3 +3003,577 @@ replaces instead of falling onto "More".
   the select-popover clamp.
 - **Gates.** Axis `npm run check` 0/0, `npm test` 192 files / 3,009 tests; e2e 15 + 23 + 45 + 46 + 52 + 53:
   56/56, and the full Chromium suite 299/299 (system Chrome).
+
+## Layout wave M1-M4b: graph slots, bindless controls, layout data and its consumption
+
+- **Graph slot anchoring (M1 / WS-2).** The codec stamps each served visual onto the page that shows its
+  inputs: DELAY's page filter keeps exactly `graph_eq` + `graph3` and carries the `delayEq` bands visual,
+  and `FALLBACK_SLOTS` (CHORUS, COMP, WAH, REVERB, DELAY) gives a visual without a slot the page of its role
+  inputs. Stamping is idempotent, one slot per key per page; the Cab align twin survives only when its
+  `visibleIf` differs (F-03), `cabAlign` treats 0/0 as an explicit "both delays 0 (aligned)" empty state and
+  enforces a minimum marker gap. The codec DTO change regenerated four ForgeFX goldens.
+- **Bindless controls (M3).** The classic layout route serves the resolved layout - `boundParamId` (editor
+  pseudo-buttons), `crossBlock.effectId`, `unbound` - with `pageControls` mapped too. Axis binds through
+  `boundParamId` when `paramId` misses and treats `unbound` as a gap; P1 found 0 moved rows, so no id
+  rewrite was needed. F-17 replaced the label heuristic with a structural float-row selector rule (unit
+  `enum`, a 0..1 float row, exactly 2 labels, not a bypass flag): FM3 0, FM9 2, III 5 admitted rows. F-18
+  serves layout meters with their catalog labels. The generator gained the F-10 helper and a CRLF-safe
+  sha256 guard; seeds carry `admitted` and `previousSeeds` is rebuilt from pre-M3 inputs.
+- **Layout data (M4a).** Pages carry `template` (name, parameters/mixer grid) and `fixed` anchors; controls
+  carry `size` (non-1x1 only, `max(1, round(px / pitch))`) and `visibleIf` from the editor's
+  `controllingParam*` fields. FM9, III and AM4 were regenerated from the editor's layout config; FM3 was
+  injected with layout metadata only (join key includes the page's firmware gate, 0/950 pages unmatched,
+  provenance header, metadata-stripped digest). AM4 ships no PageLayout/Widget tables, so it receives
+  nothing. Zoom is admitted through the device's discrete overlay plus a layout `toggle` (FM3 +1, III +19,
+  FM9 0 - its Zoom row is an orphan without a layout slot).
+- **Axis consumption (M4b).** The page template replaces pitch inference: positioned pages 11 to 17. Cab
+  Align stays rows because its stacks sit 30-39 px apart and cannot live on the 2-cell grid (deferred to the
+  Cab page rebuild). A `col` becomes an anchor on its row line, declared sizes override the view defaults
+  (graphs/meters never under 2 cells, plus the vertical seed counterpart), and per-control `visibleIf` hiding
+  applies on every board path - positioned, rows, rows-only, the fixed rail and More. Conditions are
+  evaluated against enums only. F-11 guards the measured fallback, F-13 adds the leading gutter, and
+  `previousSeeds` gained the pre-M4 flavour.
+- **Verification.** Codec 135 tests; ForgeFX 70 suites (GOLDEN OK); Axis 3,053 tests and `npm run check` 0/0.
+  `docs/layout-parity-audit.md` is the reference for what remains.
+- **Known deferrals.** Cab Align positioning (Cab page rebuild); the GEQ ten-band single row (`slider.minW`
+  wins over the declared 1-slot width); a user board keeps its seed-time cab slot on a Zoom flip; F-10 is not
+  applied to the injected FM3 base (next deliberate FM3 regeneration); the remaining visual families
+  (META-66).
+
+## Layout wave M5-M8: Quick Controls, widget renames + metronome, Quick Build
+
+- **Quick Controls (WS-6).** The small pin now collects into the ONE Quick Controls panel (identity lookup by
+  the panel title, created once); the block menu copy reads "Add to Quick Controls". The panel renders the
+  block editor's board through the shared `boardMetrics.ts` (the block editor's own rendering is unchanged)
+  and takes the editor's label metrics plus a divider band of `max(dividerBand, labelFontPx + 2)`. Customize
+  mode draws the cell raster (`data-qc-grid`, tokens only). `axis.divider` is a document widget
+  (add/rename/remove; one band per line, the user label wins over the group label; the persisted `headId`
+  keeps a moved divider anchored; removing hides it). Arrange is panel-local: select, drag reorder,
+  Shift+Arrow nudge, Delete (the `widget.hide` convention), Escape taken in the window capture phase, and
+  Delete/nudge only while the panel owns focus. The e2e drags one tile a slot and proves the order after a
+  reload (7/7 with system Chrome in this environment).
+- **Widgets (WS-4).** Preset and scene pencils share a pure `inlineRename` state machine (trim; empty or
+  unchanged is a no-op; a finished commit never writes twice; the scene index is captured at start and
+  re-checked on commit). The top bar moved onto it, keeping its scene-clear exception. Metronome: a codec
+  guard pins `GLOBAL_METRONOME` and `METLEVEL1..3` per model; ForgeFX adds `caps.metronome` and the composed
+  `GET/PUT /metronome` (whole-patch validation before the first write, the persistent-GLOBAL write guard,
+  served min/max, 501 on unsupported devices, mirrored on the runtime router). Axis renders the
+  `axis.metronome` strip with optimistic per-field revert, an offline/read-only badge, and re-reads on
+  connect, reconnect and a model change. The hardware check is still pending.
+- **Quick Build (WS-5).** The codec roster carries the editor's `label`/`sortKey`/`group`/`labelSource`
+  (joined from the editor's `BlockIcon` table, with a frozen fixture so a typo or a dropped component fails
+  the test). Axis `quickBuildOrder` pins the verified FM9-Edit order: Inputs (USB last), Outputs, the FX-loop
+  pair between Enhancer and Filter, then the rest alphabetically by the editor label; instances expand in id
+  order. The `axis.quickBuild` trigger opens an app-level overlay flyout; `axis.quickBuildPanel` is the
+  dockable form; click-to-place uses a generic `cell` spot kind in the workbench placement session (app-free)
+  and drag-out feeds the same `HistoryOp {kind:'place'}` write the grid already uses. `/blocks` now serves
+  the labels, and the trigger is seeded in all six presets. `axis.blockFavorite` cards live in custom panels:
+  a Quick Build card dropped on a panel becomes a favourite, a click arms the same placement path, a drag
+  goes to the grid, and a duplicate slug+instance (hidden or in another zone included) is moved/focused
+  instead of added twice.
+- **Verification.** Codec build + full suite (including the metronome-catalog and roster label guards);
+  ForgeFX typecheck + all suites; Axis unit suite at 203 files / 3,164 tests with `svelte-check` 0/0. The only
+  e2e that ran this wave is the Quick Controls spec (7/7 with system Chrome). The Quick Build, favourite and
+  rename e2e cases and the hardware checks remain open.
+- **Known follow-ups.** Playwright needs a system `channel: chrome` or `npx playwright install` here, and the
+  missing e2e cases (Quick Build arm/place, favourite drop, inline rename) are still to add; the metronome
+  does not poll while connected and only shows served bounds when a range exists; the label table wants a
+  generator step on editor drift; the Cab page nits (III split, legacy trigger symbols, mobile columns), the
+  F-10 FM3 regeneration and the remaining visual families are unchanged.
+
+## Milestone M10: carets, metronome modal, cab slot menu, EQ render styles
+
+- **F.** The dropdown caret is gone from the `axis.preset` / `axis.scenes` name buttons; the name click and the
+  rename pencil are unchanged.
+- **E.** The metronome widget is now a compact trigger (dot + integer BPM + ON/OFF, estWidth 150) that opens a
+  modal (`MetronomeOverlay.svelte`, state in `metronome.svelte.ts`): a 28 px mono BPM readout (tap = tap tempo),
+  +/- step, one row per served output, a tempo-source select, a run toggle, scrim/Escape close (the app Escape
+  chain) and the offline badge. It reuses `metronomeWidget.ts` (field patch, optimistic apply, revert) and the
+  metronome host seam; no number spinners.
+- **G.** A CABINET block's `[data-be-type]` chip opens a two-row menu (`CAB 1` / `CAB 2` with the served slot
+  names, `cabSlotChoices` in `headerModel.ts`), each row opening `CabPicker` on that slot
+  (`editor.openCabPicker(slot)`); other blocks keep the model palette and the chip stays.
+- **H.** Optional per-tile `eqStyle` (`curve` default, `curve+faders`, `faders`, `knobs`) on the eq tile, offered
+  in its View menu for every block that serves bands (Input / Output EQ, PEQ, GEQ via the new
+  `eqStyleForVisual` graphic/geq cases). The band controls stay (same params, same footprint, and the same
+  normalized writes as the curve); `normalizeBoard` and `boardSchema` are tolerant (an unknown value renders
+  and stores as the curve) and the persistence shape counts a style, so a styled board is not swapped back to
+  the untouched seed on load.
+- **Verification.** Axis unit suite 213 files / 3,213 tests, `svelte-check` 0/0; e2e with system Chrome:
+  `41-block-editor-header` 33/33 (the cab case now drives the slot menu) and `52-eq-styles` 2/2 (the new
+  four-style case checks the bands, the footprint and persistence across a reload).
+
+## Maintainer-feedback rounds: M9 review fixes and M10
+
+- **M9 (review fixes).** Pinning is guaranteed from the control menu on every control kind; an `action` tile is
+  pinnable when it carries a `boundParamId` and the pin always sends that param id (the pseudo ids never leave
+  the tile). Graphs are at least one knob slot wide and two slots tall (2x4 cells) and never shrink below it, with
+  the name under the plot on the parameter-label metric, a caption and badge line, a full gain-reduction bar only
+  from 12 cells wide (a 3 px strip below), and a load-time clamp for stored smaller tiles. Quick Controls uses the
+  Block Editor's shared SurfaceGrid raster: the column count comes from the measured dock width and the rows fill
+  its height. The Quick Build drag keeps the flyout mounted (removing the source cancels a native drag) and makes
+  the scrim pass through while a drag is in flight, with window-level `dragend`/`drop`/`blur` safety; the cards
+  are 1x1 tiles with the block-family tint and present cards dimmed.
+- **M10.** The preset and scene name buttons lost their dropdown caret (name click and rename pencil stay). The
+  metronome is a compact trigger (dot, integer BPM, ON/OFF) that opens a modal: 28 px mono BPM with tap tempo,
+  -/+ one BPM, one row per served output, a tempo source, and a focus trap with Escape and the scrim closing it.
+  A CABINET block's header type chip opens CAB 1 / CAB 2 with the served slot names and opens the cab picker on
+  that slot, in a viewport-clamped popover that flips above when there is no room below. EQ tiles gained render
+  styles (curve, curve plus faders, faders, knobs) under View -> Style for every block that serves bands (amp
+  input and output EQ, PEQ, GEQ), stored as an optional per-tile field that defaults to the curve; the band
+  controls are never dropped and the footprint never changes.
+- **Verification.** Axis unit suite at 214 files / 3,224 tests with `svelte-check` 0/0; e2e with system Chrome:
+  `41-block-editor-header` (32/32, including the cab slot menu opening the picker on slot 2), `52-eq-styles`
+  (2/2, the four render styles with bands, footprint and reload persistence) and `23-quick-controls` (7/7,
+  measured dock columns). The Quick Build / favourite drag e2e and the metronome hardware check remain open.
+- **Follow-ups.** Playwright still needs a system `channel: chrome` or `npx playwright install` here; the
+  metronome and metronome-catalog hardware checks are pending; the missing e2e cases (Quick Build arm/place,
+  favourite drop, inline rename) and the follow-up items already filed in the backlog stay as they are.
+
+## M11 slice A: ParamBoard extracted from the block editor
+
+- `blockEditor/ParamBoard.svelte` now renders the pages board (BeBoard -> BeGrid -> BeControl), provides the
+  tiles' host for that subtree and fills the caller's board bridge (`beBoardApi.ts`) with the mounted board's
+  functions (scroll to page/item, auto-scroll, hold, focus, reveal, height, edge dwell); every call is inert
+  before the board mounts, as the previous optional board-ref calls were.
+- `BeSurface.svelte` keeps the header, page tabs/side list, fixed rail, arrange bar, find, pin, library and the
+  overlays, and renders `<ParamBoard>`. The host object stays assembled in the surface because the fixed rail
+  is a sibling and shares it; the page geometry (one cell size for pages and fixed area) also stays there and is
+  passed in, since the arrange bar and the rail read the same numbers.
+- Pure refactor: no board/model/geometry/arrange/control-menu change, no CSS change, no persistence change and no
+  `workbench/` change. Pure test for the bridge; the block-editor e2e specs (header, arrange, fixed area) pass
+  unchanged, so the DOM, geometry and gestures are identical.
+- **Slice B notes (no code yet).** The panel path MUST pass a `host` to `ParamBoard` (its `setBeHost` is
+  conditional: without one the tiles would resolve the context above, which a standalone panel does not have).
+  And the page/layout builder (`pages` + `fixedArea` + `layoutEditor`) has to move into a shared module instead
+  of being duplicated as another `$derived.by` in BeSurface; the panel needs the same geometry without the
+  fixed rail and arrange bar that still read it there.
+
+## M11 slice B1: the shared board model + transports (pure, no UI switch)
+
+- `blockEditor/boardLayout.ts` holds the one board-geometry builder (`buildEditorBoardLayout`) extracted
+  verbatim from `BeSurface`: the drawn pages, the fixed area, the one-cell-size layout, the area's column
+  maximum, the change signature and `liveCell`. `BeSurface` now wraps it in one `$derived`; the seam test pins
+  that the surface keeps no second geometry.
+- `axis-workbench/panelBoardModel.ts` gives a pin its multi-block identity: `k|e<slug#instance>:<paramId>`
+  (`eid:<effectId>` while the block is unknown), a panel-local numeric `BeCtl.id` plus reverse maps to the
+  (block, parameter) so the panel host can write, and a synthetic catalog that keeps unresolved pins visible
+  with their last label and kind.
+- `axis-workbench/panelBoardStorage.ts` maps exactly the board key onto `panel.state.board` (one page, constant
+  variant fingerprint, the empty board seed); `BeState`'s meta/seed writes are absorbed, so a pin arrival is
+  never a legacy migration. `BeState` gained the `ready` option for a synthetic 0/1-entry catalog.
+- `axis-workbench/panelTransport.ts` converts the panel's transport widgets once and idempotently: a pinned
+  parameter to a control item (unresolved pins kept), a Quick Build favourite to an action item, a user divider
+  to an `hdiv` on the row its order index fell on; a board that already holds the item is untouched.
+- Pure: no rendering, persistence or document change yet (the panel still runs its own flow). Unit suite 220
+  files / 3,256 tests, `svelte-check` 0/0. e2e (system Chrome): the block-editor header and arrange specs ran
+  and passed (35/35 at the point the environment restarted; no app failure seen).
+
+## M11 slice B1 review: disjoint ids, re-keying, grounded sources + the B2 groundwork
+
+- **Disjoint ids.** A panel pin's `BeCtl.id` now counts down from `PANEL_CTL_ID_BASE = -1000`, so it can never
+  collide with a device parameter id (>= 0) or the block editor's reserved block-level ids; the board item also
+  carries its own `{ effectId, paramId }` (persisted through the schema and normalization), so nothing has to
+  treat the synthetic id as a device id.
+- **Re-keying.** `rekeyPanelPins(pins, resolve)` moves an `eid:<n>` fallback pin to `slug#instance` once the
+  block resolves, `rekeyPanelBoard(board, keyMap)` rewrites the item keys in place (ids untouched), and the
+  transport now honours a widget's own stored kind before defaulting to `cont`.
+- **Grounded storage.** `panelBoardSource(panelId, catalog)` fixes the family, the constant variant fingerprint
+  and the panel device class; a key of another class is inert (asserted).
+- **Sanitize.** An entry without a stored kind follows its views (a `select` view stays a select, button/switch a
+  toggle) before the key prefix decides.
+- **Divider rows** follow the zone order exactly as before (documented in the transport); the legacy packing
+  width is clamped to 2..24 (default 4) with tests.
+- **B2 groundwork (inert until the panel switch).** `groupBoardByBlock(board, pins, cols)` is the "Tidy (group by
+  block)" transform (controls packed in block order, dividers keep their control-order anchor, idempotent);
+  `visibleBarParts` + `BeArrangeBar`'s `hide` prop let the panel's arrange bar drop the page / fixed-area parts;
+  `BeHost.actionPress` and `BeHost.tileDrag` are the two opt-in tile hooks the panel's favourite tiles need
+  (absent everywhere in the block editor, so its DOM and behaviour are unchanged).
+- **Verification.** Axis unit suite 220 files / 3,263 tests, `svelte-check` 0/0.
+
+## Maintainer review round M11-M15: EQ style in the bar, Quick Build sidecar, one cab chip, Group by block, Align traces
+
+- **1. EQ style moved into the Arrange bar.** `ArrangeSel` (a control) carries `styles` / `style`;
+  `barParts` puts a new `sel-style` part right after `sel-view` (BAR_DROP 11.5, ⋯ menu: a "Style" submenu built
+  from `eqStyleChoices`), the bar renders it as a segment (`data-be-ab-style` + `data-be-ab-style-<id>`,
+  `aria-label="Style"`) and `BarActions.style` goes through `arr.eqStyle` (one undo step). The M15 per-tile chip,
+  its popover and its CSS are gone; the control menu's View ▸ Style stays as the secondary path.
+- **2. Quick Build sidecar.** `PaletteShell` gained `retracted` (sidecar only: `translateX(88%)` over 140 ms,
+  card `pointer-events: none`, `data-quick-build-retracted` on the wrapper). `QuickBuildFlyout` retracts once
+  `press.moved` crosses the 6 px threshold and restores on drop / cancel / lost capture, and a window
+  `pointerdown` (capture) now CLOSES the sidecar unless the target is the card or the ghost or a drag press is
+  in flight (✕ / Esc unchanged).
+- **4. One cab header element.** The two slot pickers moved INSIDE `.be-chip` (identity line · `SLOT 1 name` ·
+  `SLOT 2 name` · `CH A`); the separate `.be-cab-slots` group is gone. `headerModel`: the cab chip's name is the
+  family (never the slot summary), the slot row is budgeted inside the chip (`chipReadableWidth`), and
+  `oneRowMinWidth` / `bypassModeInMenu` use it.
+- **3. Group by block is back as the Quick Controls default.** `panel.state.boardGrouped` (default true) plus a
+  new pure `axis-workbench/panelGroups.ts`: `syncPanelGroups` materializes one full-width labelled auto `hdiv`
+  per block (a new optional `group` marker on a divider, persisted by schema + normalization), packs the block's
+  controls inside its band and keeps user dividers as band parts; `panelBands`, `clampPanelDrag`,
+  `movePanelGroup`, `groupDropIndex` give the arrange engine a band clamp (red ghost / snap back), whole-band
+  drags (a group divider drags its band) and the drop order. The panel syncs on pin/favourite changes, a width
+  change and when grouping is switched back on; OFF keeps the current board free (Tidy returns), ON re-syncs. The
+  new `group` bar part (`data-be-ab-group`, aria-pressed) is opt-in, so the block editor has no such toggle.
+- **5. Cab Align draws the real IR traces.** `types.ts` `BlockCurve`, `forgefx.blockCurve(eid, slot, signal)`,
+  `editor.hasGraphCurves` / `editor.blockCurve`, the editor-surface seam entries, `BeHost.curve/zoomRaw/
+  observeGraphCurves`. `BeSurface` fetches traces 0 and 1 for the open cab while the Align tile intersects the
+  viewport (throttled >= 400 ms, aborted on hide/unmount/block switch, re-fetched when the cab selection or the
+  Zoom enum changes). `graphModel.cabAlignPlot` draws the two 128-sample traces as bipolar series (own tone +
+  legend, shared symmetric 1-2-5 ceiling, caption naming both slots and the view span, aria for both); the delay
+  markers and the `CAB_AXIS_*` marker logic are gone, and no trace is an explicit "No IR trace" empty state.
+- **Verification.** Axis `npm run check` 0/0, `npm test` 223 files / 3,263 tests. Chromium e2e (system Chrome):
+  23 12/12, 41 33/33, 43 27/27 (after its "Pin page as panel" count excludes the auto divider), 52 4/4,
+  53 4/4, 54 5/5; 45 13/16 with three PRE-EXISTING stale cases (`graph` S is 6x4 with minH 4, not the 6x3 the
+  spec asserts; the GR bar is a strip below 12 cells, so its text never shows in the METER cases) - verified by
+  re-running them with the new `graphCurves` cap removed.
+
+## Maintainer-feedback review fixes (Quick Controls bands, sidecar press, cab header, Align coverage)
+
+- **Band clamp for the size / view presets (MEDIUM).** `arr.size` / `arr.view` now compute their result first
+  and run it through the grouped `stays` hook (`panelItemStaysInBand` -> `clampPanelDrag` on the item's own
+  band): a preset that would resolve into the next block's band is refused with a toast ("That size would
+  leave its block — move it into the block first"), one that fits is applied as before. Unit: `panelGroups.test`
+  (4x4 refused vs applied); e2e `23`: select a grouped tile, pick L -> refused, band intact.
+- **No sync under a gesture (MEDIUM).** `syncGroups` and its effect both bail out on `arr.busy`; the effect
+  leaves `syncSig` unset so the sync runs after the gesture. Source assertions in `panelGroups.test`.
+- **Grouped stays the default; the first reflow is honest (MEDIUM, decision).** The default is NOT made
+  conditional: a panel stored before `boardGrouped` existed, with items on load, gets `boardGrouped: true`
+  written and a one-time toast ("Quick Controls: grouped by block — turn it off in Arrange") in the same sync
+  pass. Source assertions in `panelGroups.test`.
+- **Out-of-band user dividers (MEDIUM-LOW).** `syncPanelGroups` keeps user dividers above the first group
+  (at their row, groups start below them) and below the last control (relative to the content end) instead of
+  dropping them; both are idempotent (same board reference on the second sync).
+- **A renamed auto divider keeps its label (LOW).** `label: previous?.label ?? names(key)`; width / pin
+  changes no longer reset a user rename.
+- **Removing an auto divider (LOW).** It is the block's header: Remove re-runs the grouping synchronously
+  (the id is stable, the header returns) and says so, instead of leaving a headerless band with the toggle ON.
+- **One-row bands cannot freeze a tile (LOW).** `clampPanelDrag` treats "band shorter than the item" as
+  "cannot move" (the tile keeps its cell); the ghost/drop uses the clamp's answer. A user divider may not be
+  dropped on a block band's first row (`userDividerRowAllowed`, refused ghost). Tests for both.
+- **Group-divider ghost (LOW).** The ghost line for an auto divider now shows the row its whole band will
+  commit on (`groups.dropY` -> `movePanelGroup` preview), so the preview and the commit agree on the line
+  (the band itself is not ghosted; that would need a multi-item ghost).
+- **Dead `passThrough` removed (LOW).** `PaletteShell` lost the prop, the class binding and the overridden
+  `.bg.pass-through` rule; the source tests now assert its absence.
+- **Sidecar press fallback (LOW).** A window `pointerup` / `pointercancel` of the same pointer and a window
+  `blur` end a press whose element never delivered its release; unmount clears it. Source assertions.
+- **Cab header budget (NIT).** The one-row budget uses the narrow state group below `HEADER_NARROW_W` and
+  the chip's readable name (172) without adding `CAB_SLOT_ROW_W`: a cab wraps no earlier than a plain block,
+  its slot names hide below 720 px (tags stay), and the bypass-mode row numbers in the doc comment are
+  updated (534/538/578/582; cab 650/654/694/698). e2e `41`: a 700 px cab header is one row, both SLOT tags
+  visible, no horizontal overflow.
+- **Align coverage (12).** e2e `53`: no curve request while the Align tile is off-screen; `No IR trace` when
+  the mock serves null; unit: `cabTraceSignature` (used by `BeSurface`) changes on a cab-slot label, Zoom or
+  cab switch, so the trace load re-fetches after an IR pick.
+- **Verification.** Axis `npm run check` 0/0; `npm test` 223 files / 3,274 tests. Chromium (system Chrome)
+  e2e: 23 14/14, 41 34/34, 43 27/27, 52 3/3, 53 5/5, 54 5/5, 45 16/16.
+
+## Re-review nits: reactive busy guard, "no room" vs "not allowed"
+
+- **The group-sync guard is reactive (MEDIUM).** `BeArrange.busy` now reads its public `$state` gesture fields
+  (`drag` / `resizing` / `sizingFixed`, set and cleared together with the private gesture objects) instead of the
+  private objects themselves, which are not `$state`. The panel effect's `if (arr.busy) return` is therefore
+  woken by the END of the gesture: a signature that arrived mid-drag (a dock resize -> `cols`, a late
+  `quickBuild.cards` rekey) is synced right away instead of waiting for the next pin / width change or a reload.
+  Tests: `panelSyncGuard.runes.test.ts` mounts the panel effect's exact guard shape (test-only
+  `syncGuardProbe.svelte.ts`) over a real `BeArrange` and drives the real `resizeDown` / `colsDown` gestures —
+  the sync is deferred during the gesture and fires on its end (it fails against the old private-field getter);
+  `panelGroups.test` pins the getter's reactive reads and the panel's comment.
+- **A degenerate band is "no room", not "allowed" (MEDIUM).** `panelBandFit` separates the three answers
+  (`allowed` / `refused` / `no-room`, the item keeping its own cell); `clampPanelDrag` still maps `no-room` to
+  that cell for the pointer / keyboard gesture (a no-op), while `panelItemStaysInBand` accepts only `allowed`:
+  a size / view preset on a legacy too-short band is refused with the existing "That size would leave its
+  block …" toast instead of resolving out of band. Tests in `panelGroups.test` (the clamp no-op AND the
+  refused preset, which returned `true` before).
+- **Verification.** Axis `npm run check` 0/0; `npm test` 224 files / 3,279 tests. Chromium (system Chrome)
+  e2e: 23 14/14, 41 34/34.
+
+## EQ family unification (Drive / Amp / reverb / delay)
+
+- **One served source.** `eqStylesFromVisuals` now turns every served `kind: 'eq'` visual into a style view:
+  the amp's `inputEq` / `outputEq` (`eqIn` / `eqOut`), the block's own key `eq` (PEQ, GEQ, Drive) as the
+  plain `eq` view, and any other served EQ (reverb / delay) as the band view (`eqPeq`). The `isEQ`
+  short-circuit is gone; `eqBandCount` fixed PEQ/GEQ ids are only the legacy fallback when no eq visual is
+  served. The four render styles (Curve / Curve + faders / Faders / Knobs) stay on every eq tile through the
+  existing Arrange Style segment and context menu (per tile, undoable).
+- **Placement.** `deviceLayoutBoardV2` drops every band control of a served EQ visual (gain / freq / Q / type
+  and the cuts), for parametric as well as graphic, and puts the editable eq tile in the first band's place.
+  `resolveControl` maps an eq graph slot (`graph_eq` / `graph_4` / `graph_3`) to the same editable tile in
+  that visual's style view; the read-only `graph:<eqKey>` twin is no longer in the catalog.
+- **Codec.** forgefx-midi serves the Drive's (`FUZZ`) Graphic EQ: ten bands `FUZZ_EQ1..10`, centres from the
+  layout labels (100 … 6400 Hz), mode `graphic`, same builder pattern as the GEQ.
+- **Verification.** Codec `npm run build && npm test`: 136 suites pass / 22 visuals cases. Axis `npm run
+  check` 0/0; `npm test` 225 files / 3,290 tests. Chromium (system Chrome) e2e: 52 5/5 (incl. the new Drive
+  and Amp Input/Output EQ cases), 53 5/5, 45 16/16.
+
+## EQ unification follow-up: band types, stored graphs, live check
+
+- **Band type enums stay.** The tile draws the shape but cannot change it, so `e<band.type>` is no longer in
+  the dropped set — it remains a normal select where the layout put it (PEQ keeps all five; the amp Input EQ
+  keeps `Peak Type`). Gain / frequency / Q and the low / high cuts are still dropped, now scoped to the EQ's
+  own page (stamped EQ slot or a majority of that visual's bands); the rows-only fallback receives the tile
+  through a swap map instead of resurrecting the band knob. This fixed the live Amp `Preamp` page, which had
+  started showing a stray Input EQ tile because its HPF is the Input EQ's low-cut id.
+- **Stored `graph:<eqKey>` migrates.** `normalizeBoard` replaces a retired EQ graph display in place with the
+  editable `eq` tile in that visual's style view (`outputEq` -> `eqOut`, `inputEq` -> `eqIn`, `peq` /
+  reverb / delay -> `eqPeq`), keeping x/y/w/h in the spec clamp; a page that already holds an `eq` drops the
+  duplicate. Idempotent, covered in `boardPersistence.test`.
+- **Live (ForgeFX :5056).** eid 58: `inputEq` parametric (3 bands) / `outputEq` graphic (8) / speaker
+  response; Amp Input EQ compact -> `e104` + `eq[eqIn]` + `k81`; Output EQ rows -> `eq[eqOut]` + `e94`, `e112`,
+  `e128`; Preamp keeps `k12`/`k13` with no tile. eid 118: `eq` graphic (10) -> Graphic EQ rows
+  `eq[eq]` + `e21`. PEQ (54): `eq[eq]` + five type enums `e15..e19`, slopes/solos kept. Delay (70):
+  `eq[eqPeq]` + `e70`, `e41`, `k59` — the reverb/delay page keeps its fit. No catalog build path emits an
+  EQ `graph:` twin.
+- **Verification.** Axis `npm run check` 0/0; `npm test` 225 files / 3,294 tests. Chromium (system Chrome) e2e:
+  23 14/14, 41 34/34, 43 27/27, 45 16/16, 52 5/5, 53 5/5, 54 8/8 (109 passed).
+
+## Quick Build panel parity
+
+- **One grid, two hosts.** The flyout's tiles moved into `QuickBuildGrid.svelte` (1×1 accent-gradient chip,
+  `BlockGlyph`, two-line label, ✓-dimmed present state, pointer capture + ghost + `elementFromPoint` on
+  `[data-idx]`, click-to-arm, drag-to-place) with the filter rule in `axis-workbench/quickBuild/filter.ts`.
+  `QuickBuildFlyout` keeps only the sidecar chrome (retract on `onDragState`, outside-close, Esc) and
+  `AxisQuickBuildPanel` renders the same grid plus `QuickBuildSearchRow` (the palette's search field and the
+  All / Inputs / Outputs / Loop / Effects chips) — no `PaletteShell` in the panel.
+- **Behaviour.** The docked panel keeps its chrome (no sidecar, no retract, no outside-close), its drag places on
+  the visible grid through the same ghost; a drop over the dock itself refuses ("Drop the block on a grid cell")
+  and the click-to-arm path still works.
+- **Verification.** `npm test` 225 files / 3,286 tests (before the EQ round), `npm run check` 0/0; e2e 54 8/8,
+  23 14/14.
+
+## Final review round: eq tile footprint, rail guard, panel parity
+
+- **The swapped eq tile keeps BE_SPEC.eq.** The tile that replaces a band control no longer inherits that
+  control's declared layout `size` (the Drive's faders declare 1×2 slots = 3×2 cells under the slider view,
+  which `normalizeBoard` clamped to 6×3 instead of the tile's 8×4). The swap drops `size` in the entries map
+  (positioned / rows pages) AND in `rowFlowPage` (rows-only rung); a stamped eq graph slot loses its declared
+  size the same way, so both paths agree with the eq spec (all four style views share the footprint).
+  Regression tests use band sliders that carry `size` and assert 8×4 on the rows path, the rows-only rung and
+  a stamped slot (`deviceLayoutBoardV2.test`).
+- **Fixed rail guard.** `fixedSeed` `NEVER` now lists `eqIn` / `eqOut` / `eqPeq` beside `eq`: an EQ-only block
+  with two EQ pages can no longer lift the tile into the fixed area and leave pages without knobs or tile
+  (`fixedSeed.test`).
+- **Strict majority.** A page counts as an EQ page only with MORE than half of a visual's band keys
+  (`onPage*2 > keys.size`); exactly half (two shared knobs of a four-key visual) keeps its knobs (test).
+- **Real eq wins in `normalizeBoard`.** A page holding both a retired `graph:<eqKey>` and the real `eq` item
+  keeps the real tile wherever it sits in the stored list (the migrated duplicate is dropped); the note now
+  says so. Without a real tile the retired graph still migrates in place (test).
+- **Codec: centre-less FUZZ bands are skipped.** A Drive band whose layout label does not parse is no longer
+  served without `centerHz` (the client pinned it at 1 kHz and stacked the curve there); if none parse there
+  is no visual and the page keeps its faders (`visuals.test`, all three devices).
+- **`eqStylesFromVisuals` dedupe by view keeps the richer EQ.** A reverb / delay serving both `eq` and
+  `reverbEq` (both map to `eqPeq`) keeps the one with more bands, the earlier on a tie, in the first slot
+  (test).
+- **Panel parity.** `QuickBuildSearchRow` now uses PaletteShell's exact metrics/tokens (19 px magnifier,
+  17 px field, 12 px mono count, 13 px gap, 18 px 20 px search padding, 10 px 16 px chips row, 12 px chips at
+  6 px 12 px, `--accent-tint` active chip). The palette key rule moved to `paletteGrid.paletteKeyAction`
+  (↑↓ through `paletteRowMove`, ←→ while the search is empty, Enter, Escape) and `PaletteShell` now calls it;
+  the docked panel's field handles the same keys (Esc does nothing there - it is docked), resets `hi` on
+  every input, and offers a Retry on a failed `/blocks` read (the panel remounts and retries when its tab
+  returns). The stale "click-to-arm hint" comment is corrected (a drop over the dock shows the danger toast).
+  `quickBuildFilter.test` now tests card state, tints and the shared rule as behaviour; only the
+  shared-import / e2e selector contract is read from the sources.
+- **e2e helper.** The docked panel's 1×1 cards are far taller than a default bottom dock, so a card can be
+  clipped at its scroll edge; `dragCardTo` (spec 54) now presses inside the card's VISIBLE area instead of
+  its geometric centre (which could lie outside the panel). New panel case: ←→ move, Enter places, Esc
+  closes nothing, typing resets the highlight.
+- **Stored boards (for the PR).** A STORED board keeps its band knobs beside the migrated eq tile; only a
+  fresh build (or "Reset to device layout") drops them. `stamped()` / `untouched()` do not recognise a
+  pre-round Default, so an existing Amp Default shows the tile AND the faders until reset - the safe
+  direction (nothing is lost), noted for the PR.
+- **Codec / server / verification.** forgefx-midi `npm run build && npm test` 136 suites. The ForgeFX dev
+  server on :5056 was restarted from `ForgeFX\.wt-ui-rework-fixes` after the codec build; `GET
+  /preset/blocks/118/params` still serves `eq` / `graphic` / 10 bands / 100…6400 Hz. Axis `npm run check`
+  0/0; `npm test` 225 files / 3,301 tests. Chromium (system Chrome) e2e: 23 14/14, 41 34/34, 43 27/27,
+  45 16/16, 52 5/5, 53 5/5, 54 9/9.
+
+
+## Quick Build: the docked grid is width-aware (flyout card size, more columns)
+
+- **Defect.** The shared `QuickBuildGrid` took a fixed `columns = isMobile ? 2 : 3` with 1fr tracks, so in a
+  very wide bottom dock each of the three cards grew to ~450 px square while the flyout's are ~117 px (a 380 px
+  sidecar at 3 columns) — the panel did not look like the flyout at all.
+- **Fix.** `columns` is now `number | 'auto'`. The docked panel passes `'auto'` on desktop:
+  `repeat(auto-fill, minmax(108px, 1fr))` with a 128 px card cap, so a wide dock wraps into MORE columns and
+  keeps the cards at the flyout's size class (the cap holds the narrow panel, where two 1fr tracks would
+  stretch a card). The flyout and the phone (2 columns) are untouched. The grid reports the tracks it actually
+  drew (`resolvedColumns`, measured from `getComputedStyle` + `ResizeObserver`), so the panel's palette key
+  rule (↑↓ by a row) follows the rendered rows instead of the old fixed 3.
+- **e2e.** Spec 54 panel case: at the default wide dock a chip is 90–140 px square, the grid draws more than 3
+  tracks, the four cards share one row, and the flyout over the same panel draws the same measure (3 tracks);
+  the phone case additionally pins the sheet at 2 tracks. Chip/search/drag cases unchanged and green.
+- **Verification.** Axis `npm run check` 0/0; `npm test` 225 files / 3,301 tests. Chromium (system Chrome):
+  54 10/10, 23 14/14.
+
+
+## Round 3: visual consistency fixes (WP1–WP9, AXIS-95 / FORGEFX-60 / FORGEFXMID-62)
+
+Maintainer report: EQ visuals off-size and type-blind, Cab Align empty, Quick Controls "–", no Quick Build
+drag tile, cab chip too wide, footer with one zone, synthetic More pages (PITCH Advanced Whammy: More 1–4).
+Root causes: `FINDINGS-2026-11-28-VISUAL-AUDIT.md`. Plan: `IMPL-PLAN-2026-11-28-VISUAL-FIXES.md`. Both are at the workspace root.
+
+- **WP1 Quick Controls values.**
+  - The panel registers its pinned blocks by a primitive id key, so a workbench dispatch no longer
+    re-registers them.
+  - `pinnedCache.ts` handles grace eviction (10 s), staleness, the read generation, and a 1/2/4 s backoff.
+  - `#paramsEid` stops the previous block's values from flashing.
+  - SSE param events patch the cached copy, and `setPinnedEnum` reverts a refused write.
+  - `PanelHost` keys panels by `panel.id`.
+- **WP2 Cab Align.**
+  - ForgeFX advertises `graphCurves`.
+  - The curve effect tracks only the derived `curvesOn`; the visibility observer no longer re-creates on
+    every poll.
+  - `req()` combines the caller's signal with the ceiling (guarded `AbortSignal.any`). Long calls use
+    `timeoutMs`.
+- **WP3 EQ tile size.** Every EQ view gets the eq chrome and no label strip. EQGraph has a horizontal plot
+  margin (20 Hz / 20 kHz dots inside the plot) and a 72 px floor.
+- **WP4 EQ curves.**
+  - The codec serves per-band `shapes` by TYPE label, plus `side`, slope tables, graphic centres
+    (estimated for named banks), `qScale` and `enable`.
+  - New `eqResponse.ts` (bell / shelf / tilt / cut with slope and corner Q).
+  - The curve dims when the EQ is off.
+  - `BeEqGraph` / `eqVisual` deleted. A shared Q stays a knob.
+- **WP5 drag ghost.** One `BlockDragGhost`, portalled to `<body>` and zoom-compensated, for the
+  SignalGrid move and Quick Build (both hosts). The source card dims. A favourite drag arms once the
+  catalog has loaded.
+- **WP6 cab chip.** `[icon] [1 · bank / IR] [2 · bank / IR] [CH]` from the structured `CabSlot.bank`. The
+  chip shrinks before the state row wraps.
+- **WP7 footer zones.**
+  - `bottom` / `bottom.center` / `bottom.right`, with an add-only backfill for saved layouts.
+  - The overflow menu opens upward.
+  - The Studio preset no longer uses the never-rendered `right` zone.
+- **WP8 scoped default.**
+  - The server serves `paramScope {inactive, extra}` and `layout.variantSelector` (cap `paramScope`).
+  - With a scope, the default board shows only the type's source pages, with no synthetic More.
+  - Fixed lifts only mixer and page-level controls; the variant selector goes to the top of Fixed.
+  - Find and Library tag inactive and extra params.
+  - Device-editor captions are used.
+  - `setEnum` re-fetches on a variant selector.
+  - `layoutVariantSig` is unchanged; untouched pre-WP8 Defaults are recognised through `previousSeeds`.
+- **WP9 EQ-first pages.**
+  - The tile comes first at full width (24×4), with one column per band (Type / Slope / Solo; leftovers
+    go to the nearest band by source x).
+  - `slotSpanHeight` is capped only by lines that overlap the slot horizontally.
+  - The `legacyPreWp9` flag keeps pre-WP8 and pre-WP9 untouched Defaults recognisable.
+  - `setView` keeps the footprint between views with identical specs (the EQ views).
+- **Stored boards.** Customised boards and user family seeds are never re-seeded. A "Reset to device
+  layout" snapshot that differs from every recognised seed keeps its More pages until it is reset again.
+- **Verification.**
+  - forgefx-midi: 136 suites.
+  - ForgeFX: 72 suites (param-scope 7, caps 19, block-visuals 15).
+  - Axis: `npm run check` 0/0; `npm test` 233 files / 3,408 tests.
+  - Chromium (system Chrome) e2e regression over 01, 19, 20, 22, 23, 41, 43, 45, 46, 52, 53, 54 and 55:
+    206/206.
+  - Live FM3 checks are still open: the device port was released to the maintainer, and ForgeFX stayed
+    closed.
+
+## WP10: device default layout from the editor's source geometry (AXIS-96 / FORGEFX-61 / FORGEFXMID-63)
+
+Plan: `IMPL-PLAN-WP10-DEVICE-DEFAULT-LAYOUT.md` (workspace root). Decisions P1–P11 are confirmed; §9 and §10
+hold the stage-review rule changes. Everything is uncommitted on `ui-rework-fixes` in all three repos.
+
+- **Codec (forgefx-midi).**
+  - `editorGeometry.ts` adds the schema/resolver versions, `layoutDigest`, `resolvePageGeometry`
+    (H0 `positionExact` wins; H1 = C "set-and-carry" offsetX; H2 = implicit column ordinal after
+    pruning; fixed buttons at the template anchor; P11 `side` region; issues such as `outside-canvas` /
+    `zero-extent` / `cursor-after-conditional`), stable occurrence ids and the per-family revision.
+  - FM3 is fully generated (the injector is gone).
+  - Generated `<DEV>_EDITOR_GEOMETRY` holds the canvas, the mixer divider and the footprints.
+  - Dev-only scripts: the audit (`scripts/audit-editor-geometry.ts`) and a report with SVG pages
+    (`scripts/layouts-report.ts`, `npm run layouts:report`).
+- **Server (ForgeFX).** Geometry is served only with `?geometry=1` and cap `layoutGeometry` (the WP10 fields
+  are stripped otherwise).
+  - `selection.id` and the served `revision` are content digests.
+  - The firmware source is reported (`running` / `last-known` / `newest`).
+  - `/diag` has a layout block, and the dev hook is `/diag/layout/:eid`.
+  - 15 source-layout fixtures (`npm run fixtures:layouts`), with a drift check.
+- **Axis projection** (`blockEditor/source/*`).
+  - 2×3 cells per source slot with edge snapping; the mixer stays on the page (`gx0M`).
+  - No More pages and no Fixed area on source boards.
+  - P5 unbound actions (Zero All) render as disabled placeholders that yield to bound controls.
+  - P6 extras band (synthetic visuals, side-overflow) and P9 overflow band.
+  - The EQ tile sits on its stamped slot or the band union.
+  - P3: a variant selector that is on no page goes to the header.
+  - Compact h=1 knobs / switches / selects keep their captions; the graph footnote is clipped to its tile.
+  - `compileKey` covers revision, projection version, effect, scope, header, hidden and visuals (EQ band map).
+  - Gate: cap + geometry + `paramScope`. Dev override: `localStorage['axs.dev.layoutEngine']='legacy'`.
+  - A degraded board falls back to the full legacy builder.
+- **Legacy path frozen.**
+  - `layoutPlacement` / `deviceLayoutBoardV2` / `pageRecipes` / `fixedSeed` carry LEGACY headers and keep
+    the pre-WP10 minimums (`legacyMinimums.ts`).
+  - `legacyShape.test.ts` pins every legacy seed and previous seed of all 15 fixtures to digests computed
+    from the pre-WP10 tree.
+  - When the source path is on, `previousSeeds` also recognises the legacy current default.
+- **Persistence v2** (`boardStoreV2.ts`; on only when the live device is known: model byte → detect →
+  `layout.source.device`).
+  - Keys:
+    - `axs.be2.<dev>:<slug>@<selId>.Default.<cls>`;
+    - `axs.be2.<dev>:<slug>.<profile>.<cls>`;
+    - `be2meta`;
+    - `be2seed`.
+  - The Default `selId` is FIRMWARE-INDEPENDENT (family, variant and selected alternatives; the live
+    `|hide:` suffix stripped). The served `selection.id` is kept only in `origin.base.selection`.
+  - Resets write `{v:3, inherit:'device'|'family'}` tombstones, so the board follows the live seed. Old
+    clients reject `v:3`.
+  - Commits stamp `origin`.
+  - `be1` / `surface3` / `surface2` are read-only fallbacks with the same recognition rules. The first write
+    copies the unrecognised `be1` boards as `origin:'unknown'`. No `be1` key is ever written in v2 mode.
+  - The Quick Controls panel stays on `be1`.
+  - "Reset all editor layouts" clears `be1` and `be2`.
+- **Diagnostics.** `sourceReport` (markdown) plus `sourceOverlay` (an SVG per page: source rects outlined,
+  grid rects filled). `layoutReport.cli.test.ts` runs only with `AXIS_LAYOUT_REPORT=<fixture|url>`.
+- **Behaviour change.** "Reset all pages" to a saved family default, then "Forget default", now follows the
+  device layout. Before, a stored copy of the forgotten default stayed (e2e 41).
+- **Verification.**
+  - forgefx-midi: 139 suites.
+  - ForgeFX: 74 suites; fixtures match.
+  - Axis: check 0/0 (1,524 files); 242 files / 3,662 tests (1 env-gated skip).
+  - Block-editor e2e set: 166/166.
+  - Full e2e regression: see the handoff.
+  - Live FM3 acceptance is still open: ForgeFX stayed closed while the maintainer used the device.
+
+### WP10 feedback F2 — height scaling + cab header
+
+- **The panel floor is the legacy one on both engines.** `boardGeometry.minimumPanelHeight(density, nav,
+  chrome, overhead)` always counts `PAGE_REFERENCE_ROWS` (4) + the editor's chrome and the container's
+  overhead; `BeSurface`'s min-height effect uses it instead of `minimumBoardHeight(…, sourceRows ?? 4)`.
+  The source board's tallest served page stays a FIT input (`layoutForPage` `referenceRows`), so it no
+  longer raises the drag floor (measured: legacy 258 px, source 334 px before → 258 px on both after); below
+  the fitted height the board scrolls. The fit itself is unchanged: a taller panel gives bigger cells until
+  the width / size cap (1920 px: 360 px region → 64 px knob; +300 px drag → 98 px, then flat).
+- **No MODE select for a cab.** `BeSurface.variantSelector` returns null when `block.isCab`: the cab picker
+  sets Legacy / DynaCab, so `CABINET_MODE` no longer appears as a header select (it stays header-classified
+  in the source board, and the DELAY Type selector is untouched).
+- **The cab chip sizes to its content.** `BeHeader` `.one .be-chip.cab` is `flex: 0 1 auto` (was
+  `1000 1 0px`) with the same 172 px minimum: the chip ends at its CH segment (measured 430 px chip /
+  166.9 px empty stretch → 264 px chip / 1 px border at 1400 px), and it still shrinks before the state row
+  wraps (the 806 px side-navigation case).
+- Tests: `boardGeometry.test.ts` (panel floor on both paths; `referenceRows` 10 grows with the body until
+  the cap), new `e2e/57-block-editor-scale.spec.ts` (floor equality, region-drag growth), e2e 41 (a cab with
+  a served `CABINET_MODE` layout on channel B: no `[data-be-variant]`, CH flush, CH width = the amp chip's).
+- Gates: `check` 0/0 (1,524 files); vitest 242 files / 3,670 tests (241 + 1 skip; 3,669 pass); e2e 41 / 57 /
+  44 / 47 / 53 / 23 = 84/84 on Chromium.
+
+### WP10 feedback F1 — the source board's Fixed area (common mixer keys)
+
+- **Rule.** Over the pages that place at least one mixer control (`rect.x >= gx0M`), a bound key is COMMON when
+  `count >= ceil(mixerPages / 2)`; header keys never qualify. Each common key moves to `board.fixed` at its most
+  frequent mixer cell relative to `gx0M` (ties: the first page in source order), sized by that cell's clamped
+  rect, the group normalised so the leftmost item has x 0 and the topmost y 0. A cell taken by an earlier page's
+  item makes the loser move to the first free cell scanning down, then right. `cols` = the items' right edge
+  (2..8); a wider group keeps the widest-first subset that fits and reports the rest as `fixed-overflow`.
+- **Pages.** Common keys leave every page; a page-specific mixer control stays at its source cell. A page whose
+  mixer emptied loses its mixer divider and reports the width it actually uses, so `max(canvas.cols)` (the
+  BeSurface reference width) shrinks to the parameter region. A page that would lose its last bound control keeps
+  its items (no fixture reaches it).
+- **Classification/report.** `fixed` / `mixer-common` occurrence and catalog class; the report lists the Fixed
+  items in a `Fixed area (common mixer keys)` row; `PROJECTION_VERSION` 5 (the compile key changes).
+- The block-level meter (F5) keeps its own column at the right of the area; `normalizeBoard` is still the
+  identity on every generated board, the Fixed area included.
+- Tests: `sourceBoard.test.ts` (AMP key set and cells with the 10/9-of-10 arithmetic, a 3-page synthetic layout
+  where the 1-of-3 key stays on its page, DELAY and CAB incl. the cell tie and the moved loser), `sourceSweep`
+  key sets per fixture, `sourceProjection` version, `boardPersistence` wording; e2e 56 wording (AMP values
+  unchanged).
+- Gates: `check` 0/0; vitest 242 files / 3,701 tests (1 env-gated skip); e2e 56 / 46 / 40 / 17 / 43 = 71/71 on
+  Chrome (port 5207).

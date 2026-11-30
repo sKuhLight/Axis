@@ -1,0 +1,1151 @@
+{
+  "_meta": {
+    "codecVersion": "0.4.3",
+    "familyRevision": null,
+    "schema": 1,
+    "resolver": 1,
+    "case": "am4/amp",
+    "firmware": null
+  },
+  "block": "Amp",
+  "enums": [],
+  "layout": {
+    "editorName": "Amp",
+    "family": "DISTORT",
+    "pages": [
+      {
+        "name": "Amp",
+        "pageNum": 0,
+        "rows": [
+          {
+            "controls": [
+              {
+                "label": "Gain",
+                "paramId": 11,
+                "paramName": "DISTORT_DRIVE",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "label": "Gain",
+                "paramId": 11,
+                "paramName": "DISTORT_DRIVE",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "label": "Treble\nGain",
+                "paramId": 11,
+                "paramName": "DISTORT_DRIVE",
+                "placement": {
+                  "col": 0
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "label": "Normal\nGain",
+                "paramId": 81,
+                "paramName": "DISTORT_DRIVE2",
+                "placement": {
+                  "col": 1
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "label": "Bass",
+                "paramId": 12,
+                "paramName": "DISTORT_BASS",
+                "placement": {
+                  "col": 2
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "label": "Mid",
+                "paramId": 13,
+                "paramName": "DISTORT_MID",
+                "placement": {
+                  "col": 3
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "label": "Treble",
+                "paramId": 14,
+                "paramName": "DISTORT_TREBLE",
+                "placement": {
+                  "col": 4
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "label": "Presence",
+                "paramId": 30,
+                "paramName": "DISTORT_PRESENCE",
+                "placement": {
+                  "col": 5
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              }
+            ],
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "label": "HEADROOM",
+                "paramId": 137,
+                "paramName": "DISTORT_VPLATEMON",
+                "placement": {
+                  "positionExact": "350,370"
+                },
+                "rawWidget": "meterGainHeadroom",
+                "widget": "meter"
+              }
+            ],
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "label": "Level",
+                "paramId": null,
+                "paramName": "BLOCK_LEVEL",
+                "rawWidget": "knob",
+                "widget": "knob"
+              }
+            ],
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "label": "Bypass",
+                "paramId": null,
+                "paramName": "BLOCK_BYPASS",
+                "rawWidget": "btnBypass",
+                "widget": "button"
+              }
+            ],
+            "section": "mixer"
+          }
+        ],
+        "selectorParamName": "DISTORT_TYPE",
+        "value": "0,1,161,160,201,202"
+      },
+      {
+        "name": "GEQ",
+        "pageControls": [
+          {
+            "label": "Type",
+            "paramId": 99,
+            "paramName": "DISTORT_EQTYPE",
+            "placement": {
+              "positionExact": "126,15"
+            },
+            "rawWidget": "dropdown1p5Tight",
+            "widget": "dropdown"
+          },
+          {
+            "label": "Zero All",
+            "paramId": 65520,
+            "paramName": "DISTORT_ZEROEQ",
+            "placement": {
+              "positionExact": "148,185"
+            },
+            "rawWidget": "btnRectangle",
+            "widget": "button"
+          },
+          {
+            "label": "Off / On",
+            "paramId": 133,
+            "paramName": "DISTORT_EQONOFF",
+            "placement": {
+              "positionExact": "140,240"
+            },
+            "rawWidget": "toggleCompact",
+            "widget": "toggle"
+          }
+        ],
+        "pageNum": 1,
+        "rows": [
+          {
+            "controls": [
+              {
+                "label": "",
+                "paramId": null,
+                "paramName": null,
+                "rawWidget": "spacer",
+                "widget": "spacer"
+              },
+              {
+                "label": "62",
+                "paramId": 62,
+                "paramName": "DISTORT_EQ1",
+                "placement": {
+                  "offsetX": 54
+                },
+                "rawWidget": "slider",
+                "widget": "slider"
+              },
+              {
+                "label": "125",
+                "paramId": 63,
+                "paramName": "DISTORT_EQ2",
+                "rawWidget": "slider",
+                "widget": "slider"
+              },
+              {
+                "label": "250",
+                "paramId": 64,
+                "paramName": "DISTORT_EQ3",
+                "rawWidget": "slider",
+                "widget": "slider"
+              },
+              {
+                "label": "500",
+                "paramId": 65,
+                "paramName": "DISTORT_EQ4",
+                "rawWidget": "slider",
+                "widget": "slider"
+              },
+              {
+                "label": "1K",
+                "paramId": 66,
+                "paramName": "DISTORT_EQ5",
+                "rawWidget": "slider",
+                "widget": "slider"
+              },
+              {
+                "label": "2K",
+                "paramId": 67,
+                "paramName": "DISTORT_EQ6",
+                "rawWidget": "slider",
+                "widget": "slider"
+              },
+              {
+                "label": "4K",
+                "paramId": 68,
+                "paramName": "DISTORT_EQ7",
+                "rawWidget": "slider",
+                "widget": "slider"
+              },
+              {
+                "label": "8K",
+                "paramId": 69,
+                "paramName": "DISTORT_EQ8",
+                "rawWidget": "slider",
+                "widget": "slider"
+              }
+            ],
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "label": "Level",
+                "paramId": null,
+                "paramName": "BLOCK_LEVEL",
+                "rawWidget": "knob",
+                "widget": "knob"
+              }
+            ],
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "label": "Bypass",
+                "paramId": null,
+                "paramName": "BLOCK_BYPASS",
+                "rawWidget": "btnBypass",
+                "widget": "button"
+              }
+            ],
+            "section": "mixer"
+          }
+        ],
+        "selectorParamName": "DISTORT_EQTYPE",
+        "value": "0,3"
+      },
+      {
+        "name": "Cab",
+        "pageNum": 2,
+        "rows": [
+          {
+            "controls": [
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 24,
+                  "paramName": "CABINET_MODE"
+                },
+                "label": "Cab Mode",
+                "paramId": 24,
+                "paramName": "CABINET_MODE",
+                "placement": {
+                  "positionExact": "4,275"
+                },
+                "rawWidget": "dropdown1Tight1Line",
+                "widget": "dropdown"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 65295,
+                  "paramName": "CABINET_COPY_MENU1"
+                },
+                "label": "1",
+                "paramId": 65295,
+                "paramName": "CABINET_COPY_MENU1",
+                "placement": {
+                  "positionExact": "125,24"
+                },
+                "rawWidget": "labelConfigurable",
+                "widget": "label"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 65295,
+                  "paramName": "CABINET_COPY_MENU1"
+                },
+                "label": "Cab 1 Menu",
+                "paramId": 65295,
+                "paramName": "CABINET_COPY_MENU1",
+                "placement": {
+                  "positionExact": "131,70"
+                },
+                "rawWidget": "labelMenuArrow",
+                "widget": "label"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 10,
+                  "paramName": "CABINET_BANK1"
+                },
+                "label": "Bank",
+                "paramId": 10,
+                "paramName": "CABINET_BANK1",
+                "rawWidget": "emptyControl",
+                "widget": "unknown"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 22,
+                  "paramName": "CABINET_MUTE1"
+                },
+                "label": "M",
+                "paramId": 22,
+                "paramName": "CABINET_MUTE1",
+                "placement": {
+                  "positionExact": "172,57"
+                },
+                "rawWidget": "btnMute",
+                "widget": "button"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 12,
+                  "paramName": "CABINET_TYPE1"
+                },
+                "label": "Cab #",
+                "paramId": 12,
+                "paramName": "CABINET_TYPE1",
+                "placement": {
+                  "positionExact": "204,60"
+                },
+                "rawWidget": "readoutCabNumber",
+                "widget": "readout"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 65284,
+                  "paramName": "CABINET_NAME1"
+                },
+                "label": "Name",
+                "paramId": 65284,
+                "paramName": "CABINET_NAME1",
+                "placement": {
+                  "positionExact": "140,117"
+                },
+                "rawWidget": "labelCabName",
+                "widget": "label"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 16,
+                  "paramName": "CABINET_PAN1"
+                },
+                "label": "Pan",
+                "paramId": 16,
+                "paramName": "CABINET_PAN1",
+                "placement": {
+                  "positionExact": "348,27"
+                },
+                "rawWidget": "knobSmall",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 75,
+                  "paramName": "CABINET_BLEND1"
+                },
+                "label": "Cab 1 Blend",
+                "paramId": 75,
+                "paramName": "CABINET_BLEND1",
+                "placement": {
+                  "positionExact": "435,27"
+                },
+                "rawWidget": "knobSmall",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 18,
+                  "paramName": "CABINET_DELAY1"
+                },
+                "label": "Mic Distance",
+                "paramId": 18,
+                "paramName": "CABINET_DELAY1",
+                "placement": {
+                  "positionExact": "156,222"
+                },
+                "rawWidget": "knobSmall",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 20,
+                  "paramName": "CABINET_PROXIMITY1"
+                },
+                "label": "Proximity",
+                "paramId": 20,
+                "paramName": "CABINET_PROXIMITY1",
+                "placement": {
+                  "positionExact": "246,222"
+                },
+                "rawWidget": "knobSmall",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 53,
+                  "paramName": "CABINET_LOCUT1"
+                },
+                "label": "Low Cut",
+                "paramId": 53,
+                "paramName": "CABINET_LOCUT1",
+                "placement": {
+                  "positionExact": "348,183"
+                },
+                "rawWidget": "knobSmall",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 59,
+                  "paramName": "CABINET_LOSLOPE1"
+                },
+                "label": "Low Slope",
+                "paramId": 59,
+                "paramName": "CABINET_LOSLOPE1",
+                "placement": {
+                  "positionExact": "348,303"
+                },
+                "rawWidget": "dropdownMiniNoLabel",
+                "widget": "dropdown"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 55,
+                  "paramName": "CABINET_HICUT1"
+                },
+                "label": "High Cut",
+                "paramId": 55,
+                "paramName": "CABINET_HICUT1",
+                "placement": {
+                  "positionExact": "435,183"
+                },
+                "rawWidget": "knobSmall",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 61,
+                  "paramName": "CABINET_HISLOPE1"
+                },
+                "label": "High Slope",
+                "paramId": 61,
+                "paramName": "CABINET_HISLOPE1",
+                "placement": {
+                  "positionExact": "435,303"
+                },
+                "rawWidget": "dropdownMiniNoLabel",
+                "widget": "dropdown"
+              }
+            ],
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "label": "Seperator",
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "530,10"
+                },
+                "rawWidget": "labelSeperator",
+                "widget": "label"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 65296,
+                  "paramName": "CABINET_COPY_MENU2"
+                },
+                "label": "2",
+                "paramId": 65296,
+                "paramName": "CABINET_COPY_MENU2",
+                "placement": {
+                  "positionExact": "537,24"
+                },
+                "rawWidget": "labelConfigurable",
+                "widget": "label"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 65296,
+                  "paramName": "CABINET_COPY_MENU2"
+                },
+                "label": "Cab 2 Menu",
+                "paramId": 65296,
+                "paramName": "CABINET_COPY_MENU2",
+                "placement": {
+                  "positionExact": "543,70"
+                },
+                "rawWidget": "labelMenuArrow",
+                "widget": "label"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 11,
+                  "paramName": "CABINET_BANK2"
+                },
+                "label": "Bank",
+                "paramId": 11,
+                "paramName": "CABINET_BANK2",
+                "rawWidget": "emptyControl",
+                "widget": "unknown"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 23,
+                  "paramName": "CABINET_MUTE2"
+                },
+                "label": "M",
+                "paramId": 23,
+                "paramName": "CABINET_MUTE2",
+                "placement": {
+                  "positionExact": "584,57"
+                },
+                "rawWidget": "btnMute",
+                "widget": "button"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 13,
+                  "paramName": "CABINET_TYPE2"
+                },
+                "label": "Cab #",
+                "paramId": 13,
+                "paramName": "CABINET_TYPE2",
+                "placement": {
+                  "positionExact": "616,60"
+                },
+                "rawWidget": "readoutCabNumber",
+                "widget": "readout"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 65285,
+                  "paramName": "CABINET_NAME2"
+                },
+                "label": "Name",
+                "paramId": 65285,
+                "paramName": "CABINET_NAME2",
+                "placement": {
+                  "positionExact": "552,117"
+                },
+                "rawWidget": "labelCabName",
+                "widget": "label"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 17,
+                  "paramName": "CABINET_PAN2"
+                },
+                "label": "Pan",
+                "paramId": 17,
+                "paramName": "CABINET_PAN2",
+                "placement": {
+                  "positionExact": "760,27"
+                },
+                "rawWidget": "knobSmall",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 76,
+                  "paramName": "CABINET_BLEND2"
+                },
+                "label": "Cab 2 Blend",
+                "paramId": 76,
+                "paramName": "CABINET_BLEND2",
+                "placement": {
+                  "positionExact": "847,27"
+                },
+                "rawWidget": "knobSmall",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 19,
+                  "paramName": "CABINET_DELAY2"
+                },
+                "label": "Mic Distance",
+                "paramId": 19,
+                "paramName": "CABINET_DELAY2",
+                "placement": {
+                  "positionExact": "568,222"
+                },
+                "rawWidget": "knobSmall",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 21,
+                  "paramName": "CABINET_PROXIMITY2"
+                },
+                "label": "Proximity",
+                "paramId": 21,
+                "paramName": "CABINET_PROXIMITY2",
+                "placement": {
+                  "positionExact": "658,222"
+                },
+                "rawWidget": "knobSmall",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 54,
+                  "paramName": "CABINET_LOCUT2"
+                },
+                "label": "Low Cut",
+                "paramId": 54,
+                "paramName": "CABINET_LOCUT2",
+                "placement": {
+                  "positionExact": "760,183"
+                },
+                "rawWidget": "knobSmall",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 60,
+                  "paramName": "CABINET_LOSLOPE2"
+                },
+                "label": "Low Slope",
+                "paramId": 60,
+                "paramName": "CABINET_LOSLOPE2",
+                "placement": {
+                  "positionExact": "760,303"
+                },
+                "rawWidget": "dropdownMiniNoLabel",
+                "widget": "dropdown"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 56,
+                  "paramName": "CABINET_HICUT2"
+                },
+                "label": "High Cut",
+                "paramId": 56,
+                "paramName": "CABINET_HICUT2",
+                "placement": {
+                  "positionExact": "847,183"
+                },
+                "rawWidget": "knobSmall",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 62,
+                  "paramName": "CABINET_HISLOPE2"
+                },
+                "label": "High Slope",
+                "paramId": 62,
+                "paramName": "CABINET_HISLOPE2",
+                "placement": {
+                  "positionExact": "847,303"
+                },
+                "rawWidget": "dropdownMiniNoLabel",
+                "widget": "dropdown"
+              }
+            ],
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "crossBlock": {
+                  "effect": "ID_DISTORT1",
+                  "family": null,
+                  "paramId": null,
+                  "paramName": "BLOCK_LEVEL"
+                },
+                "label": "Level",
+                "paramId": null,
+                "paramName": "BLOCK_LEVEL",
+                "rawWidget": "knobCompact",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_DISTORT1",
+                  "family": null,
+                  "paramId": null,
+                  "paramName": "BLOCK_BYPASS"
+                },
+                "label": "Bypass",
+                "paramId": null,
+                "paramName": "BLOCK_BYPASS",
+                "rawWidget": "btnBypass",
+                "widget": "button"
+              }
+            ],
+            "section": "mixer"
+          },
+          {
+            "controls": [
+              {
+                "label": "MASTER",
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "980,160"
+                },
+                "rawWidget": "sectionLabel",
+                "widget": "label"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 31,
+                  "paramName": "CABINET_LOCUT"
+                },
+                "label": "Low Cut",
+                "paramId": 31,
+                "paramName": "CABINET_LOCUT",
+                "placement": {
+                  "positionExact": "980,183"
+                },
+                "rawWidget": "knobSmall",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 63,
+                  "paramName": "CABINET_PRELOSLOPE"
+                },
+                "label": "Master Low Slope",
+                "paramId": 63,
+                "paramName": "CABINET_PRELOSLOPE",
+                "placement": {
+                  "positionExact": "980,303"
+                },
+                "rawWidget": "dropdownMiniNoLabel",
+                "widget": "dropdown"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 32,
+                  "paramName": "CABINET_HICUT"
+                },
+                "label": "High Cut",
+                "paramId": 32,
+                "paramName": "CABINET_HICUT",
+                "placement": {
+                  "positionExact": "1067,183"
+                },
+                "rawWidget": "knobSmall",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 64,
+                  "paramName": "CABINET_PREHISLOPE"
+                },
+                "label": "Master High Slope",
+                "paramId": 64,
+                "paramName": "CABINET_PREHISLOPE",
+                "placement": {
+                  "positionExact": "1067,303"
+                },
+                "rawWidget": "dropdownMiniNoLabel",
+                "widget": "dropdown"
+              }
+            ],
+            "section": "mixer"
+          }
+        ],
+        "selectorParamName": "CABINET_MODE",
+        "value": "0"
+      },
+      {
+        "name": "Extras",
+        "pageNum": 3,
+        "rows": [
+          {
+            "controls": [
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 24,
+                  "paramName": "CABINET_MODE"
+                },
+                "label": "Cab Mode",
+                "paramId": 24,
+                "paramName": "CABINET_MODE",
+                "placement": {
+                  "positionExact": "4,275"
+                },
+                "rawWidget": "dropdown1Tight1Line",
+                "widget": "dropdown"
+              },
+              {
+                "label": "Internal Levels",
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "140,20"
+                },
+                "rawWidget": "labelConfigurable",
+                "widget": "label"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_OUTPUT1",
+                  "family": null,
+                  "paramId": 65520,
+                  "paramName": "OUTPUT_HELP_LEVEL"
+                },
+                "label": "Help",
+                "paramId": 65520,
+                "paramName": "OUTPUT_HELP_LEVEL",
+                "placement": {
+                  "positionExact": "252,22"
+                },
+                "rawWidget": "btnIconQuestion",
+                "widget": "button"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_OUTPUT1",
+                  "family": null,
+                  "paramId": 22,
+                  "paramName": "OUTPUT_VUL"
+                },
+                "label": "L",
+                "paramId": 22,
+                "paramName": "OUTPUT_VUL",
+                "placement": {
+                  "positionExact": "123,48"
+                },
+                "rawWidget": "meterOutputVuVert",
+                "widget": "meter"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_OUTPUT1",
+                  "family": null,
+                  "paramId": 23,
+                  "paramName": "OUTPUT_VUR"
+                },
+                "label": "R",
+                "paramId": 23,
+                "paramName": "OUTPUT_VUR",
+                "placement": {
+                  "positionExact": "203,48"
+                },
+                "rawWidget": "meterOutputVuVert",
+                "widget": "meter"
+              },
+              {
+                "label": "AMP",
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "327,4"
+                },
+                "rawWidget": "sectionLabel",
+                "widget": "label"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_DISTORT1",
+                  "family": null,
+                  "paramId": null,
+                  "paramName": "BLOCK_LEVEL"
+                },
+                "label": "Level",
+                "paramId": null,
+                "paramName": "BLOCK_LEVEL",
+                "placement": {
+                  "positionExact": "325,28"
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "label": "Amp Section",
+                "paramId": 35,
+                "paramName": "DISTORT_BYPASS",
+                "placement": {
+                  "positionExact": "435,28"
+                },
+                "rawWidget": "dropdown1",
+                "widget": "dropdown"
+              },
+              {
+                "label": "CAB",
+                "paramId": null,
+                "paramName": null,
+                "placement": {
+                  "positionExact": "582,4"
+                },
+                "rawWidget": "sectionLabel",
+                "widget": "label"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 28,
+                  "paramName": "CABINET_ROOMMIX"
+                },
+                "label": "Room\nLevel",
+                "paramId": 28,
+                "paramName": "CABINET_ROOMMIX",
+                "placement": {
+                  "col": 4
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 29,
+                  "paramName": "CABINET_ROOMSIZE"
+                },
+                "label": "Room\nSize",
+                "paramId": 29,
+                "paramName": "CABINET_ROOMSIZE",
+                "placement": {
+                  "col": 5
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": null,
+                  "paramName": "BLOCK_LEVEL"
+                },
+                "label": "Cab Master\nLevel",
+                "paramId": null,
+                "paramName": "BLOCK_LEVEL",
+                "placement": {
+                  "col": 6
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 25,
+                  "paramName": "CABINET_BYPASS"
+                },
+                "label": "Cab Section",
+                "paramId": 25,
+                "paramName": "CABINET_BYPASS",
+                "placement": {
+                  "col": 7
+                },
+                "rawWidget": "dropdown1",
+                "widget": "dropdown"
+              }
+            ],
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "label": "Out Boost",
+                "paramId": 150,
+                "paramName": "DISTORT_OUTBOOST",
+                "placement": {
+                  "positionExact": "325,202"
+                },
+                "rawWidget": "toggle",
+                "widget": "toggle"
+              },
+              {
+                "label": "Out Boost Level",
+                "paramId": null,
+                "paramName": "BLOCK_OUTBOOSTDB",
+                "placement": {
+                  "positionExact": "435,202"
+                },
+                "rawWidget": "knob",
+                "widget": "knob"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 57,
+                  "paramName": "CABINET_LENGTH1"
+                },
+                "label": "Cab 1\nIR Length",
+                "paramId": 57,
+                "paramName": "CABINET_LENGTH1",
+                "placement": {
+                  "col": 4
+                },
+                "rawWidget": "dropdown1",
+                "widget": "dropdown"
+              },
+              {
+                "crossBlock": {
+                  "effect": "ID_CAB1",
+                  "family": null,
+                  "paramId": 58,
+                  "paramName": "CABINET_LENGTH2"
+                },
+                "label": "Cab 2\nIR Length",
+                "paramId": 58,
+                "paramName": "CABINET_LENGTH2",
+                "placement": {
+                  "col": 5
+                },
+                "rawWidget": "dropdown1",
+                "widget": "dropdown"
+              }
+            ],
+            "section": "parameters"
+          },
+          {
+            "controls": [
+              {
+                "label": "Bypass",
+                "paramId": null,
+                "paramName": "BLOCK_BYPASS",
+                "rawWidget": "btnBypass",
+                "widget": "button"
+              }
+            ],
+            "section": "mixer"
+          }
+        ]
+      }
+    ],
+    "variantName": "Amp",
+    "variantValue": null
+  },
+  "named": [],
+  "page": 0,
+  "slug": "amp",
+  "type": null
+}

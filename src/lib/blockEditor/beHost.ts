@@ -4,9 +4,10 @@
 
 import { getContext, setContext } from 'svelte';
 import type { EQBand } from '../EQGraph.svelte';
-import type { EnumParam, LiveMonitor, NamedParam } from '../types';
+import type { BlockVisual, EnumParam, LiveMonitor, NamedParam } from '../types';
 import type { BeItem, BeView } from './boardModel';import type { BeCtl } from './catalog';
 import type { Axis } from './touchGesture';
+import type { EqTileStyle } from './eqTileStyle';
 
 /** Drop preview of an arrange drag: where the item would land, and whether it may. */
 export interface BeGhost {
@@ -26,6 +27,8 @@ export interface BeHost {
   readonly isPhone: boolean;
   /** Category accent for components that take a colour value (EQ graph). */
   readonly accent: string;
+  /** A tile's own accent when the host mixes blocks (the Quick Controls panel): its source block's colour. */
+  accentFor?(item: BeItem): string;
   /** Item whose value is being typed, and the text typed so far. */
   readonly editingId: string | null;
   editBuf: string;
@@ -60,6 +63,8 @@ export interface BeHost {
   eqBandsFor?(view: BeView): EQBand[] | undefined;
   eqTitleFor?(view: BeView): string | undefined;
   eqGainRangeFor?(view: BeView): number | undefined;
+  /** False when the served on/off enum says that view's EQ is off (the tile dims its curve). */
+  eqEnabledFor?(view: BeView): boolean | undefined;
   readonly bypassed: boolean;
   readonly mons: LiveMonitor[];
   readonly wave: number[];
@@ -68,6 +73,9 @@ export interface BeHost {
   knob(id: number): NamedParam | undefined;
   enm(id: number): EnumParam | undefined;
   loopOn(action: string): boolean;
+  /** The device editor's own caption for a control (the served layout label, de-duplication undone). Only a
+   *  host with the served layout supplies it; elsewhere tiles keep the catalog name. */
+  captionFor?(key: string): string | undefined;
 
   // ── graph tiles (read-only displays) ──
   /** Tempo for tempo-synced LFO / delay times, and whether the device reports one. */
@@ -87,6 +95,13 @@ export interface BeHost {
   isLiveMeter(ctl: BeCtl): boolean;
   /** Subscribe while a real tile intersects its scroll containers and the viewport. */
   observeTileTelemetry(el: HTMLElement, needs: { waveform: boolean; monitors: boolean }): (() => void) | undefined;
+  /** A cab Align tile's device-rendered IR trace for slot 0 / 1 (128 values), or null while none is loaded.
+   *  Opt-in: only a surface with the served curves (`editor.hasGraphCurves`) supplies it. */
+  curve?(visual: BlockVisual, slot: number): readonly number[] | null;
+  /** The cab's Zoom view (Align): 0 = 2.67 ms, 1 = 10.7 ms; null / absent when unknown. */
+  zoomRaw?(): number | null;
+  /** Ask for the Align traces while this tile is on screen; the returned function stops the request. */
+  observeGraphCurves?(el: HTMLElement, visual: BlockVisual): (() => void) | undefined;
 
   // ── value gestures ──
   tileDown(e: PointerEvent, item: BeItem, ctl: BeCtl | undefined, page: string, tile: HTMLElement): void;
@@ -99,6 +114,8 @@ export interface BeHost {
   toggle(ctl: BeCtl): void;
   openSelect(e: MouseEvent, itemId: string, ctl: BeCtl): void;
   bypass(): void;
+  /** Open the cab picker on one Cab column (0 = slot 1, 1 = slot 2). */
+  cabPicker?(slot: 0 | 1): void;
   loop(action: string): void;
   eqSet(p: NamedParam, norm: number): void;
   hover(ctl: BeCtl): void;
@@ -120,6 +137,17 @@ export interface BeHost {
 
   // ── arrange (a press on a tile selects and moves it — tileDown —; the corner handle resizes it) ──
   resizeDown(e: PointerEvent, id: string, tile: HTMLElement): void;
+
+  /** An `action` tile was pressed (the Quick Controls panel's favourite: arm its placement). Absent = the
+   *  tile uses `bypass()`, as the block editor's own bypass action does. */
+  /** An eq tile's visible Style chip picked a render style (undoable where the surface keeps history). */
+  /** An interactive visual (the DynaCab mic) wrote a role norm (the same param path as the knob). */
+  graphSet?(visual: BlockVisual, role: string, norm: number): void;
+  eqStyle?(item: BeItem, style: EqTileStyle): void;
+  actionPress?(item: BeItem, ctl: BeCtl): void;
+  /** A tile can be dragged out as an HTML5 payload (the panel's favourite: the Quick Build MIME). Null = no
+   *  drag, as on every block-editor tile. */
+  tileDrag?(item: BeItem, ctl: BeCtl): { mime: string; data: string; start?: () => void } | null;
 }
 
 const KEY = Symbol('axis.blockEditor.host');

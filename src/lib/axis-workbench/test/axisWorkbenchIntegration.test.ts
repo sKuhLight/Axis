@@ -29,6 +29,7 @@ describe('Axis Workbench integration contracts', () => {
       'axis.account',
       'axis.deviceTools',
       'axis.customPanel',
+      'axis.quickBuildPanel',
       'axis.virtualScreen',
       'axis.placeholder',
       'axis.convertGrid',
@@ -48,6 +49,9 @@ describe('Axis Workbench integration contracts', () => {
       'axis.addBlock',
       'axis.tuner',
       'axis.tempo',
+      'axis.metronome',
+      'axis.quickBuild',
+      'axis.blockFavorite',
       'axis.cpu',
       'axis.meterToggle',
       'axis.save',
@@ -67,7 +71,8 @@ describe('Axis Workbench integration contracts', () => {
       'axis.legal',
       'axis.telemetry',
       'axis.horizontalDivider',
-      'axis.verticalDivider'
+      'axis.verticalDivider',
+      'axis.divider'
     ]);
 
     expect(AXIS_WORKBENCH_NAVIGATION_IDS).toEqual([

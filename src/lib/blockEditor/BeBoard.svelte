@@ -34,6 +34,7 @@
   } from './boardView';
   import { effectiveZoom } from '../workbench';
   import type { BeGhost } from './beHost';
+  import type { SourcePlaceholder } from './source/sourceBoard';
 
   let {
     pages,
@@ -44,6 +45,7 @@
     active = '',
     flashPage = null,
     catalog,
+    placeholders = new Map(),
     ghost = null,
     dragging = false,
     canArrange = true,
@@ -67,6 +69,8 @@
     active?: string;
     flashPage?: string | null;
     catalog: ReadonlyMap<string, BeCtl>;
+    /** WP10 P5: the disabled placeholder tiles of the generated board, by page name. */
+    placeholders?: ReadonlyMap<string, readonly SourcePlaceholder[]>;
     ghost?: BeGhost | null;
     /** An arrange drag is running (no snapping meanwhile). */
     dragging?: boolean;
@@ -387,7 +391,7 @@
               {#if canArrange}<button type="button" class="be-empty-btn" onclick={onArrange}>✥ Arrange</button>{/if}
             </div>
           {:else}
-          <BeGrid page={p.page} items={p.items} layout={L} {editMode} {catalog} {ghost} />
+          <BeGrid page={p.page} items={p.items} layout={L} {editMode} {catalog} {ghost} {placeholders} />
           {#if !p.items.length}<div class="be-empty arr">Empty page — “+ Control” adds one, or drag one in from the library</div>{/if}
           {/if}
         </div>

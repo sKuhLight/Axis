@@ -12,7 +12,6 @@
     type WidgetInstance,
     type WidgetSize
   } from '../core';
-  import { onMount } from 'svelte';
   import { labelFromWorkbenchType } from './library';
   import { WIDGET_ZONE_ADD_BUTTON_PX } from './addCatalog';
   import { fitWidgetZones, WIDGET_ZONE_EDIT_GAP_PX, WIDGET_ZONE_FIT_GROUP_EDIT_PAD_PX, type FitZoneInput } from './zoneFit';
@@ -206,16 +205,21 @@
     return widgetGridPlacement(placement, gridColumns);
   }
 
-  onMount(() => {
-    if (!zoneEl) return;
-    const groupEl = fitGroup && fitGroup.length ? zoneEl.parentElement : null;
+  // Empty zones only render while editing (`visible`), so the section can appear
+  // long after mount. Attach the observers from an effect keyed on `zoneEl`
+  // instead of once in `onMount`, or a zone that first shows up in edit mode
+  // never measures and its fit stays at width 0.
+  $effect(() => {
+    const el = zoneEl;
+    if (!el) return;
+    const groupEl = fitGroup && fitGroup.length ? el.parentElement : null;
     const measure = () => {
-      if (zoneEl) zoneWidth = zoneEl.clientWidth;
+      zoneWidth = el.clientWidth;
       if (groupEl) groupWidth = groupEl.clientWidth;
     };
     measure();
     const ro = new ResizeObserver(measure);
-    ro.observe(zoneEl);
+    ro.observe(el);
     if (groupEl) ro.observe(groupEl);
     return () => ro.disconnect();
   });
@@ -374,16 +378,16 @@
     overflow-y: hidden;
     scrollbar-width: thin;
   }
-  :global(.aw-root.aw-editing) .aw-widget-zone.fit-group[data-zone='top.right'] {
+  :global(.aw-root.aw-editing) .aw-widget-zone.fit-group[data-zone$='.right'] {
     justify-content: safe flex-end;
   }
-  :global(.aw-root.aw-editing) .aw-widget-zone.fit-group[data-zone='top.center'] {
+  :global(.aw-root.aw-editing) .aw-widget-zone.fit-group[data-zone$='.center'] {
     justify-content: safe center;
   }
-  .aw-widget-zone[data-zone='top.right'] {
+  .aw-widget-zone[data-zone$='.right'] {
     justify-content: flex-end;
   }
-  .aw-widget-zone[data-zone='top.center'] {
+  .aw-widget-zone[data-zone$='.center'] {
     justify-content: center;
   }
   .aw-widget-zone[data-zone='rail'] {
@@ -603,7 +607,19 @@
     background: color-mix(in srgb, var(--aw-accent) 4%, var(--aw-bg));
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
   }
-  .aw-widget-zone:not([data-zone='top.right']) .aw-overflow-menu {
+  /* Footer zones sit at the viewport bottom: the menu opens upward so it stays
+     inside the window. Inline zones keep opening downward. */
+  .aw-widget-zone[data-zone^='bottom'] .aw-overflow-menu {
+    top: auto;
+    bottom: calc(100% + 8px);
+    /* A crowded footer can list many units; cap the height so the upward menu
+       still starts below the viewport top and scrolls instead. */
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+  }
+  /* Right-aligned zones anchor the menu to their right edge; the rest to the
+     left (generalises the old `top.right` special case). */
+  .aw-widget-zone:not([data-zone$='.right']) .aw-overflow-menu {
     left: 0;
     right: auto;
   }

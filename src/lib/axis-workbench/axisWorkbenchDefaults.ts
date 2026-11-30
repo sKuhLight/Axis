@@ -54,6 +54,8 @@ export function createAxisWorkbenchPanels(): Record<string, PanelInstance> {
       singletonKey: 'axis.presetBrowser'
     }),
     'axis.fc': panel('axis.fc', 'axis.fc', 'Footswitches', { singletonKey: 'axis.fc' }),
+    // Quick Build's dockable card list (the trigger widget opens the flyout; this panel is the dock form).
+    'axis.quickBuildPanel': panel('axis.quickBuildPanel', 'axis.quickBuildPanel', 'Quick Build', { singletonKey: 'axis.quickBuildPanel' }),
     'axis.account': panel('axis.account', 'axis.account', 'Axis Account', {
       locked: true,
       closable: false,
@@ -168,9 +170,11 @@ export function createAxisWorkbenchDefaultDocument(): WorkbenchDocument {
     // the widget (renders nothing when the server has no telemetry control), so it degrades to an empty
     // slot on older servers.
     'axis.widget.telemetry': widget('axis.widget.telemetry', 'axis.telemetry', 'gridbar', 2, { state: widgetState(30) }),
-    // Bottom utility bar (StatusBar parity, T10): left = hover-hint ticker, right = Ko-fi / imprint.
+    // Bottom utility bar (StatusBar parity, T10): left = hover-hint ticker,
+    // right = Ko-fi / imprint (the footer's three zones: bottom, bottom.center,
+    // bottom.right).
     'axis.widget.hint': widget('axis.widget.hint', 'axis.hint', 'bottom', 0, { state: widgetState(20) }),
-    'axis.widget.legal': widget('axis.widget.legal', 'axis.legal', 'bottom', 1, { state: widgetState(90) })
+    'axis.widget.legal': widget('axis.widget.legal', 'axis.legal', 'bottom.right', 0, { state: widgetState(90) })
   };
 
   // Nav entries bind to the seed pages (grid/library/fc/controllers/scenes/live/
@@ -184,6 +188,7 @@ export function createAxisWorkbenchDefaultDocument(): WorkbenchDocument {
     'axis.library.panel.deviceTools': panelTemplate('axis.library.panel.deviceTools', 'Device Tools', layout.panels['axis.deviceTools']),
     'axis.library.panel.fc': panelTemplate('axis.library.panel.fc', 'Footswitches', layout.panels['axis.fc']),
     'axis.library.panel.history': panelTemplate('axis.library.panel.history', 'History', layout.panels['axis.history']),
+    'axis.library.panel.quickBuild': panelTemplate('axis.library.panel.quickBuild', 'Quick Build', layout.panels['axis.quickBuildPanel']),
     'axis.library.panel.presetBrowser': panelTemplate('axis.library.panel.presetBrowser', 'Preset Browser', layout.panels['axis.presetBrowser'])
   };
 
@@ -197,6 +202,16 @@ export function createAxisWorkbenchDefaultDocument(): WorkbenchDocument {
     // it inline since it no longer has a default rail instance to source from.
     'axis.library.widget.history': widgetTemplate('axis.library.widget.history', 'History', [
       widget('axis.widget.history', 'axis.history', 'rail', 0, { size: 'compact' })
+    ]),
+    // GLOBAL metronome: not docked by default (the top bar is full), available from the widget library.
+    'axis.library.widget.metronome': widgetTemplate('axis.library.widget.metronome', 'Metronome', [
+      widget('axis.widget.metronome', 'axis.metronome', 'top.right', 0, { state: widgetState(150) })
+    ]),
+    'axis.library.widget.blockFavorite': widgetTemplate('axis.library.widget.blockFavorite', 'Block favourite', [
+      widget('axis.widget.blockFavorite', 'axis.blockFavorite', 'top.right', 0, { state: { slug: '', instance: 1, label: '' } })
+    ]),
+    'axis.library.widget.quickBuild': widgetTemplate('axis.library.widget.quickBuild', 'Quick Build', [
+      widget('axis.widget.quickBuild', 'axis.quickBuild', 'top.right', 0, { state: widgetState(92) })
     ]),
     'axis.library.widget.preset': widgetTemplate('axis.library.widget.preset', 'Preset', [
       layout.widgets['axis.widget.preset'],

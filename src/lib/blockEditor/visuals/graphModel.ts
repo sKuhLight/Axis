@@ -20,7 +20,11 @@
 //   - echo: feedback × master feedback per repeat; the stereo ratio as R = T·ratio/100; routings other than
 //     mono / stereo / ping-pong / dual are drawn as mono ("simplified");
 //   - ADSR: the sustain parameter is a hold time; exponential limbs with our own curvature;
-//   - cab alignment: the delays in the unit the device shows; the axis is fitted to them.
+//   - cab alignment: the delays in the unit the device shows; the axis is fitted to them, and two
+//     distinct values too close to tell apart are drawn a minimum marker gap apart;
+//   - speaker impedance: an illustrative RLC model built from the Speaker page's LF resonance (freq /
+//     amount / Q) and HF rolloff (freq / amount / slope), normalised to 0 dB mid-band. It is never the
+//     device's own measured curve (the tile says so).
 // FM3 custom tapers are served linear, so a value matches its knob but may differ from the unit's display.
 
 import type { BlockVisual, EnumParam, LiveMonitor, NamedParam } from '../../types';
@@ -70,6 +74,8 @@ export interface GraphSeries {
   dash?: boolean;
   /** Closed area under the line (tinted). */
   area?: string;
+  /** Legend text shown above the plot (a named trace). */
+  label?: string;
 }
 export interface GraphVLine {
   x: number;
@@ -129,6 +135,11 @@ export interface GraphInputs {
   typeName?: string | null;
   bpm: number;
   hasTempo: boolean;
+  /** A device-rendered block-graph trace by slot (cab Align: 0 = slot 1, 1 = slot 2); null when none is
+   *  loaded (no telemetry cap, the tile just became visible, a failed read). */
+  curve?: (slot: number) => readonly number[] | null;
+  /** The cab's Zoom view (Align): 0 = 2.67 ms, 1 = 10.7 ms; null when the block does not say. */
+  zoom?: number | null;
 }
 
 // ── reading roles ──────────────────────────────────────────────────────────────────────────────────
@@ -144,6 +155,10 @@ interface RoleReader {
   has(role: string): boolean;
   /** A role's value as the board shows it (aria text), else null. */
   text(role: string): string | null;
+  /** A device-rendered trace for a slot (see GraphInputs.curve); null when none is loaded. */
+  curve(slot: number): readonly number[] | null;
+  /** The cab's Zoom view (GraphInputs.zoom), else null. */
+  zoom: number | null;
 }
 
 function reader(v: BlockVisual, inp: GraphInputs): RoleReader {
@@ -177,7 +192,12 @@ function reader(v: BlockVisual, inp: GraphInputs): RoleReader {
       const p = knob(role);
       if (p) return formatFull(p);
       return label(role);
-    }
+    },
+    curve: (slot) => {
+      const c = inp.curve?.(slot);
+      return c && c.length ? c : null;
+    },
+    zoom: typeof inp.zoom === 'number' && Number.isFinite(inp.zoom) ? inp.zoom : null
   };
 }
 
@@ -433,6 +453,93 @@ function responsePlot(v: BlockVisual, r: RoleReader, inp: GraphInputs): GraphPlo
   };
 }
 
+// ── speaker impedance ─────────────────────────────────────────────────────────────────────────────
+
+/** The tile's honesty note: this curve is a model, not a measurement of the device. */
+export const IMPEDANCE_NOTE = "Illustrative RLC model; not the device's own curve";
+/** Caps the TOTAL LF resonance peak (the 2nd-order high-pass term plus the additive bump). An extreme Q
+ *  would otherwise pin the curve at the frame top; the cap bends it smoothly below this value (with the
+ *  frame's headroom left visible). It is not an additive-bump limit. */
+export const IMPEDANCE_LF_PEAK_MAX_DB = 12;
+
+/** A smooth peak cap: positive values bend towards `cap` and never reach it; negative values pass through. */
+const capPeak = (db: number, cap: number): number => (db > 0 ? cap * Math.tanh(db / cap) : db);
+
+/** LF Q as a relative width: a high Q is a narrow peak. */
+const lfWidth = (q: number | null): number => Math.max(0.18, 0.9 / Math.max(0.3, q ?? 1.5));
+/** The HF rolloff order from the page's slope amount (1..10 → 1..4 sections). */
+const hfOrderOf = (slope: number | null): number => Math.max(1, Math.min(4, 1 + Math.round(((slope ?? 4) - 1) / 3)));
+
+function impedancePlot(v: BlockVisual, r: RoleReader): GraphPlot {
+  const out = blank();
+  responseAxes(out);
+  const lf = r.num('lowFreq');
+  const reso = r.num('lowReso');
+  if (lf == null || reso == null || !(lf > 0)) {
+    return { ...out, empty: 'No speaker values', caption: '', aria: `${v.title}: no speaker values` };
+  }
+  const lfF = Math.min(20000, Math.max(20, lf)); // the role's own range is 40..400 Hz
+  const peakDb = Math.min(IMPEDANCE_LF_PEAK_MAX_DB, Math.max(0, reso));
+  const q = r.num('lowQ');
+  const sigma = lfWidth(q);
+  const hfRaw = r.num('highFreq');
+  const hfF = hfRaw != null && hfRaw > 0 ? Math.min(20000, Math.max(20, hfRaw)) : null;
+  const order = hfOrderOf(r.num('highSlope'));
+  const hfReso01 = frac(r.knob('highReso'), 10) ?? 0.5;
+  const hfOffset = hfF == null ? 0 : 6 * (2 * hfReso01 - 1); // -6..+6 dB above the corner
+  const hpQ = Math.max(0.5, Math.min(10, q ?? 1.5));
+
+  /** The illustrative response in dB at f (0 dB at the band's geometric middle). */
+  const dbAt = (f: number): number => {
+    // Low end: a 2nd-order high-pass at the LF resonance, plus its damped resonant bump.
+    const x = f / lfF;
+    const hp = x * x / Math.sqrt((1 - x * x) ** 2 + (x / hpQ) ** 2);
+    // The TOTAL low end (high-pass + resonance) is capped as one piece, so an extreme Q keeps a mound,
+    // not a flat top at the frame edge.
+    let db = capPeak(
+      20 * Math.log10(Math.max(hp, 1e-6)) + peakDb * Math.exp(-0.5 * (Math.log(f / lfF) / sigma) ** 2),
+      IMPEDANCE_LF_PEAK_MAX_DB
+    );
+    if (hfF != null) {
+      // High end: an `order`-section rolloff above the HF corner, with the page's HF amount as a shelf.
+      const y = f / hfF;
+      db += -10 * Math.log10(1 + Math.pow(y, 2 * order));
+      db += hfOffset / (1 + (hfF / Math.max(f, 1)) ** 2);
+    }
+    return db;
+  };
+  const mid = Math.sqrt(lfF * (hfF ?? 4000));
+  const zero = dbAt(mid);
+  const freqs = logFreqs(GRAPH_SAMPLES);
+  const xs = freqs.map(freqX);
+  const ys = freqs.map((f) => dbY(dbAt(f) - zero));
+  out.series.push({ d: pathFrom(xs, ys), tone: 'main', area: areaPathFrom(xs, ys, dbY(0)) });
+  // both corners are faint (guides, not values)
+  out.vlines.push({ x: freqX(lfF), tone: 'faint' });
+  if (hfF != null) out.vlines.push({ x: freqX(hfF), tone: 'faint' });
+  out.notes.push(IMPEDANCE_NOTE);
+  if (hfF == null) out.notes.push('The HF rolloff roles are not served: only the LF resonance is drawn.');
+  if (!r.has('lowQ')) out.notes.push('LF Q is not served: the peak width is assumed.');
+  const lfText = join([
+    `LF ${fmtHz(lfF)} Hz`,
+    r.has('lowReso') ? `reso ${r.text('lowReso')}` : null,
+    r.has('lowQ') ? `Q ${r.text('lowQ')}` : null
+  ]);
+  const hfText = hfF == null ? null : join([
+    `HF ${fmtHz(hfF)} Hz`,
+    r.has('highReso') ? `reso ${r.text('highReso')}` : null,
+    r.has('highSlope') ? `slope ${r.text('highSlope')}` : null
+  ]);
+  // The selected speaker model, as the editor's own caption names it (a numeric enum's label). Optional:
+  // it is not a `requires` role, so a variant without it keeps the same caption.
+  const modelText = r.has('model') ? r.label('model') : null;
+  return {
+    ...out,
+    caption: join([modelText, lfText, hfText, IMPEDANCE_NOTE]),
+    aria: `${v.title}: ${join([modelText, lfText, hfText])}. ${IMPEDANCE_NOTE}.`
+  };
+}
+
 // ── reverb decay ───────────────────────────────────────────────────────────────────────────────────
 
 function decayPlot(v: BlockVisual, r: RoleReader): GraphPlot {
@@ -570,9 +677,8 @@ function adsrPlot(v: BlockVisual, r: RoleReader): GraphPlot {
 
 // ── cab alignment ──────────────────────────────────────────────────────────────────────────────────
 
-/** A fitted axis ceiling in a 1-2-5 step of the values' own scale: the drawn scale stays put while a knob
- *  turns (a fit that moves with every step reads as a rendering error), and two small values still sit
- *  apart. */
+/** A fitted axis ceiling in a 1-2-5 step of the values' own scale (0 for a non-positive input becomes 1):
+ *  the drawn scale stays put while a value changes, and two small values still sit apart. */
 export function niceCeil(v: number): number {
   if (!(v > 0)) return 1;
   const pow = Math.pow(10, Math.floor(Math.log10(v)));
@@ -581,42 +687,78 @@ export function niceCeil(v: number): number {
   return step * pow;
 }
 
-/** A tick label without trailing zeros (0.5, 0.25, 2 - not 0.500). */
-const tickLabel = (v: number): string => String(Math.round(v * 1000) / 1000);
+/** A ceiling label without trailing zeros (0.5, 0.25, 2 — not 0.500). */
+const fmtTick = (v: number): string => String(Math.round(v * 1000) / 1000);
 
+/** Values per served block-graph trace (the device always sends 128 floats). */
+export const CAB_TRACE_SAMPLES = 128;
+/** What makes a cab Align trace load stale: the open block, its Zoom view and the cab slots' labels. A
+ *  slot's served label changes when another IR is picked, so the surface re-fetches its traces; a render
+ *  or a level knob never changes it. */
+export function cabTraceSignature(o: { owner: number | null; zoom: number | null; slots: readonly { label: string }[] }): string {
+  return `${o.owner ?? ''}|${o.zoom ?? ''}|${o.slots.map((s) => s.label).join('~')}`;
+}
+
+/** The Align graph's two zoom views (the device's raw Zoom value 0 / 1), in ms. */
+export const CAB_VIEW_SPAN_MS: readonly [number, number] = [2.67, 10.7];
+/** The Align tile's honesty note. */
+export const CAB_TRACE_NOTE = 'The device sends the 128-sample IR head it draws; the trace starts with two zero samples.';
+
+/** The shared, symmetric ceiling both traces are fitted to: a 1-2-5 step of the larger peak (never 0). */
+export function cabTraceCeiling(traces: readonly (readonly number[])[]): number {
+  let peak = 0;
+  for (const t of traces) for (const v of t) if (Number.isFinite(v)) peak = Math.max(peak, Math.abs(v));
+  return niceCeil(peak);
+}
+
+/** One trace as a polyline of exactly 128 samples, mirrored about the plot's centre line. */
+export function cabTracePath(values: readonly number[], ceiling: number): string {
+  const mid = VB_H / 2;
+  const amp = mid - 6;
+  const top = ceiling > 0 ? ceiling : 1;
+  const pts: string[] = [];
+  for (let i = 0; i < CAB_TRACE_SAMPLES; i++) {
+    const raw = values[i];
+    const v = typeof raw === 'number' && Number.isFinite(raw) ? raw : 0;
+    const x = (i / (CAB_TRACE_SAMPLES - 1)) * VB_W;
+    const y = mid - Math.max(-1, Math.min(1, v / top)) * amp;
+    pts.push(`${x.toFixed(2)},${y.toFixed(2)}`);
+  }
+  return `M${pts.join('L')}`;
+}
+
+/** A trace is usable when it has values and is not all zero (a muted cab slot still sends zeros). */
+const usableTrace = (values: readonly number[] | null): values is readonly number[] =>
+  !!values && values.length > 0 && values.some((v) => Number.isFinite(v) && v !== 0);
+
+/** The Align graph: the device's own IR traces, slot 1 and slot 2 as bipolar waveforms over 128 samples.
+ *  No trace served (no telemetry, nothing loaded, both slots silent) → an empty plot, never fake markers. */
 function cabAlignPlot(v: BlockVisual, r: RoleReader): GraphPlot {
   const out = blank();
-  const p1 = r.knob('delay1');
-  const p2 = r.knob('delay2');
-  if (!p1 && !p2) return { ...out, empty: 'No delays', caption: '', aria: `${v.title}: no delays` };
-  const v1 = p1 ? paramValue(p1) : null;
-  const v2 = p2 ? paramValue(p2) : null;
-  const rangeMax = Math.max(p1?.max ?? 1, p2?.max ?? 1);
-  const most = Math.max(v1 ?? 0, v2 ?? 0);
-  // fitted, in a nice step, never beyond the device's own maximum and never a sliver of a scale
-  const span = Math.min(rangeMax, Math.max(niceCeil(Math.max(most * CAB_AXIS_FIT, rangeMax / 10)), rangeMax / 10));
-  const x = (val: number) => linMap(Math.max(0, Math.min(span, val)), 0, span, 6, VB_W - 6);
-  out.hlines.push({ y: VB_H / 2, tone: 'faint' });
-  // the two markers end at different heights, so an equal pair still shows both
-  const x1 = v1 == null ? null : x(v1);
-  const x2 = v2 == null ? null : x(v2);
-  if (x1 != null) out.spikes.push({ x: x1, y0: VB_H - 10, y1: 12, tone: 'main' });
-  if (x2 != null) out.spikes.push({ x: x2, y0: VB_H - 10, y1: 20, tone: 'alt' });
-  // labels only where they do not sit on top of each other; the caption always names both values
-  const apart = x1 != null && x2 != null && Math.abs(x1 - x2) >= 18;
-  if (x1 != null) out.vlines.push({ x: x1, tone: 'main', label: apart ? '1' : undefined });
-  if (x2 != null) out.vlines.push({ x: x2, tone: 'alt', label: apart ? '2' : undefined });
-  out.xTicks = niceTicks(0, span, 4)
-    .filter((t) => t > 0 && t < span)
-    .map((t) => ({ pos: x(t), label: tickLabel(t) }));
-  out.notes.push('Values in the unit the device shows; the axis is fitted to them in a 1-2-5 step of that scale.');
-  if (v1 == null || v2 == null) out.notes.push(`Slot ${v1 == null ? '1' : '2'} is not served: only slot ${v1 == null ? '2' : '1'} is drawn.`);
-  const shown = [p1 ? `1: ${formatFull(p1)}` : null, p2 ? `2: ${formatFull(p2)}` : null].filter(Boolean).join(' · ');
-  const diff = v1 != null && v2 != null ? Math.abs(v1 - v2) : null;
+  const s1 = r.curve(0);
+  const s2 = r.curve(1);
+  const t1 = usableTrace(s1) ? s1 : null;
+  const t2 = usableTrace(s2) ? s2 : null;
+  if (!t1 && !t2) return { ...out, empty: 'No IR trace', caption: '', aria: `${v.title}: no IR trace` };
+  const ceiling = cabTraceCeiling([t1 ?? [], t2 ?? []]);
+  const mid = VB_H / 2;
+  out.hlines.push({ y: mid, tone: 'ref' });
+  out.yTicks = [
+    { pos: mid - (mid - 6), label: `+${fmtTick(ceiling)}` },
+    { pos: mid, label: '0' },
+    { pos: mid + (mid - 6), label: `−${fmtTick(ceiling)}` }
+  ];
+  if (t1) out.series.push({ d: cabTracePath(t1, ceiling), tone: 'main', label: 'SLOT 1' });
+  if (t2) out.series.push({ d: cabTracePath(t2, ceiling), tone: 'alt', label: 'SLOT 2' });
+  out.notes.push(CAB_TRACE_NOTE);
+  if (!t2) out.notes.push('Slot 2 has no trace (its cab may be muted): only slot 1 is drawn.');
+  if (!t1) out.notes.push('Slot 1 has no trace: only slot 2 is drawn.');
+  const view = r.zoom === 0 || r.zoom === 1 ? `${CAB_VIEW_SPAN_MS[r.zoom]} ms view` : null;
+  const slots = t1 && t2 ? 'slot 1 and slot 2' : t1 ? 'slot 1' : 'slot 2';
   return {
     ...out,
-    caption: `${shown}${diff == null ? '' : ` · Δ ${tickLabel(diff)}`}`,
-    aria: `${v.title}: ${join([v1 != null ? `cab 1 ${formatFull(p1!)}` : null, v2 != null ? `cab 2 ${formatFull(p2!)}` : null])}`
+    caption: join([t1 ? 'SLOT 1' : null, t2 ? 'SLOT 2' : null, view ?? `${CAB_TRACE_SAMPLES} samples`]),
+    aria: `${v.title}: ${slots} IR ${t1 && t2 ? 'traces' : 'trace'}, ${CAB_TRACE_SAMPLES} samples each${view ? `, ${view}` : ''}`
   };
 }
 
@@ -681,7 +823,7 @@ export function graphPlot(v: BlockVisual, inp: GraphInputs): GraphPlot {
     case 'lfo':
       return lfoPlot(v, r, inp);
     case 'response':
-      return responsePlot(v, r, inp);
+      return v.mode === 'impedance' ? impedancePlot(v, r) : responsePlot(v, r, inp);
     case 'decay':
       return decayPlot(v, r);
     case 'echo':
@@ -747,4 +889,9 @@ export function grPeak(prev: GrPeak | null, now: number, db: number | null): GrP
   if (db == null) return null;
   const shown = grPeakShown(prev, now);
   return shown == null || db >= shown ? { db, at: now } : prev;
+}
+
+/** The gain-reduction bar takes width only on a wide tile (>= 12 cells); below it is a 3 px strip. */
+export function graphGrStrip(cellsW: number): boolean {
+  return cellsW < 12;
 }

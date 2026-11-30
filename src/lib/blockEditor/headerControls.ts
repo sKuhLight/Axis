@@ -31,6 +31,9 @@ export interface HeaderKeysInput {
   blockState?: HeaderBlockState | null;
   /** Effect id of the open block (the cross-block guard). */
   effectId?: number | null;
+  /** WP10 P3 (SOURCE path only): a variant selector the layout names but no page shows is a header control.
+   *  Default false — the frozen legacy builder keeps its D8 placement in the fixed area. */
+  variantSelector?: boolean;
 }
 
 const LABELS: ReadonlySet<string> = new Set(['bypass', 'bypassmode', 'sceneignore']);
@@ -84,6 +87,19 @@ export function headerKeys(catalog: readonly BeCtl[], input: HeaderKeysInput = {
   add(input.blockState?.sceneIgnore?.paramId);
   add(input.blockState?.bypassMode?.paramId);
   for (const c of catalog) if (c.id >= 0 && LABELS.has(bare(c.label))) out.add(c.key);
+  // P3 (source path only): the variant selector (DELAY Type, MULTITAP / PLEX Base Type) is a header control
+  // when no page shows it. A selector that DOES sit on a page stays on that page (BeSurface's header select
+  // uses the same rule).
+  const sel = input.variantSelector ? input.layout?.variantSelector : null;
+  if (sel) {
+    const id = typeof sel.paramId === 'number'
+      ? sel.paramId
+      : (catalog.find((c) => c.id >= 0 && c.label === sel.paramName)?.id ?? null);
+    if (id != null) {
+      const onPage = (input.layout?.pages ?? []).some((pg) => pageLayoutControls(pg).some((c) => c.paramId === id));
+      if (!onPage) add(id);
+    }
+  }
   const owner: LayoutOwner = { effectId: input.effectId, family: input.layout?.family };
   for (const pg of input.layout?.pages ?? []) {
     for (const c of pageLayoutControls(pg)) {
