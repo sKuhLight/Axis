@@ -504,7 +504,7 @@ describe('sourceGeometry', () => {
   it('exports the grid constants', () => {
     expect(UX).toBe(2);
     expect(UY).toBe(3);
-    expect(PROJECTION_VERSION).toBe(4); // F5: the block meter is a Fixed item at the right of the union
+    expect(PROJECTION_VERSION).toBe(5); // F1: the mixer keys common to half the pages are Fixed items
   });
 
   it('accepts a complete fixture page and ignores unknown fields', () => {

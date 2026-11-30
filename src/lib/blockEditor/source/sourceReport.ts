@@ -91,9 +91,9 @@ export function sourceReport(
   const fixed = result.board.fixed;
   if (fixed?.items.length) {
     const items = fixed.items.map((it) => ('key' in it ? `${it.key} ${it.x},${it.y} ${it.w}×${it.h}` : it.kind));
-    out.push(`| Fixed area (union of the mixer column) | ${fixed.cols} cells · ${items.join(' · ')} |`);
+    out.push(`| Fixed area (common mixer keys) | ${fixed.cols} cells · ${items.join(' · ')} |`);
   } else {
-    out.push('| Fixed area (union of the mixer column) | — (no page shows a mixer) |');
+    out.push('| Fixed area (common mixer keys) | — (no page shows a mixer) |');
   }
   out.push(`| Placeholders | ${result.placeholders.length} |`);
   out.push('');

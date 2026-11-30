@@ -22,10 +22,11 @@ import type {
 export const UX = 2;
 /** Cells per source slot vertically (one control row = UY cells tall). */
 export const UY = 3;
-/** Version of the projection contract: part of the board compile key (T7). 4 = F5 (the block meter is a Fixed
- *  item at the right of the mixer union; 3 was F4, the Fixed area as the UNION of the mixer column; 2 was F1's
- *  every-page rule). A stored board of an older version is rebuilt. */
-export const PROJECTION_VERSION = 4;
+/** Version of the projection contract: part of the board compile key (T7). 5 = F1's half-of-the-pages rule (a
+ *  mixer key common to `ceil(mixerPages / 2)` pages goes to Fixed at its most frequent cell); 4 = F5 (the block
+ *  meter is a Fixed item at the right of the area; 3 was F4, the Fixed area as the UNION of the mixer column; 2
+ *  was the every-page intersection). A stored board of an older version is rebuilt. */
+export const PROJECTION_VERSION = 5;
 
 const REGIONS = ['parameters', 'mixer', 'page', 'side'] as const;
 const HOWS = ['exact', 'col', 'cursor', 'fixed-anchor', 'none'] as const;

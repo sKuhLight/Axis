@@ -3554,3 +3554,26 @@ hold the stage-review rule changes. Everything is uncommitted on `ui-rework-fixe
   a served `CABINET_MODE` layout on channel B: no `[data-be-variant]`, CH flush, CH width = the amp chip's).
 - Gates: `check` 0/0 (1,524 files); vitest 242 files / 3,670 tests (241 + 1 skip; 3,669 pass); e2e 41 / 57 /
   44 / 47 / 53 / 23 = 84/84 on Chromium.
+
+### WP10 feedback F1 — the source board's Fixed area (common mixer keys)
+
+- **Rule.** Over the pages that place at least one mixer control (`rect.x >= gx0M`), a bound key is COMMON when
+  `count >= ceil(mixerPages / 2)`; header keys never qualify. Each common key moves to `board.fixed` at its most
+  frequent mixer cell relative to `gx0M` (ties: the first page in source order), sized by that cell's clamped
+  rect, the group normalised so the leftmost item has x 0 and the topmost y 0. A cell taken by an earlier page's
+  item makes the loser move to the first free cell scanning down, then right. `cols` = the items' right edge
+  (2..8); a wider group keeps the widest-first subset that fits and reports the rest as `fixed-overflow`.
+- **Pages.** Common keys leave every page; a page-specific mixer control stays at its source cell. A page whose
+  mixer emptied loses its mixer divider and reports the width it actually uses, so `max(canvas.cols)` (the
+  BeSurface reference width) shrinks to the parameter region. A page that would lose its last bound control keeps
+  its items (no fixture reaches it).
+- **Classification/report.** `fixed` / `mixer-common` occurrence and catalog class; the report lists the Fixed
+  items in a `Fixed area (common mixer keys)` row; `PROJECTION_VERSION` 5 (the compile key changes).
+- The block-level meter (F5) keeps its own column at the right of the area; `normalizeBoard` is still the
+  identity on every generated board, the Fixed area included.
+- Tests: `sourceBoard.test.ts` (AMP key set and cells with the 10/9-of-10 arithmetic, a 3-page synthetic layout
+  where the 1-of-3 key stays on its page, DELAY and CAB incl. the cell tie and the moved loser), `sourceSweep`
+  key sets per fixture, `sourceProjection` version, `boardPersistence` wording; e2e 56 wording (AMP values
+  unchanged).
+- Gates: `check` 0/0; vitest 242 files / 3,701 tests (1 env-gated skip); e2e 56 / 46 / 40 / 17 / 43 = 71/71 on
+  Chrome (port 5207).

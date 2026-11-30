@@ -15,11 +15,15 @@
 //     canvas (P6); rendered items that still collide go to an OVERFLOW band below it (P9, earlier wins);
 //   - labels and separators become the dividers the projection describes.
 //
-// No More page (P1), no Cab recipe and no EQ-first recipe (P7/P8). The controls a block places in its mixer
-// column on ANY page move to the board's FIXED area (F1, rule F4): the area is the UNION of every page's mixer
-// column, laid out from the page whose column holds the most of those keys. A page whose mixer empties loses its
-// divider and shrinks to the width it uses. A page whose served geometry is absent / partial is built with the
-// LEGACY per-page placer, for that page only, and marked `degraded`.
+// No More page (P1), no Cab recipe and no EQ-first recipe (P7/P8). The mixer controls the device editor keeps
+// in view on almost every page go to the board's FIXED area (F1): a bound key is COMMON when at least half of
+// the pages that show a placed mixer control place it in the mixer (count >= ceil(mixerPages / 2)); the header's
+// keys never qualify (they are in the header already). Each common key takes its most frequent mixer cell,
+// relative to the page's `gx0M` (ties: the first page in source order), and the area is the items' right edge
+// (2..8 cells). A page-specific mixer control stays on its page at its source cell — that is the mixer "changing
+// a bit" from page to page. A page whose mixer empties loses its divider and reports the width it uses. A page
+// whose served geometry is absent / partial is built with the LEGACY per-page placer, for that page only, and
+// marked `degraded`.
 //
 // F5: the block-level level meter the catalog adds (`meter`, telemetry, on no page) is a FIXED item too: a tall
 // control in a column of its own at the RIGHT of the other Fixed items (the legacy `fixedSeed.tallAtRight`
@@ -497,17 +501,18 @@ export function buildSourceBoard(
     diagnostics.push({ kind: 'degenerate-board' });
   }
 
-  // ── F1/F4: the mixer column → the Fixed area; F5: the block meter's own column at its right ──
-  // The UNION of the mixer columns: every key any page places in its mixer stays in view once; everything else
-  // stays at its source cell on its page. Applied after every page exists, because the union is board-wide.
+  // ── F1: the common mixer controls → the Fixed area; F5: the block meter's own column at its right ──
+  // A key is COMMON when at least half of the pages that show a placed mixer control place it in the mixer; each
+  // common key goes to Fixed at its most frequent mixer cell. Applied after every page exists, because the count
+  // is board-wide.
   // F5: the block-level meter is TELEMETRY, not a layout control (no served page places it), so it belongs to
   // the Fixed area: a tall item in a column of its own at the RIGHT of the others (the legacy `tallAtRight`
-  // convention). Its column is reserved BEFORE the mixer is packed, so an over-wide union drops a mixer key
+  // convention). Its column is reserved BEFORE the mixer is packed, so an over-wide group drops a mixer key
   // instead of the meter. A block with no mixer column still gets an area holding only the meter.
   const meterCtl = byKey.get('meter') ?? null;
   const blockMeter = meterCtl && !placedKeys.has('meter') ? meterCtl : null;
   const meterCols = blockMeter ? Math.min(BE_SPEC.meter.w, FIXED_MAX_COLS) : 0;
-  const mixerPlan = planFixedArea(builtPages, hiddenKeys, FIXED_MAX_COLS - meterCols);
+  const mixerPlan = planFixedArea(builtPages, { hiddenKeys, headerKeys: header }, FIXED_MAX_COLS - meterCols);
   const fixedPlan = mixerPlan ? withBlockMeter(mixerPlan, blockMeter) : blockMeter ? meterOnlyPlan(blockMeter, builtPages) : null;
   if (fixedPlan) applyFixedPlan(fixedPlan, builtPages, boards, pages, occurrences, diagnostics);
   if (blockMeter) {
@@ -548,12 +553,10 @@ export function buildSourceBoard(
   };
 }
 
-// ── the Fixed area: the union of the mixer column (F1, rule F4) ─────────────────────────────────
+// ── the Fixed area: the mixer controls common to half the pages (F1) ───────────────────────────
 
-/** One common key's most frequent mixer cell, relative to its page's mixer origin. */
-interface FixedCell {
-  /** How many mixer pages place the key on this exact cell (ties keep the first page's entry). */
-  count: number;
+/** One mixer cell a page places a key on, relative to that page's mixer origin. */
+interface MixerCell {
   view: BeView;
   /** x relative to the page's `gx0M`, y in board rows, and the clamped size. */
   relX: number;
@@ -562,10 +565,19 @@ interface FixedCell {
   h: number;
 }
 
+/** How often one exact cell is placed, and where it was first seen (the count rule's tie-break). */
+interface CellSighting extends MixerCell {
+  count: number;
+  /** Page index in source order, and the entry's order on that page. */
+  page: number;
+  order: number;
+}
+
 /** One common key's item in the Fixed area, before packing. */
-interface FixedPick extends Omit<FixedCell, 'count'> {
+interface FixedPick extends MixerCell {
   key: string;
-  /** Placement order: the fullest page's own keys first (in its page order), then the remaining keys. */
+  /** The sighting's page, then its order: the earlier page's cell wins a collision, and it is the narrowing's
+   *  tie-break. */
   rank: number;
 }
 
@@ -586,10 +598,10 @@ const FIXED_SCAN_ROWS = 512;
 const fixedRight = (items: readonly BeControl[]): number => Math.max(0, ...items.map((it) => it.x + it.w));
 
 /**
- * Pack the picked cells into the fixed area. A pick keeps its own cell (relative to the fullest page's mixer
- * origin, minus `minX` / `minY`); a cell already taken by an EARLIER pick (the fullest page's keys win) moves to
- * the first free cell scanning down the columns, then right. `budget` is the width the picks may use (the block
- * meter's own columns are reserved before packing, F5).
+ * Pack the picked cells into the fixed area. A pick keeps its own cell (minus `minX` / `minY`, so the leftmost
+ * item has x 0 and the topmost y 0); a cell already taken by an EARLIER pick (an earlier page's cell wins) moves
+ * to the first free cell scanning down the columns, then right. `budget` is the width the picks may use (the
+ * block meter's own columns are reserved before packing, F5).
  */
 function packFixedPicks(picks: readonly FixedPick[], minX: number, minY: number, budget = FIXED_MAX_COLS): BeControl[] {
   if (!picks.length) return [];
@@ -622,98 +634,77 @@ function packFixedPicks(picks: readonly FixedPick[], minX: number, minY: number,
 }
 
 /**
- * The board's Fixed area is the UNION of the mixer column (F4). A bound key is COMMON when ANY page places it in
- * its mixer column (`rect.x >= gx0M`, F1's definition). The mixer list holds bound, placed controls only, so a
- * header-owned, cross-block / foreign key or an unbound placeholder never qualifies, and a live-hidden key is
- * excluded as before.
+ * The board's Fixed area holds the mixer controls that are COMMON to the pages (F1). The pages that count are
+ * those with at least one placed mixer control; a bound key is COMMON when at least half of them place it in
+ * their mixer (`rect.x >= gx0M`), i.e. `count >= ceil(mixerPages / 2)`. The mixer list holds bound, placed
+ * controls only, so a header-owned, cross-block / foreign key or an unbound placeholder never qualifies, and a
+ * live-hidden key is excluded as before.
  *
- * The LAYOUT comes from the FULLEST mixer page — the page whose column holds the most common keys (ties: the
- * first page in source order). Its keys keep their cells relative to that page's mixer origin, normalised so the
- * leftmost has x 0 and the topmost y 0. A common key absent from that page takes its most frequent relative cell
- * from the pages that have it when that cell is free; otherwise the first free cell scanning down, then right.
- * Collisions go to the fullest page.
+ * Each common key takes its MOST FREQUENT mixer cell, relative to its page's mixer origin (ties: the first page
+ * in source order, then the entry's order on it) — that cell's clamped rect is its size. The group is normalised
+ * so its leftmost item has x 0 and its topmost y 0. A cell already taken by an item whose page comes EARLIER
+ * moves to the first free cell scanning down, then right. A key that is not common stays on its page at its
+ * source cell (the mixer "changes a bit" from page to page).
  *
- * The area is the items' right edge (2..8 cells); a group wider than 8 keeps the widest-first subset that fits.
- * `budget` narrows that limit: the block meter's own columns are reserved before the mixer is packed (F5), and a
- * mixer key that no longer fits stays on its page (reported as `fixed-overflow`) — the meter itself never drops.
- * The Fixed area sits on the board, so a type / variant change still rebuilds it. A family-wide set shared by
- * every block of a family is the planned codec follow-up (it needs the template tables two repos down); this
- * board-local union is the interim rule.
+ * The area is the items' right edge (2..8 cells); a group wider than 8 keeps the widest-first subset that fits
+ * and leaves the rest on their pages. `budget` narrows that limit: the block meter's own columns are reserved
+ * before the mixer is packed (F5), and a mixer key that no longer fits stays on its page (reported as
+ * `fixed-overflow`) — the meter itself never drops. The Fixed area sits on the board, so a type / variant change
+ * still rebuilds it.
  */
-function planFixedArea(pages: readonly { name: string; built: PageBuild }[], hiddenKeys: ReadonlySet<string>, budget = FIXED_MAX_COLS): FixedPlan | null {
+function planFixedArea(
+  pages: readonly { name: string; built: PageBuild }[],
+  exclude: { hiddenKeys: ReadonlySet<string>; headerKeys: ReadonlySet<string> },
+  budget = FIXED_MAX_COLS,
+): FixedPlan | null {
+  const { hiddenKeys, headerKeys } = exclude;
   const mixerPages = pages.filter((p) => p.built.gx0M != null && p.built.mixer.length > 0);
   if (!mixerPages.length) return null;
+  const need = Math.ceil(mixerPages.length / 2);
 
-  // COMMON: the union of the mixer columns, in first-appearance order (page order, then the page's own order).
-  const commonSet = new Set<string>();
-  const common: string[] = [];
-  for (const page of mixerPages) {
-    for (const m of page.built.mixer) {
-      if (commonSet.has(m.key) || hiddenKeys.has(m.key)) continue;
-      commonSet.add(m.key);
-      common.push(m.key);
-    }
-  }
-  if (!common.length) return null;
-
-  // The FULLEST page: the most common keys in its mixer column (ties: the first page in source order).
-  let fullest = 0;
-  let fullestCount = -1;
-  mixerPages.forEach((page, index) => {
-    const held = page.built.mixer.filter((m) => commonSet.has(m.key)).length;
-    if (held > fullestCount) {
-      fullestCount = held;
-      fullest = index;
-    }
+  // Count each key over the mixer pages, and remember every exact cell it was placed on.
+  const counts = new Map<string, number>();
+  const cells = new Map<string, Map<string, CellSighting>>();
+  mixerPages.forEach((page, pageIndex) => {
+    const gx0M = page.built.gx0M!;
+    page.built.mixer.forEach((m, order) => {
+      // A header key is already in the header and is never a Fixed item.
+      if (hiddenKeys.has(m.key) || headerKeys.has(m.key)) return;
+      counts.set(m.key, (counts.get(m.key) ?? 0) + 1);
+      const relX = m.rect.x - gx0M;
+      const cell = `${relX},${m.rect.y},${m.rect.w},${m.rect.h}`;
+      let byKey = cells.get(m.key);
+      if (!byKey) cells.set(m.key, (byKey = new Map()));
+      const seen = byKey.get(cell);
+      if (seen) seen.count++;
+      else byKey.set(cell, { count: 1, page: pageIndex, order, view: m.view, relX, y: m.rect.y, w: m.rect.w, h: m.rect.h });
+    });
   });
-  const anchor = mixerPages[fullest]!;
-  const anchorOrigin = anchor.built.gx0M!;
 
   const dropped: string[] = [];
-  const anchorPicks: FixedPick[] = [];
-  const taken = new Set<string>();
-  anchor.built.mixer.forEach((m, order) => {
-    if (!commonSet.has(m.key) || taken.has(m.key)) return;
-    taken.add(m.key);
-    if (m.rect.w > budget) {
-      dropped.push(m.key); // wider than the fixed area can ever be
-      return;
+  const picks: FixedPick[] = [];
+  for (const [key, count] of counts) {
+    if (count < need) continue; // page-specific: it stays on its page
+    const byKey = cells.get(key);
+    if (!byKey) continue;
+    // The most frequent cell; ties go to the first page in source order (then to the entry's order on it).
+    let best: CellSighting | null = null;
+    for (const sighting of byKey.values()) {
+      if (!best || sighting.count > best.count) best = sighting;
+      else if (sighting.count === best.count && (sighting.page < best.page || (sighting.page === best.page && sighting.order < best.order))) best = sighting;
     }
-    anchorPicks.push({ key: m.key, view: m.view, relX: m.rect.x - anchorOrigin, y: m.rect.y, w: m.rect.w, h: m.rect.h, rank: order });
-  });
-
-  // The remaining common keys (absent from the fullest page): the most frequent cell over the pages that have it.
-  const remaining: FixedPick[] = [];
-  for (const key of common) {
-    if (taken.has(key)) continue;
-    const cells = new Map<string, FixedCell>();
-    mixerPages.forEach((page) => {
-      const gx0M = page.built.gx0M!;
-      for (const m of page.built.mixer) {
-        if (m.key !== key) continue;
-        const relX = m.rect.x - gx0M;
-        const cell = `${relX},${m.rect.y},${m.rect.w},${m.rect.h}`;
-        const seen = cells.get(cell);
-        if (seen) seen.count++;
-        else cells.set(cell, { count: 1, view: m.view, relX, y: m.rect.y, w: m.rect.w, h: m.rect.h });
-      }
-    });
-    let best: FixedCell | null = null;
-    for (const cell of cells.values()) if (!best || cell.count > best.count) best = cell; // insertion order keeps ties on the earlier page
     if (!best) continue;
     if (best.w > budget) {
       dropped.push(key); // wider than the fixed area can ever be
       continue;
     }
-    remaining.push({ key, view: best.view, relX: best.relX, y: best.y, w: best.w, h: best.h, rank: anchorPicks.length + remaining.length });
+    picks.push({ key, view: best.view, relX: best.relX, y: best.y, w: best.w, h: best.h, rank: best.page * 10000 + best.order });
   }
-
-  const picks = [...anchorPicks, ...remaining];
   if (!picks.length) return null;
-  // The fullest page's own keys define the area's origin; the remaining keys are mapped into the same frame.
-  // (When every one of its keys was too wide to hold, there is no anchor cell: the area starts at 0,0.)
-  const minX = anchorPicks.length ? Math.min(...anchorPicks.map((p) => p.relX)) : 0;
-  const minY = anchorPicks.length ? Math.min(...anchorPicks.map((p) => p.y)) : 0;
+  picks.sort((a, b) => a.rank - b.rank); // the earlier page's cell first: it wins a collision
+
+  const minX = Math.min(...picks.map((p) => p.relX));
+  const minY = Math.min(...picks.map((p) => p.y));
   let live = picks;
   let items = packFixedPicks(live, minX, minY, budget);
   if (fixedRight(items) > budget) {
@@ -772,7 +763,7 @@ function meterOnlyPlan(ctl: BeCtl, pages: readonly { built: PageBuild }[]): Fixe
   return { cols: Math.min(FIXED_MAX_COLS, Math.max(FIXED_MIN_COLS, item.w)), items: [item], keys: new Set([item.key]), dropped: [] };
 }
 
-/** Take the union's keys off every page, drop a mixer divider the emptied mixer no longer needs, and report the
+/** Take the common keys off every page, drop a mixer divider the emptied mixer no longer needs, and report the
  *  page's real width (the pages scale to `max(canvas.cols)`). */
 function applyFixedPlan(
   plan: FixedPlan,
@@ -783,12 +774,15 @@ function applyFixedPlan(
   diagnostics: SourceDiagnostic[],
 ): void {
   const removed = plan.keys;
+  /** The occurrences that really left a page (`page\u0000key`), so a kept page never reports one as fixed. */
+  const moved = new Set<string>();
   for (const { name, built } of pages) {
     if (!built.items.some((it) => 'key' in it && removed.has(it.key))) continue;
     const kept = built.items.filter((it) => !('key' in it) || !removed.has(it.key));
     // Never empty a page: a page that would lose its last bound control keeps its items (and so does the area
     // duplicate them; the legacy builder's own rule is the same). No fixture reaches this.
     if (built.items.some((it) => 'key' in it) && !kept.some((it) => 'key' in it)) continue;
+    for (const it of built.items) if ('key' in it && removed.has(it.key)) moved.add(`${name}\u0000${it.key}`);
     const mixerLeft = built.mixer.some((m) => !removed.has(m.key));
     built.items = mixerLeft ? kept : kept.filter((it) => !built.mixerDividerIds.includes(it.id));
     built.canvas = {
@@ -799,11 +793,11 @@ function applyFixedPlan(
     const info = infos.find((p) => p.name === name);
     if (info) info.canvas = built.canvas;
   }
-  // F4: the reason names the rule that moved the key — the union of the mixer column (F1 called the
-  // every-page intersection `mixer-common`).
+  // F1: the reason names the rule that moved the key — the mixer cell most of the pages share.
   for (let i = 0; i < occurrences.length; i++) {
     const o = occurrences[i]!;
-    if (o.cls === 'placed' && o.key && removed.has(o.key)) occurrences[i] = { ...o, cls: 'fixed', reason: 'mixer-union' };
+    if (o.cls !== 'placed' || !o.key || !moved.has(`${o.page}\u0000${o.key}`)) continue;
+    occurrences[i] = { ...o, cls: 'fixed', reason: 'mixer-common' };
   }
   for (const key of plan.dropped) diagnostics.push({ kind: 'fixed-overflow', key });
 }

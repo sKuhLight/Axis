@@ -2,10 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { bootBlockEditorMock } from './support/blockEditorMock';
 
 // WP10 Stage 5: the served source geometry (T8 gate: caps `layoutGeometry` + `?geometry=1` + `paramScope`)
-// builds the Block Editor's Default board — the device editor's own pages and cells, no More page, the UNION of
-// the mixer column in the Fixed area (F1, rule F4) with the block's level meter beside it (F5), unsupported
-// editor actions as disabled P5 placeholders, the P3 variant selector in the header and the P10 compact knob.
-// Fully mocked backend (support/blockEditorMock.ts, `sourceFixture`) — no device.
+// builds the Block Editor's Default board — the device editor's own pages and cells, no More page, the mixer
+// controls COMMON to half the pages in the Fixed area (F1) with the block's level meter beside them (F5),
+// unsupported editor actions as disabled P5 placeholders, the P3 variant selector in the header and the P10
+// compact knob. Fully mocked backend (support/blockEditorMock.ts, `sourceFixture`) — no device.
 
 const IDEAL = 'fm3/distort-amp-ideal-fw12';
 const EQ_ALTERNATE = 'fm3/distort-amp-eq-alternate-fw12';
@@ -67,8 +67,9 @@ test.describe('the served source layout builds the board', () => {
     await expect(page.locator('[data-be-tab="More"]')).toHaveCount(0);
     await expect(page.locator('[data-be-page="More"]')).toHaveCount(0);
 
-    // F1/F4: the UNION of the mixer column is in the Fixed area — Level and Balance (10/10 pages) and Input
-    // Select (9/10 pages; Speaker's slimmer mixer lacks it) — at 0,0 / 2,0 / 0,3 in a 4-cell area.
+    // F1: the mixer controls common to at least half of the mixer pages are in the Fixed area — Level and
+    // Balance (10/10 pages) and Input Select (9/10 of 10 >= ceil(10/2) = 5; Speaker's slimmer mixer lacks it) —
+    // at 0,0 / 2,0 / 0,3 in a 4-cell area.
     await expect(fixedArea(page)).toBeVisible();
     expect(await fixedCell(page, 'k1')).toEqual([0, 0, 2, 2]); // Level
     expect(await fixedCell(page, 'k2')).toEqual([2, 0, 2, 2]); // Balance
@@ -103,8 +104,8 @@ test.describe('the served source layout builds the board', () => {
     expect(await cell(page, 'Speaker', 'k52')).toEqual([14, 0, 2, 2]);
     expect(await cell(page, 'Speaker', 'k117')).toEqual([16, 0, 2, 2]);
 
-    // Preamp: the spacer leaves a hole at x 12..13 in row 0; Input Select moved into Fixed (the union takes its
-    // 9-of-10 mixer column too), so its old source cell 19,3 is empty and only the parameters remain.
+    // Preamp: the spacer leaves a hole at x 12..13 in row 0; Input Select moved into Fixed (9 of 10 mixer pages
+    // is above the half threshold of 5), so its old source cell 19,3 is empty and only the parameters remain.
     expect(await covers(page, 'Preamp', 12, 0)).toBe(false);
     expect(await covers(page, 'Preamp', 13, 0)).toBe(false);
     expect(await covers(page, 'Preamp', 19, 3)).toBe(false);

@@ -96,12 +96,13 @@ describe('FM3 AMP — pages', () => {
     expect(result.status).toBe('source');
   });
 
-  it('creates no More page, and lifts the union of the mixer column into the Fixed area', () => {
+  it('creates no More page, and puts the common mixer keys in the Fixed area', () => {
     expect(result.board.pageOrder.filter((n) => /^More\b/.test(n))).toEqual([]);
-    // The union of the ten mixer columns (F4): Level k1 is on 10/10 pages (rel 0,0), Balance k2 on 10/10
-    // (rel 2,0 on nine, rel 0,2 on Speaker), Input Select e21 on 9/10 (Speaker has no copy). The layout comes
-    // from the FULLEST page (nine pages hold all three; the first in source order is Authentic):
-    // Level 0,0 · Balance 2,0 · Input Select 0,3 (1094,232 at sy 70 → y round(210/70)=3).
+    // The ten mixer pages; a key is common when it is in the mixer on >= ceil(10/2) = 5 of them (F1). Level k1
+    // is on 10/10 (rel 0,0), Balance k2 on 10/10 (rel 2,0 on nine, rel 0,2 on Speaker), Input Select e21 on 9/10
+    // (Speaker has no copy). Each takes its most frequent cell, relative to its page's gx0M 19:
+    // Level 0,0 · Balance 2,0 · Input Select 0,3 (1094,232 with parameters y 22 and sy 70 → y round(210/70)=3).
+    // Nothing collides; the right edge is 4 cells.
     expect(result.board.fixed).toMatchObject({ cols: 4 });
     expect(result.board.fixed!.items.map((it) => ('key' in it ? [it.key, it.x, it.y, it.w, it.h] : null))).toEqual([
       ['k1', 0, 0, 2, 2],
@@ -152,9 +153,9 @@ describe('Preamp', () => {
     expect(hdiv('TONESTACK')).toMatchObject({ x: 12, y: 3, w: 6, h: 0 });
   });
 
-  it('moves the union of the mixer column to Fixed, leaving the whole mixer column off the page', () => {
-    // Level / Balance / Input Select are the union of the mixer column (see the FM3 AMP Fixed test): e21 is on
-    // 9 of 10 mixer pages, and F4 takes every key ANY page places in the mixer. All three leave the page.
+  it('moves the common mixer keys to Fixed, leaving the whole mixer column off the page', () => {
+    // Level / Balance / Input Select are common (see the FM3 AMP Fixed test): 10, 10 and 9 of the 10 mixer pages
+    // are all at or above the half threshold of 5. All three leave the page.
     expect(size(itemOf(result, 'Preamp', 'k1'))).toBeNull();
     expect(size(itemOf(result, 'Preamp', 'k2'))).toBeNull();
     expect(size(itemOf(result, 'Preamp', 'e21'))).toBeNull(); // no longer at 19,3
@@ -193,7 +194,7 @@ describe('Ideal', () => {
   });
 
   it('moves Input Select to Fixed and leaves the header cells empty', () => {
-    // k1 / k2 / e21 are the union of the mixer column (F4) and are in Fixed, not on the page.
+    // k1 / k2 / e21 are common on the ten mixer pages (10, 10 and 9 of them) and are in Fixed, not on the page.
     expect(at('k1')).toBeNull();
     expect(at('k2')).toBeNull();
     expect(at('e21')).toBeNull();
@@ -448,15 +449,16 @@ describe('FM9 and Axe-Fx III', () => {
   });
 });
 
-// ── F1/F4: the mixer column → the Fixed area ────────────────────────────────────────────────────
+// ── F1: the mixer controls common to half the pages → the Fixed area ───────────────────────────
 
-describe('the mixer column becomes the Fixed area (F1, union F4)', () => {
+describe('the common mixer keys become the Fixed area (F1)', () => {
   const data = load('fm3/distort-amp-ideal-fw12.json');
   const { result } = build(data);
 
-  it('holds the union of the mixer column: Level and Balance (10 of 10 pages) and Input Select (9 of 10)', () => {
-    // The union, not the every-page intersection: Level k1 rel 0,0 on 10/10 pages; Balance k2 on 10/10
-    // (rel 2,0 on nine, rel 0,2 on Speaker); Input Select e21 on 9/10 (Speaker has no e21 at all).
+  it('holds Level and Balance (10 of 10 pages) and Input Select (9 of 10): >= ceil(10/2) = 5', () => {
+    // Level k1 sits in the mixer of 10/10 pages; Balance k2 on 10/10 (rel 2,0 on nine, rel 0,2 on Speaker);
+    // Input Select e21 on 9/10 (Speaker has no e21 at all). The threshold over the ten mixer pages is
+    // ceil(10/2) = 5, so all three are COMMON and no AMP page may hold one any more.
     const fixedKeys = result.board.fixed!.items.flatMap((it) => ('key' in it ? [it.key] : []));
     expect(fixedKeys).toEqual(['k1', 'k2', 'e21']);
     for (const page of result.board.pageOrder) {
@@ -465,17 +467,16 @@ describe('the mixer column becomes the Fixed area (F1, union F4)', () => {
     }
     for (const o of result.occurrences.filter((o) => o.key === 'k1' || o.key === 'k2' || o.key === 'e21')) {
       expect(o.cls, `${o.page}/${o.oid}`).toBe('fixed');
-      expect(o.reason).toBe('mixer-union');
+      expect(o.reason).toBe('mixer-common');
     }
     expect(result.catalog.find((c) => c.key === 'k1')?.cls).toBe('fixed');
     expect(result.catalog.find((c) => c.key === 'e21')?.cls).toBe('fixed');
   });
 
-  it('lays a key absent from the fullest page at its most frequent cell, or the first free cell', () => {
-    // Alpha and Beta hold k5 / k6 in the mixer (2 common keys each); Gamma holds only k7 (1). The union is
-    // {k5, k6, k7}, the fullest page is Alpha (ties go to the first page), and k7 is absent from it. Gamma puts
-    // k7 at rel 0,0 (1014,50) — taken by k5 — so the fallback scans down the column: (0,0) and (0,1) are k5's
-    // two rows, (0,2) is free.
+  it('keeps a mixer key that fewer than half of the pages show on its own page', () => {
+    // Three mixer pages → the threshold is ceil(3/2) = 2. Alpha and Beta place k5 and k6 (2 of 3 → common); Gamma
+    // alone places k7 (1 of 3 → page-specific), so k7 STAYS on Gamma at its source cell. Its mixer origin is
+    // round((1014 − 305) / 42.5) = 17 and the knob is the first mixer column at 1014 px → x 17, y 0, 2×2.
     const knob = (label: string, x: number, paramId: number) => control(label, { x, y: 50, w: 83, h: 136 }, 'knob', { paramId, oid: `T:${label}` });
     const alpha = mixerPage('Alpha', [knob('E', 305, 9), knob('A', 1014, 5), knob('B', 1099, 6)]);
     const beta = mixerPage('Beta', [knob('E', 305, 9), knob('A', 1014, 5), knob('B', 1099, 6)]);
@@ -485,15 +486,17 @@ describe('the mixer column becomes the Fixed area (F1, union F4)', () => {
     expect(built.board.fixed!.items.map((it) => ('key' in it ? [it.key, it.x, it.y, it.w, it.h] : null))).toEqual([
       ['k5', 0, 0, 2, 2],
       ['k6', 2, 0, 2, 2],
-      ['k7', 0, 2, 2, 2],
     ]);
-    expect(itemOf(built, 'Gamma', 'k7')).toBeUndefined();
+    expect(itemOf(built, 'Gamma', 'k7')).toMatchObject({ x: 17, y: 0, w: 2, h: 2 });
+    expect(occ(built, 'T:C')).toMatchObject({ cls: 'placed' });
     expect(itemOf(built, 'Alpha', 'k5')).toBeUndefined();
+    // Gain on every page's parameters region is not a mixer key: it stays where it is.
+    expect(itemOf(built, 'Gamma', 'k8')).toMatchObject({ x: 0, y: 0 });
   });
 
-  it('takes a key placed in the mixer on only ONE page into Fixed and off that page', () => {
-    // Authentic + Speaker only: Input Select e21 is in the mixer on ONE page (Authentic) and on none of Speaker.
-    // F1's every-page rule left it on the page; the union takes it into Fixed and removes it from Authentic.
+  it('takes a key placed in the mixer on one of TWO pages into Fixed (the half threshold is one page)', () => {
+    // Authentic + Speaker: two mixer pages, so ceil(2/2) = 1 page is enough. Input Select e21 is in the mixer on
+    // Authentic alone and on none of Speaker, and is still common: it leaves Authentic for the Fixed area.
     const layout: DeviceLayout = { ...data.layout!, pages: data.layout!.pages.filter((p) => p.name === 'Authentic' || p.name === 'Speaker') };
     const catalog = catalogFor(data);
     const built = buildSourceBoard(layout, catalog, { blockState: data.blockState, paramScope: data.paramScope, visuals: parseBlockVisuals(data.visuals) });
@@ -504,7 +507,7 @@ describe('the mixer column becomes the Fixed area (F1, union F4)', () => {
     expect(itemOf(built, 'Speaker', 'e21')).toBeUndefined();
     const onBoard = new Set(built.board.pageOrder.flatMap((p) => pageItems(built, p)).flatMap((it) => ('key' in it ? [it.key] : [])));
     expect(onBoard.has('e21')).toBe(false);
-    expect(occ(built, 'DISTORT:amp-gte-8-00~gte8-00:0-authentic@939e2610/m.1.0')).toMatchObject({ cls: 'fixed', reason: 'mixer-union' });
+    expect(occ(built, 'DISTORT:amp-gte-8-00~gte8-00:0-authentic@939e2610/m.1.0')).toMatchObject({ cls: 'fixed', reason: 'mixer-common' });
   });
 });
 
@@ -522,45 +525,49 @@ describe('a page whose mixer empties (F1)', () => {
     expect(result.pages.find((p) => p.name === 'Graphic EQ')?.canvas.cols).toBe(20);
   });
 
-  it('takes Spread into Fixed (DELAY: 4 of 5 mixer pages) and lays the area out from the fullest page', () => {
+  it('takes Spread into Fixed (DELAY: 4 of 5 mixer pages) at its most frequent cell', () => {
     const data = load('fm3/delay-variant-fw12.json');
     const { result } = build(data);
-    // The union: Input Gain k23, Mix k0, Level k1, Balance k2 and Kill Dry e86 on 5/5 pages, Spread k14 on 4/5
-    // (Time/FB's slimmer mixer drops it). The first fullest page is More (all six): mixer x 1014, dx 85 → 42.5 px
-    // per cell, so k23 rel 0 · k0 rel 2 · k1 rel 4 (row 0), k2 rel 0 · k14 rel 2 (149,50 at sy 60 → y 2), and
-    // Kill Dry (1020,360) in the next free column row after the knobs → x 0, y 5.
-    expect(result.board.fixed?.items.map((it) => ('key' in it ? it.key : ''))).toEqual(['k23', 'k0', 'k1', 'k2', 'k14', 'e86']);
+    // Five mixer pages → the threshold is ceil(5/2) = 3. Input Gain k23, Mix k0, Level k1, Balance k2 and Kill Dry
+    // e86 sit in the mixer on 5/5 pages, Spread k14 on 4/5 (Time/FB's slimmer mixer drops it) — all six are
+    // common. Mixer x 1014, dx 85 → 42.5 px per cell: k23 rel 0 · k0 rel 2 · k1 rel 4 (row 0), k2 rel 0 · k14
+    // rel 2 (149,50 with parameters y 50 / sy 60 → y round(99/60) = 2), Kill Dry (1020,360) → rel 0, y round(310/60)
+    // = 5. Nothing collides; the right edge is 6 cells. The items are ordered by the page their cell came from,
+    // so Kill Dry (every page, Time/FB first) comes before Spread (first on More).
+    expect(result.board.fixed?.items.map((it) => ('key' in it ? it.key : ''))).toEqual(['k23', 'k0', 'k1', 'k2', 'e86', 'k14']);
     expect(result.board.fixed).toMatchObject({ cols: 6 });
     expect(result.board.fixed!.items.map((it) => ('key' in it ? [it.key, it.x, it.y, it.w, it.h] : null))).toEqual([
       ['k23', 0, 0, 2, 2],
       ['k0', 2, 0, 2, 2],
       ['k1', 4, 0, 2, 2],
       ['k2', 0, 2, 2, 2],
-      ['k14', 2, 2, 2, 2],
       ['e86', 0, 5, 2, 1],
+      ['k14', 2, 2, 2, 2],
     ]);
     for (const page of result.board.pageOrder) {
       expect(pageItems(result, page).filter((it) => it.id.includes('mixdiv')), page).toEqual([]);
     }
   });
 
-  it('drops the mixer divider on every page whose column the union empties (CAB)', () => {
+  it('lets the earlier page win a cell tie, moves the loser, and drops the emptied dividers (CAB)', () => {
     const data = load('fm3/cabinet-dynacab-fw12.json');
     const { result } = build(data);
-    // The union of the four CAB mixer columns: Level k28 and Balance k29 on 4/4 pages, Input Mode e42 on 2/4
-    // (the slimmer Cab / Align mixer has no room for it).
+    // Four mixer pages → the threshold is ceil(4/2) = 2. Level k28 and Balance k29 are on 4/4 pages, Input Mode e42
+    // on 2/4 (Preamp and Room/Air; the slimmer Cab / Align mixer has no room for it).
     expect(result.board.fixed?.items.map((it) => ('key' in it ? it.key : ''))).toEqual(['k28', 'k29', 'e42']);
-    // Every mixer column held only union keys, so every page's divider goes.
     for (const page of ['Cab', 'Preamp', 'Room/Air', 'Align']) {
       expect(pageItems(result, page).filter((it) => it.id.includes('mixdiv')), page).toEqual([]);
     }
-    // The layout is Preamp's (the fullest page: all three keys) — 1094,50 at 42.5/60 px per cell:
-    // Level rel 0,0 · Balance 1179 → rel 2,0 · Input Mode 1094,230 → rel 0,3 (round(180/60)). 4 cells wide.
-    expect(result.board.fixed).toMatchObject({ cols: 4 });
+    // Balance's most frequent cell is a TIE: (2,0) on Preamp and Room/Air (1094,50 at 42.5/60 px per cell) and
+    // (0,2) on Cab and Align (1179,185 → x 0, y round(135/60) = 2). The tie goes to the first page in source
+    // order — Cab — so k29 takes (0,2), under Level. Input Mode's cell is (0,3) (1094,230 → y 3), which k29 now
+    // occupies (rows 2 and 3), so the LOSER e42 moves to the first free cell scanning down the columns: (0,4).
+    // The right edge is 2 cells.
+    expect(result.board.fixed).toMatchObject({ cols: 2 });
     expect(result.board.fixed!.items.map((it) => ('key' in it ? [it.key, it.x, it.y, it.w, it.h] : null))).toEqual([
       ['k28', 0, 0, 2, 2],
-      ['k29', 2, 0, 2, 2],
-      ['e42', 0, 3, 2, 1],
+      ['k29', 0, 2, 2, 2],
+      ['e42', 0, 4, 2, 1],
     ]);
   });
 });
@@ -575,15 +582,15 @@ describe('the block meter is a Fixed item (F5)', () => {
   const fixedKeys = (r: SourceBoardResult) => r.board.fixed?.items.flatMap((it) => ('key' in it ? [it.key] : [])) ?? [];
 
   it('exists only while the block reports a monitor', () => {
-    // No monitor → no catalog `meter` → the area is the mixer union alone, 4 cells wide (unchanged).
+    // No monitor → no catalog `meter` → the area is the common mixer keys alone, 4 cells wide (unchanged).
     expect(fixedKeys(build(data).result)).toEqual(['k1', 'k2', 'e21']);
     expect(build(data).result.board.fixed).toMatchObject({ cols: 4 });
     expect(fixedKeys(result)).toEqual(['k1', 'k2', 'e21', 'meter']);
   });
 
   it('stands in a column of its own at the RIGHT of the Fixed items, as tall as their content', () => {
-    // The mixer union: Level 0,0 · Balance 2,0 · Input Select 0,3 — 4 cells wide and 4 rows of content (Input
-    // Select ends at y 3 + 1). The meter takes the column AFTER it: x = the area's 4-cell width, y 0,
+    // The common mixer keys: Level 0,0 · Balance 2,0 · Input Select 0,3 — 4 cells wide and 4 rows of content
+    // (Input Select ends at y 3 + 1). The meter takes the column AFTER it: x = the area's 4-cell width, y 0,
     // w = BE_SPEC.meter.w = 2, h = the content height 4 (above the meter's own minimum of 1); cols = 4 + 2 = 6.
     expect(BE_SPEC.meter).toMatchObject({ w: 2, minH: 1, h: 4 });
     expect(result.board.fixed).toMatchObject({ cols: 6 });
@@ -603,13 +610,13 @@ describe('the block meter is a Fixed item (F5)', () => {
     }
     expect(result.catalog.find((c) => c.key === 'meter')?.cls).toBe('fixed');
     expect(occ(result, 'block/meter')).toMatchObject({ cls: 'fixed', reason: 'block-meter', key: 'meter', page: FIXED_PAGE });
-    // It fits beside the mixer union: nothing had to be dropped for it.
+    // It fits beside the common mixer keys: nothing had to be dropped for it.
     expect(result.diagnostics.some((d) => d.kind === 'fixed-overflow')).toBe(false);
   });
 
   it('is listed in the report’s Fixed row', () => {
     expect(sourceReport(result, data.layout)).toContain(
-      '| Fixed area (union of the mixer column) | 6 cells · k1 0,0 2×2 · k2 2,0 2×2 · e21 0,3 2×1 · meter 4,0 2×4 |',
+      '| Fixed area (common mixer keys) | 6 cells · k1 0,0 2×2 · k2 2,0 2×2 · e21 0,3 2×1 · meter 4,0 2×4 |',
     );
   });
 
@@ -681,10 +688,10 @@ describe('sourceReport', () => {
     expect(md).toContain('| Firmware | 12.0 (running) |');
     expect(md).toContain('| Selectors | DISTORT_DRIVETYPE=0');
     expect(md).toContain('| oid | label | symbol/id | owner | rawWidget | placement | src rect | grid rect | residual | class/reason |');
-    // The mixer column leaves the page (levels, Mix, Input Select e21 — the union of every mixer column), so
-    // Ideal now uses the width of its own content: Master at 16..18.
+    // The three common mixer keys leave the page (Level, Balance, Input Select e21 — 10, 10 and 9 of the ten
+    // mixer pages), so Ideal now uses the width of its own content: Master at 16..18.
     expect(md).toContain('## Ideal — 18 × 6 cells (source)');
-    expect(md).toContain('| Fixed area (union of the mixer column) | 4 cells · k1 0,0 2×2 · k2 2,0 2×2 · e21 0,3 2×1 |');
+    expect(md).toContain('| Fixed area (common mixer keys) | 4 cells · k1 0,0 2×2 · k2 2,0 2×2 · e21 0,3 2×1 |');
     expect(md).toContain('**Counts:**');
     // one row per page in source order
     expect(md.indexOf('## Authentic')).toBeLessThan(md.indexOf('## Ideal'));

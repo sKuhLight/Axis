@@ -103,7 +103,7 @@ describe('source board sweep', () => {
       it('normalizes to itself (test 15)', () => {
         const norm = normalizeBoard(result.board, keys, { viewsByKey: views });
         expect(norm).toEqual(result.board);
-        // the fixed area is normalized in its own cell space: it comes back unchanged too (F4's union layout)
+        // the fixed area is normalized in its own cell space: it comes back unchanged too (F1's common keys)
         expect(norm.fixed).toEqual(result.board.fixed);
       });
 
@@ -210,8 +210,8 @@ describe('source board sweep', () => {
       const { result } = buildFixture(fixture);
       expect(count(result, 'overflow'), fixture).toBe(0);
       expect(result.status).toBe('source');
-      // F4: the union of the mixer column — Level and Balance (10/10 pages) and Input Select (9/10) — is in the
-      // Fixed area instead of on each page.
+      // F1: the mixer keys common to >= ceil(mixerPages / 2) pages — Level and Balance (10/10 pages) and Input
+      // Select (9/10) — are in the Fixed area instead of on each page.
       expect(result.board.fixed?.items.map((it) => ('key' in it ? it.key : '')), fixture).toEqual(['k1', 'k2', 'e21']);
     }
   });
@@ -234,18 +234,19 @@ describe('source board sweep', () => {
     }
   });
 
-  it('lifts the union of the mixer column into the Fixed area (F1 rule, F4 union)', () => {
-    // Per fixture, verified against the served mixer rects: every key ANY page places in its mixer column.
-    // Level / Balance stay on every fixture they did under F1; the page-specific mixer controls join them
-    // (AMP Input Select e21 9/10, FM9 e25 9/10, III e15 9/10, CAB Input Mode e42 2/4, DELAY Spread k14 4/5).
-    // A page without a mixer (PEQ, AM4) has no area.
+  it('puts the mixer keys common to half the pages in the Fixed area (F1)', () => {
+    // Per fixture, verified against the served mixer rects: a key is common when at least ceil(mixerPages / 2)
+    // of the pages that show a placed mixer control place it in the mixer. One-page blocks take their whole
+    // mixer (GEQ, Pitch); four-page blocks need 2 (CAB Input Mode e42 is on 2), five-page blocks need 3 (DELAY
+    // Spread k14 is on 4), ten-page blocks need 5 (AMP Input Select e21 is on 9). A page without a mixer (PEQ,
+    // AM4) has no area. Order = the page each winning cell came from.
     const expected: Record<string, string[] | undefined> = {
       'fm3/distort-amp-ideal-fw12.json': ['k1', 'k2', 'e21'],
       'fm3/distort-amp-eq-alternate-fw12.json': ['k1', 'k2', 'e21'],
       'fm3/geq.json': ['k12', 'k11'],
       'fm3/peq.json': undefined,
       'fm3/reverb.json': ['k18', 'k13', 'k14', 'k15', 'k35', 'e47', 'e52'],
-      'fm3/delay-variant-fw12.json': ['k23', 'k0', 'k1', 'k2', 'k14', 'e86'],
+      'fm3/delay-variant-fw12.json': ['k23', 'k0', 'k1', 'k2', 'e86', 'k14'],
       'fm3/pitch-whammy-fw12.json': ['k43', 'k38', 'k39', 'k40', 'k102', 'k57', 'e112'],
       'fm3/cabinet-legacy-fw12.json': ['k28', 'k29', 'e42'],
       'fm3/cabinet-dynacab-fw12.json': ['k28', 'k29', 'e42'],

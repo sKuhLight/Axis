@@ -1545,8 +1545,8 @@ describe('the legacy default is a previous seed while the source board is the de
 
   it('builds the source board by default and the legacy board without the gate', () => {
     expect(current.pageOrder).toHaveLength(10);
-    // F1/F4: the union of the mixer column (Level, Balance and the 9-of-10 Input Select) is in the source
-    // board's Fixed area too.
+    // F1: the common mixer keys (Level, Balance and the 9-of-10 Input Select) are in the source board's Fixed
+    // area too.
     expect(current.fixed?.items.map((it) => ('key' in it ? it.key : ''))).toEqual(['k1', 'k2', 'e21']);
     expect(legacy.fixed).toBeDefined();
     expect(previous()).toEqual(expect.arrayContaining([legacy]));
