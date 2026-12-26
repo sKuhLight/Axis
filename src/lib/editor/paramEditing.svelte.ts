@@ -26,6 +26,8 @@ export interface ParamEditingHost {
   clearLooperWave: () => void;
   /** Record a new device tempo (BPM) with its owner — state only, no device write. */
   applyTempo: (bpm: number) => void;
+  /** effectIds of the virtual effects (Setup, Controllers, …): in every preset, never on the grid. */
+  readonly virtualEffectIds: ReadonlySet<number>;
 }
 
 export class ParamEditingStore {
@@ -48,8 +50,13 @@ export class ParamEditingStore {
   };
 
   #mirrorMetronome = () => {
-    const cp = this.crossParams[METRONOME_DEVICE.switchEid];
-    if (!cp) return;
+    const eid = METRONOME_DEVICE.switchEid;
+    // GLOBAL can be loaded twice over: as the open page's cross params, and as a pinned control's copy.
+    if (this.#mirrorMetronomeInto(this.crossParams[eid])) this.crossParams = { ...this.crossParams };
+    if (this.#mirrorMetronomeInto(this.pinnedParams[eid])) this.pinnedParams = { ...this.pinnedParams };
+  };
+  #mirrorMetronomeInto = (cp: { named: NamedParam[]; enums: EnumParam[] } | undefined): boolean => {
+    if (!cp) return false;
     let changed = false;
     const sw = cp.enums.find((e) => e.paramName === 'GLOBAL_METRONOME');
     const on = metronome.running ? 1 : 0;
@@ -60,7 +67,7 @@ export class ParamEditingStore {
       if (lvl.min != null && lvl.max != null) lvl.norm = (metronome.level - lvl.min) / (lvl.max - lvl.min);
       changed = true;
     }
-    if (changed) this.crossParams = { ...this.crossParams };
+    return changed;
   };
 
   selKey = $state<string | null>(null);
@@ -314,9 +321,11 @@ export class ParamEditingStore {
     this.#hydratePinnedTimer = null;
     if (!this.#pinnedRefs.size || this.#host.slowLink || this.#host.status !== 'ready') return;
     const placed = new Set([...this.#host.layout.cells, ...this.#host.layout.shunts].map((c) => c.effectId));
+    // A virtual effect (Setup, Controllers, …) is in every preset without being on the grid.
+    const virtualIds = this.#host.virtualEffectIds;
     for (const eid of this.#pinnedRefs.keys()) {
       if (eid === this.selected?.effectId) continue;
-      if (!placed.has(eid) || this.pinnedParams[eid]) continue;
+      if ((!placed.has(eid) && !virtualIds.has(eid)) || this.pinnedParams[eid]) continue;
       try {
         const r = this.#host.legacyAm4 ? await forgefx.am4BlockParams(eid) : await forgefx.blockParams(eid);
         this.pinnedParams = {
@@ -341,7 +350,12 @@ export class ParamEditingStore {
     p.norm = v;
     this.pinnedParams = { ...this.pinnedParams };
     const cell = this.#cellFor(effectId);
-    if (this.#isPresetParam(p)) history.recordGesture({ kind: 'param', eid: effectId, paramId: p.id, continuous: true, from, to: v, block: cell?.display ?? p.name, param: p.name, min: p.min, max: p.max, unit: p.unit, log: p.log });
+    // Judge by the bound effect: a pinned Setup/Controllers control is a device setting, not preset content.
+    if (this.#isPresetParam({ effectId })) history.recordGesture({ kind: 'param', eid: effectId, paramId: p.id, continuous: true, from, to: v, block: cell?.display ?? p.name, param: p.name, min: p.min, max: p.max, unit: p.unit, log: p.log });
+    if (isMetronomeLevel(effectId, p.paramName))
+      metronome.applyLevel(p.min != null && p.max != null ? p.min + v * (p.max - p.min) : metronome.level);
+    if (isTempoKnob(effectId, p.paramName) && p.min != null && p.max != null)
+      this.#host.applyTempo(Math.round(paramValue({ norm: v, min: p.min, max: p.max, unit: p.unit, log: p.log })));
     const pinnedKey = `${effectId}:${p.id}`;
     clearTimeout(this.#sendTimers[pinnedKey]);
     this.#sendTimers[pinnedKey] = setTimeout(() => forgefx.setParam(effectId, p.id as number, v, true).catch(() => {}), 60);
@@ -352,7 +366,8 @@ export class ParamEditingStore {
     e.value = value;
     this.pinnedParams = { ...this.pinnedParams };
     const cell = this.#cellFor(effectId);
-    if (from !== value && this.#isPresetParam(e)) history.record({ kind: 'param', eid: effectId, paramId: e.id, continuous: false, from, to: value, block: cell?.display ?? e.name, param: e.name, fromLabel: e.options.find((o) => o.value === from)?.label, toLabel: e.options.find((o) => o.value === value)?.label });
+    if (from !== value && this.#isPresetParam({ effectId })) history.record({ kind: 'param', eid: effectId, paramId: e.id, continuous: false, from, to: value, block: cell?.display ?? e.name, param: e.name, fromLabel: e.options.find((o) => o.value === from)?.label, toLabel: e.options.find((o) => o.value === value)?.label });
+    if (isMetronomeSwitch(effectId, e.paramName)) metronome.applySwitch(value > 0);
     forgefx.setParam(effectId, e.id, value, false).catch(() => {});
   };
 
@@ -538,7 +553,8 @@ export class ParamEditingStore {
     const eid = METRONOME_DEVICE.tempoEid;
     const knob =
       (this.selected?.effectId === eid ? this.params.find((p) => isTempoKnob(eid, p.paramName)) : undefined) ??
-      this.crossParams[eid]?.named.find((p) => isTempoKnob(eid, p.paramName));
+      this.crossParams[eid]?.named.find((p) => isTempoKnob(eid, p.paramName)) ??
+      this.pinnedParams[eid]?.named.find((p) => isTempoKnob(eid, p.paramName));
     if (!knob || knob.id == null || knob.min == null || knob.max == null) return;
     if (Math.round(paramValue({ norm: knob.norm ?? 0, min: knob.min, max: knob.max, unit: knob.unit, log: knob.log })) === bpm) return;
     this.applyParamEcho(eid, knob.id, normFromValue(bpm, knob));
@@ -554,6 +570,12 @@ export class ParamEditingStore {
       if (cp) {
         const p = cp.named.find((x) => x.id === paramId);
         if (p && p.norm !== norm) { p.norm = norm; this.crossParams = { ...this.crossParams }; }
+      }
+      // …and any pinned copy of it, so a pinned control follows the same change.
+      const pp = this.pinnedParams[effectId];
+      if (pp) {
+        const p = pp.named.find((x) => x.id === paramId);
+        if (p && p.norm !== norm) { p.norm = norm; this.pinnedParams = { ...this.pinnedParams }; }
       }
     }
     const m = this.meters[effectId];

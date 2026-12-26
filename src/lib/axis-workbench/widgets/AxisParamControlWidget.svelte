@@ -53,10 +53,17 @@
   });
   const paramPreview = $derived(readNumber(widget.state?.previewValue));
   const paramNorm = $derived(paramNamed?.norm ?? (paramPreview != null ? Math.max(0, Math.min(1, paramPreview / 100)) : undefined));
-  // effectIds present in the current preset grid — undefined until a preset is loaded
-  // so we never falsely flag a bound block as "missing" during a cold boot.
+  // effectIds present in the current preset — undefined until a preset is loaded so we
+  // never falsely flag a bound block as "missing" during a cold boot. The virtual effects
+  // (Setup, Controllers, …) are in every preset without being grid cells, so a control
+  // pinned from those pages is never "missing".
   const paramPresetIds = $derived(
-    deviceSession.preset ? new Set([...gridEditing.layout.cells, ...gridEditing.layout.shunts].map((cell) => cell.effectId)) : undefined
+    deviceSession.preset
+      ? new Set([
+          ...[...gridEditing.layout.cells, ...gridEditing.layout.shunts].map((cell) => cell.effectId),
+          ...deviceSession.virtualEffectIds
+        ])
+      : undefined
   );
   // Explicit binding state: live (block open, read/write), readonly (block exists
   // but isn't open — click to open), missing (block not in this preset).

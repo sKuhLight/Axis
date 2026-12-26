@@ -64,7 +64,8 @@ function makeHost(): FakeHost {
     scheduleBlockStateReload: vi.fn(),
     showToast: vi.fn(),
     clearLooperWave: vi.fn(),
-    applyTempo: vi.fn()
+    applyTempo: vi.fn(),
+    virtualEffectIds: new Set([1, 2, 3, 199])
   };
 }
 let host: FakeHost;
@@ -407,6 +408,69 @@ describe('cross-block params', () => {
     store.onGridLoaded();
     await vi.waitFor(() => expect(store.crossParamFor(1, 'GLOBAL_METLEVEL1')).toBeTruthy());
     expect(globalReads).toBe(2);
+  });
+});
+
+describe('pinned controls from virtual effects (Setup, Controllers)', () => {
+  const globalParams = () => ({
+    named: [{ id: 119, name: 'Output 1', paramName: 'GLOBAL_METLEVEL1', value: 0, norm: 0.5, min: -40, max: 20 } as NamedParam],
+    enums: [{ id: 14878, name: 'Metronome', paramName: 'GLOBAL_METRONOME', value: 0, options: [{ value: 0, label: 'Off' }, { value: 1, label: 'On' }] } as EnumParam],
+    type: null,
+    slug: 'global',
+    layout: null
+  });
+
+  it('hydrates a pinned virtual effect even though it is not on the grid', async () => {
+    blockParams.mockImplementation(async (eid: unknown) => (eid === 1 ? globalParams() : emptyParams()));
+    const { store } = fresh();
+    vi.useFakeTimers();
+    store.registerPinnedBlock(1);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(blockParams).toHaveBeenCalledWith(1);
+    expect(store.pinnedView(1).named.map((p) => p.paramName)).toEqual(['GLOBAL_METLEVEL1']);
+  });
+
+  it('still skips a pinned block that is neither on the grid nor a virtual effect', async () => {
+    const { store } = fresh();
+    vi.useFakeTimers();
+    store.registerPinnedBlock(42);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(blockParams).not.toHaveBeenCalledWith(42);
+  });
+
+  it('writes a pinned Setup control to the device without entering the preset undo stack', async () => {
+    blockParams.mockImplementation(async (eid: unknown) => (eid === 1 ? globalParams() : emptyParams()));
+    const { store } = fresh();
+    vi.useFakeTimers();
+    store.registerPinnedBlock(1);
+    await vi.advanceTimersByTimeAsync(250);
+    const level = store.pinnedView(1).named[0];
+    store.setPinnedParam(1, level, 0.5);
+    await vi.advanceTimersByTimeAsync(60);
+    expect(setParamReq).toHaveBeenCalledWith(1, 119, 0.5, true);
+    expect(recordGesture).not.toHaveBeenCalled();
+    expect(metronome.level).toBe(-10);
+    store.setPinnedEnum(1, store.pinnedView(1).enums[0], 1);
+    expect(setParamReq).toHaveBeenCalledWith(1, 14878, 1, false);
+    expect(record).not.toHaveBeenCalled();
+    expect(metronome.running).toBe(true);
+  });
+
+  it('reports a pinned Tempo knob move to the tempo owner, and follows tempo changes made elsewhere', async () => {
+    blockParams.mockImplementation(async (eid: unknown) =>
+      eid === 2
+        ? { named: [{ id: 32, name: 'Tempo', paramName: 'CONTROLLERS_TEMPO', value: 120, norm: 0, min: 24, max: 250 } as NamedParam], enums: [], type: null, slug: 'controllers', layout: null }
+        : emptyParams()
+    );
+    const { store } = fresh();
+    vi.useFakeTimers();
+    store.registerPinnedBlock(2);
+    await vi.advanceTimersByTimeAsync(250);
+    const tempo = store.pinnedView(2).named[0];
+    store.setPinnedParam(2, tempo, 1);
+    expect(host.applyTempo).toHaveBeenCalledWith(250);
+    store.mirrorTempo(24);
+    expect(store.pinnedView(2).named[0].norm).toBe(0);
   });
 });
 

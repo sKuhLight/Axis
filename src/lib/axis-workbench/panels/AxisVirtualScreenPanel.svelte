@@ -6,6 +6,7 @@
   import { untrack } from 'svelte';
   import { deviceSession, editorNavigation, paramEditing } from '$lib/editor/editorClients.svelte';
   import VirtualScreen from '$lib/device/VirtualScreen.svelte';
+  import { fallbackVirtualEid } from '$lib/device/virtualEffects';
   import type { PanelInstance } from '../../workbench';
 
   let { panel }: { panel: PanelInstance } = $props();
@@ -14,12 +15,11 @@
   const fallbackName = $derived(typeof panel.title === 'string' && panel.title ? panel.title : slug);
 
   // Resolve the effect from live device caps; fall back to the known virtual-effect eids
-  // (global=1, controllers=2, mod=3) when caps haven't populated yet.
-  const FALLBACK_EID: Record<string, number> = { global: 1, controllers: 2, mod: 3 };
+  // (global=1, controllers=2, mod=3, fc=199) when caps haven't populated yet.
 
   function ensureOpen() {
     const cap = deviceSession.caps?.virtualEffects?.find((effect) => effect.slug === slug);
-    const eid = cap?.eid ?? FALLBACK_EID[slug] ?? 1;
+    const eid = cap?.eid ?? fallbackVirtualEid(slug) ?? 1;
     const name = cap?.name ?? fallbackName;
     if (paramEditing.virtual?.slug === slug) return;
     void editorNavigation.openVirtual(eid, slug, name);

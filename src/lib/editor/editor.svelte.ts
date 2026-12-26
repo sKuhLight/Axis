@@ -148,7 +148,8 @@ class EditorStore {
       scheduleBlockStateReload: () => e.#scheduleBlockStateReload(),
       showToast: (text, accent) => e.showToast(text, accent),
       clearLooperWave: () => { e.looperWave = null; },
-      applyTempo: (bpm) => e.#device.applyTempo(bpm)
+      applyTempo: (bpm) => e.#device.applyTempo(bpm),
+      get virtualEffectIds() { return e.#device.virtualEffectIds; }
     };
   };
   #param = paramEditing = new ParamEditingStore(this.#paramEditingHost());

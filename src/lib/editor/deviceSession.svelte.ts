@@ -14,6 +14,7 @@
 // the store arrives through the injected `DeviceSessionHost`.
 import { forgefx } from '$lib/api/forgefx';
 import { deviceDefs } from '$lib/device/deviceDefs.svelte';
+import { virtualEffectIds } from '$lib/device/virtualEffects';
 import { history } from './history.svelte';
 import { library } from '$lib/preset/library.svelte';
 import type { ConnInfo, ConnPick, DetectResult, DeviceCaps, DeviceInfo, ProfileKey } from '$lib/api/types';
@@ -62,6 +63,9 @@ export class DeviceSessionStore {
   /** True when the backend speaks the capabilities-driven unified API (v2): every device goes through
    *  the unified /preset/* + /scene routes and UI gating comes from `caps`, not the model id. */
   get isV2(): boolean { return this.apiVersion >= 2; }
+  /** effectIds of the virtual effects (Setup, Controllers, Modifier, FC) — present in every preset
+   *  though never on the grid. Advertised by caps, else the known fallback list. */
+  get virtualEffectIds(): ReadonlySet<number> { return virtualEffectIds(this.caps); }
   // ── capability gates (v2: caps-driven; v1 fallback: the legacy isAm4 branches) ──
   /** Device answers the live current-preset query — safe to poll (watchPreset / poll ticks). */
   get presetLiveQuery(): boolean { return this.isV2 ? !!this.caps?.presets?.liveQuery : !this.isAm4; }
