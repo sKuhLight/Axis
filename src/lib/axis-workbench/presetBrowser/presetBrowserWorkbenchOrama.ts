@@ -40,10 +40,25 @@ export async function buildPresetBrowserOramaIndex(docs: Iterable<AxisPbOramaDoc
   return db;
 }
 
+/** Words shorter than this, or containing a digit, are matched exactly (see presetBrowserOramaTolerance). */
+const AXIS_PB_FUZZY_MIN_LENGTH = 5;
+
+/**
+ * Typo tolerance for a whole query: 1 edit, unless ANY word is short (< 5 chars) or contains a digit,
+ * in which case 0. One edit is a third of a 3-character word, so "800" fuzzily matched "80s", "100",
+ * "810"…; model numbers and short words must match exactly. Orama applies one tolerance to the whole
+ * term, so a mixed query ("hendrx 800") loses typo tolerance on its long word too — a deliberate,
+ * simple trade-off over per-word searches.
+ */
+export function presetBrowserOramaTolerance(term: string): 0 | 1 {
+  const words = term.trim().split(/\s+/).filter(Boolean);
+  return words.some((w) => w.length < AXIS_PB_FUZZY_MIN_LENGTH || /\d/.test(w)) ? 0 : 1;
+}
+
 /**
  * Ranked free-text search: returns a Map of entry id → 0-based relevance rank (lowest = best match),
- * in Orama's own score order. `tolerance: 1` allows a single edit-distance mismatch, so a near-miss
- * spelling still resolves (the ranked analogue of the substring path's exactness).
+ * in Orama's own score order. Long words allow a single edit-distance mismatch so a near-miss spelling
+ * still resolves; short words and numbers match exactly (see presetBrowserOramaTolerance).
  *
  * An empty term returns an empty Map — callers treat "no term" as "not searching" rather than as
  * "no matches" (so an empty query never blanks the list).
@@ -59,7 +74,7 @@ export async function rankPresetBrowserOramaMatches(
   // `properties: ['text']` — search ONLY the haystack. Without it Orama searches every string field,
   // including `id` (`dev:<slot>`), so a slot number one typo away from the term ("dev:200" for "800")
   // matched — and, being a tiny field, outranked the real hits.
-  const result = await search(db, { term: q, tolerance: 1, limit, properties: ['text'] });
+  const result = await search(db, { term: q, tolerance: presetBrowserOramaTolerance(q), limit, properties: ['text'] });
   result.hits.forEach((hit, index) => rank.set(String(hit.document.id), index));
   return rank;
 }

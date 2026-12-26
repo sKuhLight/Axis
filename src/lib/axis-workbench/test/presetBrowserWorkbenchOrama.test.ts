@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildPresetBrowserOramaIndex,
   presetBrowserOramaDocs,
+  presetBrowserOramaTolerance,
   rankPresetBrowserOramaMatches
 } from '../presetBrowser/presetBrowserWorkbenchOrama';
 
@@ -47,6 +48,27 @@ describe('Preset Browser Orama search scope', () => {
     ]);
     const rank = await rankPresetBrowserOramaMatches(db, '800');
     expect([...rank.keys()]).toEqual(['dev:21']);
+  });
+});
+
+describe('Preset Browser Orama typo tolerance', () => {
+  it('allows one typo only when every word is long and digit-free', () => {
+    expect(presetBrowserOramaTolerance('hendrx')).toBe(1);
+    expect(presetBrowserOramaTolerance('hendrix plexi')).toBe(1); // "plexi" is 5 chars: still fuzzy-eligible
+    expect(presetBrowserOramaTolerance('800')).toBe(0);
+    expect(presetBrowserOramaTolerance('lead')).toBe(0);
+    expect(presetBrowserOramaTolerance('jcm800')).toBe(0);
+    expect(presetBrowserOramaTolerance('hendrx 800')).toBe(0);
+  });
+
+  it('a short number matches exactly: "800" no longer hits "80s" or "100"', async () => {
+    const db = await buildPresetBrowserOramaIndex([
+      { id: 'dev:21', text: 'brit 800 amp cab' },
+      { id: 'dev:266', text: '80s hrm metal amp' },
+      { id: 'dev:81', text: 'slo 100 rhythm soldano amp' },
+      { id: 'dev:7', text: 'clean 810 amp' }
+    ]);
+    expect([...(await rankPresetBrowserOramaMatches(db, '800')).keys()]).toEqual(['dev:21']);
   });
 });
 
