@@ -73,7 +73,7 @@
             onblur={commit}
             onkeydown={(e) => {
               if (e.key === 'Enter') { e.preventDefault(); commit(); }
-              else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+              else if (e.key === 'Escape') cancel(); // no preventDefault: the same press also closes the modal
             }}
           />
         {:else}

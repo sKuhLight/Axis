@@ -51,6 +51,9 @@ export type OverlayId =
  * after every chain overlay, so Escape dismisses a real dialog before them. Of these,
  * `deviceTools` remains non-dismissible by Escape; `axisHub` closes on Escape like a normal
  * dialog.
+ *
+ * The order is applied within two layers — see {@link SHELL_OVERLAYS}: every open dialog
+ * comes before every open in-shell overlay, whatever their numbers.
  */
 const ESCAPE_ORDER: Record<OverlayId, number> = {
   consentPrompt: -20,
@@ -74,11 +77,24 @@ const ESCAPE_ORDER: Record<OverlayId, number> = {
   axisHub: 220
 };
 
+/**
+ * Overlays that live inside the workbench shell — the Quick Build sidecar, the tap-to-connect
+ * mode and the block-editor panel — rather than in a `Dialog`. Every `Dialog` renders above the
+ * whole shell, so while any dialog is open these yield Escape, "top" and the focus trap to it,
+ * whatever their {@link ESCAPE_ORDER} slot. Without this, a dialog opened while a block was being
+ * edited (the metronome, tap tempo, the shortcut sheet…) was not "top": Escape closed the panel
+ * hidden behind it and its focus trap stayed off, leaving keys with the focused grid. Within each
+ * layer the historical order is unchanged.
+ */
+const SHELL_OVERLAYS = new Set<OverlayId>(['quickBuild', 'linkArm', 'blockEditor']);
+const SHELL_LAYER = 1000;
+const rank = (id: OverlayId): number => ESCAPE_ORDER[id] + (SHELL_OVERLAYS.has(id) ? SHELL_LAYER : 0);
+
 const ESCAPE_DISABLED = new Set<OverlayId>(['deviceTools', 'consentPrompt']);
 const ESCAPE_BLOCKING = new Set<OverlayId>(['consentPrompt']);
 
 const OVERLAY_IDS = Object.keys(ESCAPE_ORDER) as OverlayId[];
-const STACK_ORDER = [...OVERLAY_IDS].sort((a, b) => ESCAPE_ORDER[a] - ESCAPE_ORDER[b]);
+const STACK_ORDER = [...OVERLAY_IDS].sort((a, b) => rank(a) - rank(b));
 
 /**
  * An overlay whose open-state is not a registry-owned boolean. `isOpen`/`close` bridge to
@@ -166,7 +182,7 @@ class OverlayRegistry {
   /** True when this is the visually highest-priority open registry overlay. */
   isTop(id: OverlayId): boolean {
     if (!this.isOpen(id)) return false;
-    return !OVERLAY_IDS.some((other) => this.isOpen(other) && ESCAPE_ORDER[other] < ESCAPE_ORDER[id]);
+    return !OVERLAY_IDS.some((other) => this.isOpen(other) && rank(other) < rank(id));
   }
 
   /** CSS stack level matching Escape/focus priority (lower order renders above higher order). */
@@ -183,7 +199,7 @@ class OverlayRegistry {
     let top: OverlayId | null = null;
     for (const id of OVERLAY_IDS) {
       if (!this.isOpen(id) || (!this.#escDismissable(id) && !this.#escBlocking(id))) continue;
-      if (top === null || ESCAPE_ORDER[id] < ESCAPE_ORDER[top]) top = id;
+      if (top === null || rank(id) < rank(top)) top = id;
     }
     if (top === null) return false;
     if (!this.#escDismissable(top)) return true;

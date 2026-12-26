@@ -91,6 +91,39 @@ describe('escape() priority', () => {
     expect(overlays.escape()).toBe(false);
   });
 
+  it('a dialog opened over the block editor is top and takes Escape before the panel behind it', () => {
+    const editorPanel = toggleable(true);
+    const link = toggleable(true);
+    overlays.register('blockEditor', editorPanel.delegate);
+    overlays.register('linkArm', link.delegate);
+    overlays.open('quickBuild');
+    overlays.open('metronome');
+
+    expect(overlays.isTop('metronome')).toBe(true); // so its focus trap is on
+    expect(overlays.escape()).toBe(true);
+    expect(overlays.isOpen('metronome')).toBe(false);
+    expect(editorPanel.box.open).toBe(true);
+    expect(link.box.open).toBe(true);
+    expect(overlays.isOpen('quickBuild')).toBe(true);
+  });
+
+  it('dialogs drawn over the metronome (tuner, tap tempo) stay above it and close first', () => {
+    const tuner = toggleable(true);
+    const tap = toggleable(true);
+    overlays.register('tuner', tuner.delegate);
+    overlays.register('tapTempo', tap.delegate);
+    overlays.open('metronome');
+
+    expect(overlays.isTop('metronome')).toBe(false);
+    expect(overlays.zIndex('tapTempo')).toBeGreaterThan(overlays.zIndex('metronome'));
+    overlays.escape();
+    expect(tuner.box.open).toBe(false);
+    overlays.escape();
+    expect(tap.box.open).toBe(false);
+    expect(overlays.isOpen('metronome')).toBe(true);
+    expect(overlays.isTop('metronome')).toBe(true);
+  });
+
   it('historically non-dismissible overlays yield to chain overlays without later closing', () => {
     overlays.open('deviceTools');
     overlays.open('quickBuild'); // order 40, far above deviceTools' 200
@@ -103,11 +136,13 @@ describe('escape() priority', () => {
     expect(overlays.isOpen('deviceTools')).toBe(true);
   });
 
-  it('the chain order matches the historical +page.svelte sequence', () => {
-    const order: OverlayId[] = [
-      'tuner', 'history', 'cabPicker', 'palette', 'quickBuild',
-      'convert', 'presetPicker', 'presetSearch', 'linkArm', 'blockEditor'
-    ];
+  it('the chain order matches the historical +page.svelte sequence within each layer', () => {
+    // Historical chain: tuner → history → cabPicker → palette → quickBuild → convert →
+    // presetPicker → presetSearch → linkArm → blockEditor. The in-shell overlays (quickBuild,
+    // linkArm, blockEditor) render beneath every dialog, so they now close after all of them.
+    const dialogs: OverlayId[] = ['tuner', 'history', 'cabPicker', 'palette', 'convert', 'presetPicker', 'presetSearch'];
+    const shell: OverlayId[] = ['quickBuild', 'linkArm', 'blockEditor'];
+    const order = [...dialogs, ...shell];
     // Register every chain overlay as open via a delegate, then drain with escape().
     const boxes = new Map(order.map((id) => [id, toggleable(true)] as const));
     for (const [id, t] of boxes) overlays.register(id, t.delegate);
