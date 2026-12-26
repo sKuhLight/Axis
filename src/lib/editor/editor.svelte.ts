@@ -75,7 +75,8 @@ class EditorStore {
       showToast: (text, accent) => e.showToast(text, accent),
       histSwitch: (n) => e.#histSwitch(n),
       setLinkMs: (ms) => { e.#telemetry.linkMs = ms; },
-      reapplyPollingMode: () => e.#telemetry.reapplyPollingMode()
+      reapplyPollingMode: () => e.#telemetry.reapplyPollingMode(),
+      tempoChanged: (bpm) => e.#param.mirrorTempo(bpm)
     };
   };
   #device = deviceSession = new DeviceSessionStore(this.#deviceSessionHost());
@@ -146,7 +147,8 @@ class EditorStore {
       loadGrid: () => e.#grid.load(),
       scheduleBlockStateReload: () => e.#scheduleBlockStateReload(),
       showToast: (text, accent) => e.showToast(text, accent),
-      clearLooperWave: () => { e.looperWave = null; }
+      clearLooperWave: () => { e.looperWave = null; },
+      applyTempo: (bpm) => e.#device.applyTempo(bpm)
     };
   };
   #param = paramEditing = new ParamEditingStore(this.#paramEditingHost());

@@ -63,7 +63,8 @@ function makeHost(): FakeHost {
     loadGrid: vi.fn(async () => {}),
     scheduleBlockStateReload: vi.fn(),
     showToast: vi.fn(),
-    clearLooperWave: vi.fn()
+    clearLooperWave: vi.fn(),
+    applyTempo: vi.fn()
   };
 }
 let host: FakeHost;
@@ -143,6 +144,37 @@ describe('parameter writes', () => {
     expect(setParamReq).toHaveBeenCalledTimes(1);
     expect(setParamReq).toHaveBeenCalledWith(7, 3, 0.7, true);
     expect(recordGesture).toHaveBeenLastCalledWith(expect.objectContaining({ from: 0.4, to: 0.7 }));
+  });
+
+  it('reports a Controllers Tempo knob move as the new device tempo', () => {
+    const { store } = fresh();
+    const tempo = { id: 32, effectId: 2, name: 'Tempo', paramName: 'CONTROLLERS_TEMPO', norm: 0.2, min: 24, max: 250 } as NamedParam;
+    store.setParam(tempo, 0.5);
+    expect(host.applyTempo).toHaveBeenCalledWith(137); // 24 + 0.5 × 226
+
+    const gain = { id: 32, name: 'Gain', paramName: 'AMP_GAIN', norm: 0.2, min: 0, max: 10 } as NamedParam;
+    store.setParam(gain, 0.5); // same pid on another block: not the tempo
+    expect(host.applyTempo).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves a loaded Controllers Tempo knob when the tempo changes elsewhere', () => {
+    const { store } = fresh();
+    const tempo = { id: 32, effectId: 2, name: 'Tempo', paramName: 'CONTROLLERS_TEMPO', value: 120, norm: 0.5, min: 24, max: 250 } as NamedParam;
+    store.crossParams = { 2: { named: [tempo], enums: [] } } as unknown as typeof store.crossParams;
+
+    store.mirrorTempo(137); // 24 + 0.5 × 226 = 137: already showing it, left alone
+    expect((store.crossParamFor(2, 'CONTROLLERS_TEMPO') as NamedParam).norm).toBe(0.5);
+
+    store.mirrorTempo(250);
+    expect((store.crossParamFor(2, 'CONTROLLERS_TEMPO') as NamedParam).norm).toBe(1);
+  });
+
+  it('moves the Tempo knob of an open Controllers block', () => {
+    const { store, c } = fresh();
+    c.effectId = 2;
+    store.params = [{ id: 32, name: 'Tempo', paramName: 'CONTROLLERS_TEMPO', value: 120, norm: 0, min: 24, max: 250 } as NamedParam];
+    store.mirrorTempo(137);
+    expect(store.params[0].norm).toBeCloseTo(0.5, 6);
   });
 
   it('preserves the existing optimistic value when a continuous write fails', async () => {

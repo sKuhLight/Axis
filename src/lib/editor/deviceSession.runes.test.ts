@@ -66,7 +66,8 @@ function fakeHost(): DeviceSessionHost {
     showToast: vi.fn(),
     histSwitch: vi.fn(),
     setLinkMs: vi.fn(),
-    reapplyPollingMode: vi.fn()
+    reapplyPollingMode: vi.fn(),
+    tempoChanged: vi.fn()
   };
 }
 const fresh = () => {
@@ -513,6 +514,19 @@ describe('tempo', () => {
     v2(d);
     await d.syncTempo();
     expect(d.bpm).toBe(132);
+  });
+
+  it('announces every tempo change through the host, once per new value', async () => {
+    const { d, host } = fresh();
+    v2(d);
+    d.applyTempo(140); // device push / metronome
+    await d.setBpm(141); // top-bar widget
+    await d.tapTempo(); // → GET /tempo (132)
+    d.applyTempo(132); // unchanged: no announcement
+    expect(host.tempoChanged).toHaveBeenNthCalledWith(1, 140);
+    expect(host.tempoChanged).toHaveBeenNthCalledWith(2, 141);
+    expect(host.tempoChanged).toHaveBeenNthCalledWith(3, 132);
+    expect(host.tempoChanged).toHaveBeenCalledTimes(3);
   });
 
   it('syncTempo ignores a failed read and loses to a tempo set while it was in flight', async () => {

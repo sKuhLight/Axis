@@ -30,6 +30,9 @@ export const isMetronomeSwitch = (eid: number | null | undefined, paramName: str
 /** True for the GLOBAL metronome level (Output 1 on the Controllers Tempo/Pitch page). */
 export const isMetronomeLevel = (eid: number | null | undefined, paramName: string | null | undefined): boolean =>
   eid === METRONOME_DEVICE.levelEid && paramName === 'GLOBAL_METLEVEL1';
+/** True for the Controllers Tempo knob — the device's one tempo, also read/written by `/tempo`. */
+export const isTempoKnob = (eid: number | null | undefined, paramName: string | null | undefined): boolean =>
+  eid === METRONOME_DEVICE.tempoEid && paramName === 'CONTROLLERS_TEMPO';
 const levelNorm = (db: number) =>
   clamp01((db - METRONOME_DEVICE.levelMin) / (METRONOME_DEVICE.levelMax - METRONOME_DEVICE.levelMin));
 const tempoNorm = (bpm: number) =>

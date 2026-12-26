@@ -41,6 +41,9 @@ export interface DeviceSessionHost {
   setLinkMs: (ms: number | null) => void;
   /** Re-assert the saved device-telemetry polling mode after a (re)connect. Telemetry-owned. */
   reapplyPollingMode: () => void;
+  /** The device tempo changed (from any surface, or pushed by the device). The Controllers page
+   *  Tempo knob, owned by the param-editing slice, mirrors it. */
+  tempoChanged: (bpm: number) => void;
 }
 
 export class DeviceSessionStore {
@@ -195,7 +198,7 @@ export class DeviceSessionStore {
   /** Tempo pushed by the device, or written to it by another surface (the metronome). */
   applyTempo = (bpm: number) => {
     this.#tempoChanges++;
-    this.bpm = bpm;
+    this.#adoptTempo(bpm);
   };
   /** Scene switched device-side: badge immediately, then lightweight reflect (no full preset dump). */
   applyScene = (index: number) => {
@@ -210,7 +213,7 @@ export class DeviceSessionStore {
     if (!this.isV2 && this.isAm4) return; // legacy: gen-3 scene/tempo frames; the AM4 ignores them → 5s timeouts that clog the queue
     try {
       if (this.sceneCount > 0) { const si = (await forgefx.getScene()).index; if (si >= 0) this.scene = si + 1; } // ignore a failed read (-1)
-      if (this.hasTempo) this.bpm = (await forgefx.getTempo()).bpm;
+      if (this.hasTempo) this.#adoptTempo((await forgefx.getTempo()).bpm);
     } catch {
       /* */
     }
@@ -251,6 +254,13 @@ export class DeviceSessionStore {
       this.#host.showToast('Scene rename failed', '#d6543f');
     }
   };
+  /** Every tempo change lands here, so the other surfaces showing the tempo (the Controllers page
+   *  Tempo knob) hear about it through the host. */
+  #adoptTempo(bpm: number) {
+    if (bpm === this.bpm) return;
+    this.bpm = bpm;
+    if (bpm > 0) this.#host.tempoChanged(bpm);
+  }
   /** Re-read just the tempo, for a surface that shows it on open (the metronome modal). Gated like
    *  the load-time read. A tempo set or pushed while the read is in flight wins over its result. */
   syncTempo = async () => {
@@ -258,7 +268,7 @@ export class DeviceSessionStore {
     const before = this.#tempoChanges;
     try {
       const { bpm } = await forgefx.getTempo();
-      if (bpm > 0 && this.#tempoChanges === before) this.bpm = bpm; // 0 = failed read
+      if (bpm > 0 && this.#tempoChanges === before) this.#adoptTempo(bpm); // 0 = failed read
     } catch {
       /* leave the current tempo */
     }
@@ -267,13 +277,13 @@ export class DeviceSessionStore {
     const n = Math.round(bpm);
     if (!Number.isFinite(n) || n < 20 || n > 250) return;
     this.#tempoChanges++;
-    this.bpm = n; // optimistic
+    this.#adoptTempo(n); // optimistic
     await forgefx.setTempo(n).catch(() => {});
   };
   tapTempo = async () => {
     await forgefx.tapTempo().catch(() => {});
     try {
-      this.bpm = (await forgefx.getTempo()).bpm; // tap shifts tempo; pull the new value
+      this.#adoptTempo((await forgefx.getTempo()).bpm); // tap shifts tempo; pull the new value
     } catch {
       /* */
     }

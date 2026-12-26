@@ -4,11 +4,11 @@ import { forgefx, ForgeError } from '$lib/api/forgefx';
 import type { Cell, Layout } from '$lib/device/grid';
 import { monitorsByFamily } from '$lib/device/deviceMonitors';
 import { geqBandsFromLayout } from '$lib/graphs/eq';
-import { paramValue } from '$lib/ui/format';
+import { normFromValue, paramValue } from '$lib/ui/format';
 import type { DecodedBlockFile, DeviceLayout, EnumParam, MeterVal, NamedParam, ResolvedTab, TabDef } from '$lib/api/types';
 import { history } from './history.svelte';
 import { loadLayouts, loadSwipe, newTabId, resolveTabs, saveLayouts, saveSwipe, type SwipeCtrl } from './layouts';
-import { isMetronomeLevel, isMetronomeSwitch, metronome, METRONOME_DEVICE } from './metronome.svelte';
+import { isMetronomeLevel, isMetronomeSwitch, isTempoKnob, metronome, METRONOME_DEVICE } from './metronome.svelte';
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
@@ -24,6 +24,8 @@ export interface ParamEditingHost {
   scheduleBlockStateReload: () => void;
   showToast: (text: string, accent?: string) => void;
   clearLooperWave: () => void;
+  /** Record a new device tempo (BPM) with its owner — state only, no device write. */
+  applyTempo: (bpm: number) => void;
 }
 
 export class ParamEditingStore {
@@ -447,6 +449,10 @@ export class ParamEditingStore {
     const pid = p.id as number;
     if (isMetronomeLevel(eid, p.paramName))
       metronome.applyLevel(p.min != null && p.max != null ? p.min + v * (p.max - p.min) : metronome.level);
+    // The Tempo knob IS the device tempo: tell its owner, so the top-bar Tempo widget and the
+    // metronome follow a change made here (a param write raises no `tempo` event).
+    if (isTempoKnob(eid, p.paramName) && p.min != null && p.max != null)
+      this.#host.applyTempo(Math.round(paramValue({ norm: v, min: p.min, max: p.max, unit: p.unit, log: p.log })));
     const key = `${eid}:${pid}`;
     clearTimeout(this.#sendTimers[key]);
     this.#sendTimers[key] = setTimeout(() => (this.#host.legacyAm4 ? forgefx.am4SetParamNorm(eid, pid, v) : forgefx.setParam(eid, pid, v, true)).catch(() => {}), 60);
@@ -523,6 +529,19 @@ export class ParamEditingStore {
     for (const w of writes) await forgefx.setParam(c.effectId, w.paramId, w.value, false).catch(() => {});
     history.checkpoint(`${c.display} cab changed`, false);
     await this.reloadParams();
+  };
+
+  /** The device tempo changed on another surface (top-bar widget, metronome, tap tempo, a device
+   *  push): move the Controllers Tempo knob to match wherever it is loaded. A knob already showing
+   *  that BPM is left alone, so the echo of a drag on the knob itself never nudges it. */
+  mirrorTempo = (bpm: number) => {
+    const eid = METRONOME_DEVICE.tempoEid;
+    const knob =
+      (this.selected?.effectId === eid ? this.params.find((p) => isTempoKnob(eid, p.paramName)) : undefined) ??
+      this.crossParams[eid]?.named.find((p) => isTempoKnob(eid, p.paramName));
+    if (!knob || knob.id == null || knob.min == null || knob.max == null) return;
+    if (Math.round(paramValue({ norm: knob.norm ?? 0, min: knob.min, max: knob.max, unit: knob.unit, log: knob.log })) === bpm) return;
+    this.applyParamEcho(eid, knob.id, normFromValue(bpm, knob));
   };
 
   applyParamEcho = (effectId: number, paramId: number, norm: number) => {
