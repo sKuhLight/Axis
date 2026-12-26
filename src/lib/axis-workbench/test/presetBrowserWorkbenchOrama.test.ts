@@ -72,6 +72,19 @@ describe('Preset Browser Orama typo tolerance', () => {
   });
 });
 
+describe('Preset Browser Orama multi-word search', () => {
+  it('requires every word to match (AND), like the substring fallback', async () => {
+    const db = await buildPresetBrowserOramaIndex([
+      { id: 'dev:5', name: 'marshall clean', text: 'marshall clean brit 800 amp' },
+      { id: 'dev:21', name: 'brit 800', text: 'brit 800 amp cab' },
+      { id: 'dev:9', name: 'hendrix tones', text: 'hendrix tones plexi amp' }
+    ]);
+    expect([...(await rankPresetBrowserOramaMatches(db, 'marshall 800')).keys()]).toEqual(['dev:5']);
+    expect((await rankPresetBrowserOramaMatches(db, 'marshall plexi')).size).toBe(0);
+    expect([...(await rankPresetBrowserOramaMatches(db, 'hendrx plexi')).keys()]).toEqual(['dev:9']);
+  });
+});
+
 describe('Preset Browser Orama name ranking', () => {
   // Many blocks/models make a long haystack, which BM25 scores low; the boosted name field must win.
   const manyBlocks = ' amp 1 cab 1 drive 1 reverb 1 delay 1 chorus 1 comp 1 wah 1 enhancer 1 peq 1 volume 1 filter 1 tremolo 1';

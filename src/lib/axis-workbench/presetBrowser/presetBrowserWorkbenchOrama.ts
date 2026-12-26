@@ -64,7 +64,7 @@ export function presetBrowserOramaTolerance(term: string): 0 | 1 {
 
 /**
  * Ranked free-text search: returns a Map of entry id → 0-based relevance rank (lowest = best match),
- * in Orama's own score order. Long words allow a single edit-distance mismatch so a near-miss spelling
+ * in Orama's own score order. Multi-word terms are ANDed (every word must match). Long words allow a single edit-distance mismatch so a near-miss spelling
  * still resolves; short words and numbers match exactly (see presetBrowserOramaTolerance).
  *
  * An empty term returns an empty Map — callers treat "no term" as "not searching" rather than as
@@ -87,7 +87,11 @@ export async function rankPresetBrowserOramaMatches(
     tolerance: presetBrowserOramaTolerance(q),
     limit,
     properties: ['name', 'text'],
-    boost: { name: AXIS_PB_NAME_BOOST }
+    boost: { name: AXIS_PB_NAME_BOOST },
+    // Every word must match (AND), like the substring fallback and list search generally: an extra word
+    // narrows the results. Orama's default returns docs matching ANY word, so "marshall 800" listed
+    // every 800 preset, and results changed once the index finished building.
+    threshold: 0
   });
   result.hits.forEach((hit, index) => rank.set(String(hit.document.id), index));
   return rank;
