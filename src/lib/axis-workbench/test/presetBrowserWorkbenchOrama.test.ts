@@ -37,6 +37,19 @@ describe('Preset Browser Orama search', () => {
   });
 });
 
+describe('Preset Browser Orama search scope', () => {
+  it('never matches on the entry id: slot numbers near the term are not hits', async () => {
+    const db = await buildPresetBrowserOramaIndex([
+      { id: 'dev:21', text: 'brit 800 amp cab' },
+      { id: 'dev:80', text: 'clean amp' },
+      { id: 'dev:200', text: 'deluxe vibrato amp' },
+      { id: 'dev:800', text: 'ambient pad' }
+    ]);
+    const rank = await rankPresetBrowserOramaMatches(db, '800');
+    expect([...rank.keys()]).toEqual(['dev:21']);
+  });
+});
+
 describe('presetBrowserOramaDocs (index rebuild key)', () => {
   const prepared = (names: Record<string, string>) =>
     new Map(Object.entries(names).map(([id, hay]) => [id, { hay }] as [string, { hay: string }]));

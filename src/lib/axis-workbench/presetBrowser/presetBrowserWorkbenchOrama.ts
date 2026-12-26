@@ -56,7 +56,10 @@ export async function rankPresetBrowserOramaMatches(
   const q = term.trim();
   const rank = new Map<string, number>();
   if (!q) return rank;
-  const result = await search(db, { term: q, tolerance: 1, limit });
+  // `properties: ['text']` — search ONLY the haystack. Without it Orama searches every string field,
+  // including `id` (`dev:<slot>`), so a slot number one typo away from the term ("dev:200" for "800")
+  // matched — and, being a tiny field, outranked the real hits.
+  const result = await search(db, { term: q, tolerance: 1, limit, properties: ['text'] });
   result.hits.forEach((hit, index) => rank.set(String(hit.document.id), index));
   return rank;
 }
