@@ -11,10 +11,17 @@ import { create, insertMultiple, search } from '@orama/orama';
 
 export interface AxisPbOramaDoc {
   id: string;
+  /** The preset name on its own, so a name hit can be weighted above a hit in the haystack. */
+  name: string;
   text: string;
 }
 
-type AxisPbOramaSchema = { id: 'string'; text: 'string' };
+type AxisPbOramaSchema = { id: 'string'; name: 'string'; text: 'string' };
+
+/** How much a hit in the preset NAME outweighs one in the haystack (tags, models, blocks). Without it
+ *  "800" ranked "Brit 800" below presets that only use an 800-ish amp model: BM25 favours short docs,
+ *  and a preset with many blocks has a long haystack. */
+const AXIS_PB_NAME_BOOST = 3;
 
 export type AxisPbOramaDb = Awaited<ReturnType<typeof create<AxisPbOramaSchema>>>;
 
@@ -24,18 +31,18 @@ export type AxisPbOramaDb = Awaited<ReturnType<typeof create<AxisPbOramaSchema>>
  * rescans and name refreshes replace entries in place at the same count, and keying on size left
  * the index searching stale names forever (a preset renamed to "Brit 800" never matched "800").
  */
-export function presetBrowserOramaDocs(entries: Iterable<[string, { hay: string }]>): {
+export function presetBrowserOramaDocs(entries: Iterable<[string, { hay: string; match: { name: string } }]>): {
   docs: AxisPbOramaDoc[];
   signature: string;
 } {
-  const docs = [...entries].map(([id, entry]) => ({ id, text: entry.hay }));
+  const docs = [...entries].map(([id, entry]) => ({ id, name: entry.match.name.toLowerCase(), text: entry.hay }));
   return { docs, signature: JSON.stringify(docs) };
 }
 
 /** Build a fresh Orama index over the given docs. Batched insert (100/run) so a large library yields
  *  to the main thread instead of hitching it — the monolith's build does the same. */
 export async function buildPresetBrowserOramaIndex(docs: Iterable<AxisPbOramaDoc>): Promise<AxisPbOramaDb> {
-  const db = await create({ schema: { id: 'string', text: 'string' } });
+  const db = await create({ schema: { id: 'string', name: 'string', text: 'string' } });
   await insertMultiple(db, [...docs], 100);
   return db;
 }
@@ -71,10 +78,17 @@ export async function rankPresetBrowserOramaMatches(
   const q = term.trim();
   const rank = new Map<string, number>();
   if (!q) return rank;
-  // `properties: ['text']` — search ONLY the haystack. Without it Orama searches every string field,
-  // including `id` (`dev:<slot>`), so a slot number one typo away from the term ("dev:200" for "800")
-  // matched — and, being a tiny field, outranked the real hits.
-  const result = await search(db, { term: q, tolerance: presetBrowserOramaTolerance(q), limit, properties: ['text'] });
+  // `properties` — search the name + haystack, NEVER `id` (`dev:<slot>`): Orama otherwise searches every
+  // string field, so a slot number one typo away from the term ("dev:200" for "800") matched and, being a
+  // tiny field, outranked the real hits. The name is also inside the haystack; its own boosted field is
+  // what ranks a name hit above a model/block hit.
+  const result = await search(db, {
+    term: q,
+    tolerance: presetBrowserOramaTolerance(q),
+    limit,
+    properties: ['name', 'text'],
+    boost: { name: AXIS_PB_NAME_BOOST }
+  });
   result.hits.forEach((hit, index) => rank.set(String(hit.document.id), index));
   return rank;
 }
