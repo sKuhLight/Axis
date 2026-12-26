@@ -1,5 +1,6 @@
 import {
   buildPresetBrowserOramaIndex,
+  presetBrowserOramaDocs,
   rankPresetBrowserOramaMatches,
   type AxisPbOramaDb
 } from './presetBrowserWorkbenchOrama';
@@ -21,24 +22,25 @@ export function createPresetBrowserOramaIndex(
 ) {
   let db = $state.raw<AxisPbOramaDb | null>(null);
   let rank = $state.raw<Map<string, number> | null>(null);
-  let indexedCount = -1;
+  let indexedSignature: string | null = null;
 
-  // Rebuild only when the library SIZE changes (add/remove, e.g. a scan or import) — matching the
-  // monolith. Content-only edits (a rename) refresh on the next rebuild rather than per keystroke.
+  // Rebuild whenever the indexed CONTENT changes (ids + haystacks), not just the library size: renames,
+  // rescans and name refreshes replace entries in place at the same count, and a size-only check left
+  // the index searching stale names. `prepared()` is itself rebuilt only on library/tag/name changes,
+  // never per keystroke, and an unchanged signature (e.g. a recency-only update) skips the rebuild.
   $effect(() => {
-    const count = prepared().size;
-    if (count === indexedCount) return;
+    if (presetBrowserOramaDocs(prepared()).signature === indexedSignature) return;
     let alive = true;
     const build = async () => {
       // Read the haystacks at build time (idle), not schedule time, so a change that landed while the
       // callback was queued is still reflected.
-      const docs = [...prepared()].map(([id, entry]) => ({ id, text: entry.hay }));
+      const { docs, signature } = presetBrowserOramaDocs(prepared());
       if (!docs.length) {
-        if (alive) { db = null; indexedCount = count; }
+        if (alive) { db = null; indexedSignature = signature; }
         return;
       }
       const next = await buildPresetBrowserOramaIndex(docs);
-      if (alive) { db = next; indexedCount = count; }
+      if (alive) { db = next; indexedSignature = signature; }
     };
     const ric = (globalThis as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
     const cic = (globalThis as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;

@@ -18,6 +18,20 @@ type AxisPbOramaSchema = { id: 'string'; text: 'string' };
 
 export type AxisPbOramaDb = Awaited<ReturnType<typeof create<AxisPbOramaSchema>>>;
 
+/**
+ * The docs an index over `entries` should hold, plus a content signature of them. The live store
+ * rebuilds whenever the signature changes — NOT when the entry count changes: renames, device
+ * rescans and name refreshes replace entries in place at the same count, and keying on size left
+ * the index searching stale names forever (a preset renamed to "Brit 800" never matched "800").
+ */
+export function presetBrowserOramaDocs(entries: Iterable<[string, { hay: string }]>): {
+  docs: AxisPbOramaDoc[];
+  signature: string;
+} {
+  const docs = [...entries].map(([id, entry]) => ({ id, text: entry.hay }));
+  return { docs, signature: JSON.stringify(docs) };
+}
+
 /** Build a fresh Orama index over the given docs. Batched insert (100/run) so a large library yields
  *  to the main thread instead of hitching it — the monolith's build does the same. */
 export async function buildPresetBrowserOramaIndex(docs: Iterable<AxisPbOramaDoc>): Promise<AxisPbOramaDb> {

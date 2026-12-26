@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildPresetBrowserOramaIndex,
+  presetBrowserOramaDocs,
   rankPresetBrowserOramaMatches
 } from '../presetBrowser/presetBrowserWorkbenchOrama';
 
@@ -33,5 +34,29 @@ describe('Preset Browser Orama search', () => {
   it('returns no hits for an unrelated term', async () => {
     const db = await buildPresetBrowserOramaIndex(docs);
     expect((await rankPresetBrowserOramaMatches(db, 'banjo')).size).toBe(0);
+  });
+});
+
+describe('presetBrowserOramaDocs (index rebuild key)', () => {
+  const prepared = (names: Record<string, string>) =>
+    new Map(Object.entries(names).map(([id, hay]) => [id, { hay }] as [string, { hay: string }]));
+
+  it('changes signature on an in-place rename at the same entry count', () => {
+    const before = presetBrowserOramaDocs(prepared({ 'dev:21': 'old name amp', 'dev:22': 'clean amp' }));
+    const after = presetBrowserOramaDocs(prepared({ 'dev:21': 'brit 800 amp', 'dev:22': 'clean amp' }));
+    expect(after.signature).not.toBe(before.signature);
+  });
+
+  it('keeps the signature stable for identical content, so no needless rebuild', () => {
+    const a = presetBrowserOramaDocs(prepared({ 'dev:1': 'x amp', 'dev:2': 'y cab' }));
+    const b = presetBrowserOramaDocs(prepared({ 'dev:1': 'x amp', 'dev:2': 'y cab' }));
+    expect(b.signature).toBe(a.signature);
+  });
+
+  it('an index rebuilt from the renamed docs finds the new name and drops the old one', async () => {
+    const { docs } = presetBrowserOramaDocs(prepared({ 'dev:21': 'brit 800 amp', 'dev:22': 'clean amp' }));
+    const db = await buildPresetBrowserOramaIndex(docs);
+    expect((await rankPresetBrowserOramaMatches(db, '800')).has('dev:21')).toBe(true);
+    expect((await rankPresetBrowserOramaMatches(db, 'old')).has('dev:21')).toBe(false);
   });
 });
