@@ -9,6 +9,7 @@ import {
   listAxisWorkbenchBackups,
   readAxisWorkbenchBackup,
   readWorkbenchDocRev,
+  isStaleWorkbenchConflict,
   rotateAxisWorkbenchBackups,
   shouldAdoptIncomingWorkbenchDoc,
   stashAxisWorkbenchBackup,
@@ -174,6 +175,21 @@ function scheduleConfigPush(): void {
 // cache parses and differs from bak1, so unchanged sessions don't burn a slot.
 rotateAxisWorkbenchBackups();
 
+/**
+ * The cached doc exactly as this session found it (raw, un-normalized), before
+ * anything this session does bumps the rev. The startup sync compares the
+ * config-store copy against it: an "older" copy with this same content is just
+ * this app's own last save, not a conflict.
+ */
+const bootDoc: unknown = (() => {
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(AXIS_WORKBENCH_CACHE_KEY) : null;
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+})();
+
 let mem: WorkbenchDocument = cacheLoad();
 
 function persist(doc: WorkbenchDocument): void {
@@ -228,11 +244,16 @@ export function axisWorkbenchApplyRemote(doc: unknown): void {
   // rev read as 0 (never newer); rev ties adopt the incoming doc, preserving
   // the pre-rev normalize-and-adopt behavior.
   if (!shouldAdoptIncomingWorkbenchDoc(doc, mem.rev ?? 0)) {
-    stashAxisWorkbenchBackup(doc);
-    enqueueToast({
-      text: 'Kept your newer workbench layout — an older synced copy was saved to Backups.',
-      tone: 'warn'
-    });
+    // Only a copy whose content differs from what this session booted with is a
+    // real conflict. The common case — the store holds our own last save and the
+    // boot itself bumped the rev (profile resolution etc.) — stays silent.
+    if (isStaleWorkbenchConflict(doc, bootDoc)) {
+      stashAxisWorkbenchBackup(doc);
+      enqueueToast({
+        text: 'Kept your newer workbench layout — an older synced copy was saved to Backups.',
+        tone: 'warn'
+      });
+    }
     // Converge: the source still holds the older copy — push the newer doc so
     // the next fetch doesn't reject (and toast) again.
     scheduleConfigPush();

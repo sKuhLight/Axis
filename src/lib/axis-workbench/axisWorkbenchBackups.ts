@@ -84,10 +84,42 @@ function parseDoc(raw: string | null): Record<string, unknown> | null {
   }
 }
 
+/** JSON with object keys sorted, so two copies of one doc compare equal whatever their key order. */
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (isRecord(value)) {
+    const keys = Object.keys(value)
+      .filter((key) => value[key] !== undefined)
+      .sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
 /** Serialized content with the persist stamps stripped — "did anything real change?". */
 function contentFingerprint(doc: Record<string, unknown>): string {
   const { rev: _rev, updatedAt: _updatedAt, ...content } = doc;
-  return JSON.stringify(content);
+  return stableStringify(content);
+}
+
+/**
+ * True when two (untrusted) docs hold the same content, ignoring the persist
+ * stamps (`rev`, `updatedAt`). False when either is not a plain object.
+ */
+export function sameWorkbenchContent(a: unknown, b: unknown): boolean {
+  if (!isRecord(a) || !isRecord(b)) return false;
+  return contentFingerprint(a) === contentFingerprint(b);
+}
+
+/**
+ * Whether an incoming doc that LOST the rev comparison is a real conflict worth
+ * warning about. It is not when its content equals the doc this session booted
+ * from: the incoming copy is then just this app's own last save, left behind
+ * by changes made since boot (e.g. the viewport resolving the profile), and the
+ * current doc already descends from it — keep ours and push, silently.
+ */
+export function isStaleWorkbenchConflict(incoming: unknown, bootDoc: unknown): boolean {
+  return !sameWorkbenchContent(incoming, bootDoc);
 }
 
 /** Shift generations down one slot (bak3 evicted) and write `raw` into bak1. */

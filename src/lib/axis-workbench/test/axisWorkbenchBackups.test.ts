@@ -4,8 +4,10 @@ import {
   AXIS_WORKBENCH_CACHE_KEY,
   listAxisWorkbenchBackups,
   readAxisWorkbenchBackup,
+  isStaleWorkbenchConflict,
   readWorkbenchDocRev,
   rotateAxisWorkbenchBackups,
+  sameWorkbenchContent,
   shouldAdoptIncomingWorkbenchDoc,
   stashAxisWorkbenchBackup,
   type StorageLike
@@ -150,5 +152,33 @@ describe('listAxisWorkbenchBackups / readAxisWorkbenchBackup', () => {
     expect(readAxisWorkbenchBackup(4, storage)).toBeNull();
     expect(readAxisWorkbenchBackup(1.5, storage)).toBeNull();
     expect(readAxisWorkbenchBackup(1, storage)).not.toBeNull();
+  });
+});
+
+describe('sameWorkbenchContent / isStaleWorkbenchConflict', () => {
+  it('ignores the persist stamps and key order', () => {
+    const boot = doc('mine', { rev: 601, updatedAt: '2026-12-26T17:55:08.488Z', profiles: { a: 1, b: 2 } });
+    const sameLater = { profiles: { b: 2, a: 1 }, updatedAt: 'x', layouts: { 'layout.b': {}, 'layout.a': {} }, marker: 'mine', schemaVersion: 1, rev: 3 };
+    expect(sameWorkbenchContent(boot, sameLater)).toBe(true);
+    expect(sameWorkbenchContent(boot, doc('other', { profiles: { a: 1, b: 2 } }))).toBe(false);
+  });
+
+  it('is false for non-object inputs', () => {
+    expect(sameWorkbenchContent(null, null)).toBe(false);
+    expect(sameWorkbenchContent(doc('a'), null)).toBe(false);
+    expect(sameWorkbenchContent([], [])).toBe(false);
+  });
+
+  it('treats an older copy equal to the boot doc as no conflict (silent keep + push)', () => {
+    const boot = doc('mine', { rev: 601 });
+    expect(isStaleWorkbenchConflict({ ...boot, rev: 601, updatedAt: 'later' }, boot)).toBe(false);
+  });
+
+  it('treats an older copy with different content as a real conflict (warn + backup)', () => {
+    expect(isStaleWorkbenchConflict(doc('theirs', { rev: 599 }), doc('mine', { rev: 601 }))).toBe(true);
+  });
+
+  it('treats any older copy as a conflict when there was no boot doc (fresh cache)', () => {
+    expect(isStaleWorkbenchConflict(doc('theirs', { rev: 1 }), null)).toBe(true);
   });
 });
