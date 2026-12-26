@@ -1,8 +1,9 @@
 <script lang="ts">
   /**
    * The metronome modal (Mixer Ruler design). Opened by the top-bar metronome widget or the
-   * global `M` key. Space starts/stops, Up/Down nudge the tempo; the tempo seeds from the preset tap tempo and — when
-   * moved — drives the Tempo/Pitch page's Tempo knob; Level drives the device metronome level.
+   * global `M` key. Space starts/stops, Up/Down nudge the tempo. The tempo is the device tempo the
+   * top-bar Tempo widget also shows (owned by `deviceSession`); moving it drives the Tempo/Pitch
+   * page's Tempo knob. Level drives the device metronome level.
    */
   import Dialog from '$lib/ui/Dialog.svelte';
   import { overlays } from '$lib/overlay/overlays.svelte';
@@ -17,12 +18,13 @@
   let draft = $state('');
   let input = $state<HTMLInputElement | null>(null);
 
-  // Seed the tempo from the preset tap tempo and mirror the device's switch/level each open.
+  // Re-read the device's tempo, switch and level each open, so the modal shows what the device is
+  // actually doing even if they changed on the unit itself.
   let wasOpen = $state(false);
   $effect(() => {
     const isOpen = open;
     if (isOpen && !wasOpen) {
-      metronome.seed(deviceSession.bpm);
+      void deviceSession.syncTempo();
       void metronome.syncFromDevice();
     }
     wasOpen = isOpen;

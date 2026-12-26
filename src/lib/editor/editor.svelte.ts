@@ -8,6 +8,7 @@ import { appSettings } from '$lib/platform/appSettings.svelte';
 import { defaultBlockLibraryPath } from './blockLibraryPath';
 import { blockLibrary } from './blockLibrary.svelte';
 import { history } from './history.svelte';
+import { metronome } from './metronome.svelte';
 import { notifyMutation } from './syncBus';
 import type { Cell } from '$lib/device/grid';
 import { baseName, packFor } from '$lib/device/blocks';
@@ -258,6 +259,12 @@ class EditorStore {
       echoParam: (eid, pid, norm) => this.applyDeviceEvent({ type: 'param', effectId: eid, paramId: pid, norm }),
       toast: (text, accent) => this.showToast(text, accent),
       isLegacyAm4: () => !this.isV2 && this.isAm4
+    });
+    // The metronome shows and nudges the device tempo, which the deviceSession slice owns.
+    const device = this.#device;
+    metronome.bindTempo({
+      get bpm() { return device.bpm; },
+      applyBpm: (bpm) => device.applyTempo(bpm)
     });
     setRequestFailureReporter(this.#telemetry.onReqFailure); // auto-report every 5xx/network failure to Faro
     this.loadPorts(); // know the transport early (drives slowLink → meter throttling over MIDI)

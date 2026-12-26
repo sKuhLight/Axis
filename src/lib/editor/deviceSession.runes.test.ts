@@ -503,6 +503,30 @@ describe('tempo', () => {
     expect(tapTempoReq).toHaveBeenCalled();
     expect(d.bpm).toBe(132);
   });
+
+  it('syncTempo re-reads the device tempo, capability-gated', async () => {
+    const { d } = fresh();
+    v2(d, { tempo: false });
+    await d.syncTempo();
+    expect(getTempo).not.toHaveBeenCalled();
+
+    v2(d);
+    await d.syncTempo();
+    expect(d.bpm).toBe(132);
+  });
+
+  it('syncTempo ignores a failed read and loses to a tempo set while it was in flight', async () => {
+    const { d } = fresh();
+    v2(d);
+    getTempo.mockResolvedValueOnce({ bpm: 0 }); // the driver's failed-read value
+    await d.syncTempo();
+    expect(d.bpm).toBe(120);
+
+    const read = d.syncTempo();
+    d.applyTempo(141); // e.g. a metronome nudge lands before the read answers
+    await read;
+    expect(d.bpm).toBe(141);
+  });
 });
 
 // ── device-event hooks ──────────────────────────────────────────────────────────────────────────

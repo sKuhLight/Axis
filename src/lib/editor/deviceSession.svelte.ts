@@ -114,6 +114,8 @@ export class DeviceSessionStore {
     return s && s.length ? s : `Scene ${n}`;
   };
   bpm = $state(120);
+  // Bumped on every tempo set/push, so a slower read-back can tell it has been overtaken.
+  #tempoChanges = 0;
 
   // ── connection picker (serial + MIDI ports) ──
   ports = $state<ConnInfo[]>([]);
@@ -190,8 +192,11 @@ export class DeviceSessionStore {
   };
 
   // ── device-event hooks (called by the telemetry slice through the host, which owns the event switch) ──
-  /** Tempo pushed by the device. */
-  applyTempo = (bpm: number) => { this.bpm = bpm; };
+  /** Tempo pushed by the device, or written to it by another surface (the metronome). */
+  applyTempo = (bpm: number) => {
+    this.#tempoChanges++;
+    this.bpm = bpm;
+  };
   /** Scene switched device-side: badge immediately, then lightweight reflect (no full preset dump). */
   applyScene = (index: number) => {
     this.scene = index + 1;
@@ -246,9 +251,22 @@ export class DeviceSessionStore {
       this.#host.showToast('Scene rename failed', '#d6543f');
     }
   };
+  /** Re-read just the tempo, for a surface that shows it on open (the metronome modal). Gated like
+   *  the load-time read. A tempo set or pushed while the read is in flight wins over its result. */
+  syncTempo = async () => {
+    if (!this.hasTempo) return;
+    const before = this.#tempoChanges;
+    try {
+      const { bpm } = await forgefx.getTempo();
+      if (bpm > 0 && this.#tempoChanges === before) this.bpm = bpm; // 0 = failed read
+    } catch {
+      /* leave the current tempo */
+    }
+  };
   setBpm = async (bpm: number) => {
     const n = Math.round(bpm);
     if (!Number.isFinite(n) || n < 20 || n > 250) return;
+    this.#tempoChanges++;
     this.bpm = n; // optimistic
     await forgefx.setTempo(n).catch(() => {});
   };

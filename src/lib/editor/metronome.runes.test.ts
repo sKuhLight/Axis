@@ -24,14 +24,19 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('metronome store', () => {
-  it('seeds the tempo from the preset tap tempo, clamped to the device range', () => {
+  it('shows the bound owner’s tempo and records its writes there, clamped to the device range', () => {
+    const owner = { bpm: 90, applyBpm: vi.fn((n: number) => { owner.bpm = n; }) };
     const store = new MetronomeStore();
-    store.seed(152.4);
-    expect(store.bpm).toBe(152);
-    store.seed(9999);
+    store.bindTempo(owner);
+    expect(store.bpm).toBe(90);
+
+    owner.bpm = 133; // e.g. tap tempo or the device's tempo push moved it
+    expect(store.bpm).toBe(133);
+
+    store.setBpm(9999);
+    expect(owner.applyBpm).toHaveBeenCalledWith(250);
     expect(store.bpm).toBe(250);
-    store.seed(Number.NaN);
-    expect(store.bpm).toBe(250); // unchanged by a non-finite seed
+    expect(setParam).toHaveBeenCalledWith(METRONOME_DEVICE.tempoEid, METRONOME_DEVICE.tempoPid, 1, true);
   });
 
   it('writes the tempo to the Controllers Tempo knob (eid 2, continuous)', () => {

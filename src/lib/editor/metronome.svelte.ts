@@ -1,6 +1,7 @@
 // The metronome: the device's global metronome switch/level plus the Tempo/Pitch page's
-// Tempo knob. All sound comes from the device — this store makes none. Own state only; it
-// imports no sibling slice, so the UI hands it the preset tempo to seed from.
+// Tempo knob. All sound comes from the device — this store makes none. It imports no editor
+// slice: the tempo it shows belongs to the deviceSession slice and reaches it through
+// `MetronomeTempoHost`, bound by `EditorStore`.
 import { forgefx } from '$lib/api/forgefx';
 
 // Verified device addresses (FM3):
@@ -34,9 +35,19 @@ const levelNorm = (db: number) =>
 const tempoNorm = (bpm: number) =>
   clamp01((bpm - METRONOME_DEVICE.tempoMin) / (METRONOME_DEVICE.tempoMax - METRONOME_DEVICE.tempoMin));
 
+/**
+ * Where the tempo lives. The device has ONE tempo (the Controllers Tempo knob, which ForgeFX's
+ * `/tempo` reads and writes too), and the deviceSession slice owns it: the top-bar Tempo widget,
+ * tap tempo and the device's `tempo` push all go through it. The metronome reads and updates that
+ * value instead of keeping its own copy, so every tempo display agrees. `EditorStore` binds it.
+ */
+export interface MetronomeTempoHost {
+  readonly bpm: number;
+  /** Record a tempo the metronome just wrote to the device — state only, no device write. */
+  applyBpm(bpm: number): void;
+}
+
 export class MetronomeStore {
-  /** Metronome tempo in BPM — seeds from the preset tap tempo, writes the device Tempo knob. */
-  bpm = $state(120);
   /** Metronome level in dB (device range -40..20). */
   level = $state(-18);
   running = $state(false);
@@ -48,6 +59,19 @@ export class MetronomeStore {
   // The switch has two UI surfaces (the Controllers Tempo/Pitch page + the modal/widget). The
   // Controllers slice subscribes here so a change made from either surface repaints the other.
   #listeners = new Set<() => void>();
+  #tempo: MetronomeTempoHost | null = null;
+  // Only used while no host is bound (unit tests).
+  #unboundBpm = $state(120);
+
+  /** Read and update the tempo through its owner (the deviceSession slice). Called once at init. */
+  bindTempo(host: MetronomeTempoHost): void {
+    this.#tempo = host;
+  }
+
+  /** Metronome tempo in BPM: the device tempo, as the deviceSession slice holds it. */
+  get bpm(): number {
+    return this.#tempo ? this.#tempo.bpm : this.#unboundBpm;
+  }
 
   onChange(fn: () => void): () => void {
     this.#listeners.add(fn);
@@ -58,14 +82,12 @@ export class MetronomeStore {
     return this.level <= -39.5 ? '−∞ dB' : `${this.level.toFixed(1).replace('-', '−')} dB`;
   }
 
-  /** Seed the tempo from the preset's tap tempo (called when the modal opens). */
-  seed(presetBpm: number) {
-    if (Number.isFinite(presetBpm)) this.bpm = clamp(Math.round(presetBpm), METRONOME_DEVICE.tempoMin, METRONOME_DEVICE.tempoMax);
-  }
-
+  /** Write the tempo to the Controllers Tempo knob (a continuous write, so a slider drag stays
+   *  smooth) and record it with the tempo's owner so the other tempo displays follow. */
   setBpm(value: number) {
     const next = clamp(Math.round(value), METRONOME_DEVICE.tempoMin, METRONOME_DEVICE.tempoMax);
-    this.bpm = next;
+    if (this.#tempo) this.#tempo.applyBpm(next);
+    else this.#unboundBpm = next;
     if (this.running) this.#restart();
     forgefx
       .setParam(METRONOME_DEVICE.tempoEid, METRONOME_DEVICE.tempoPid, tempoNorm(next), true)
