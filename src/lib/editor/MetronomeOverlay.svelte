@@ -114,7 +114,8 @@
       <span class="db mono">{metronome.levelText}</span>
     </div>
 
-    <button class="transport" class:on={running} type="button" onclick={() => metronome.toggle()}>
+    <!-- Focus lands here on open (Dialog's focus trap), not on the tempo readout, which edits on click. -->
+    <button class="transport" class:on={running} type="button" data-autofocus onclick={() => metronome.toggle()}>
       <span class="glyph">{running ? '■' : '▶'}</span>{running ? 'Stop' : 'Start'}
     </button>
   </div>

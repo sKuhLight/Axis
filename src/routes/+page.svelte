@@ -108,11 +108,13 @@
         e.preventDefault();
         overlays.toggle('metronome');
       } else if ((!editing || rangeFocused) && overlays.isOpen('metronome') && !e.metaKey && !e.ctrlKey && !e.altKey && e.code === 'Space') {
-        // Space is scoped to the modal while it is open, so it never also bypasses a grid block.
+        // Space is scoped to the modal while it is open, so it never also bypasses a grid block. It
+        // only starts/stops when the metronome is the top dialog (not hidden behind the tuner or the
+        // shortcut sheet), and holding it down doesn't flicker the metronome on and off.
         e.preventDefault();
-        metronome.toggle();
-      } else if ((!editing || rangeFocused) && overlays.isOpen('metronome') && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-        // Up/Down nudge the tempo while the modal is open, even when a slider has focus (which would
+        if (overlays.isTop('metronome') && !e.repeat) metronome.toggle();
+      } else if ((!editing || rangeFocused) && overlays.isTop('metronome') && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        // Up/Down nudge the tempo while the modal is on top, even when a slider has focus (which would
         // otherwise let the browser move that slider instead). Shift widens the step to 10 BPM.
         e.preventDefault();
         const step = e.shiftKey ? 10 : 1;
