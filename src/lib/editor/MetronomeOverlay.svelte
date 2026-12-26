@@ -251,6 +251,11 @@
   .transport:hover {
     background: color-mix(in srgb, var(--accent) 20%, var(--surface));
   }
+  /* No browser focus ring on Start/Stop (focused on open) or the header ✕ in this modal. */
+  .transport:focus,
+  :global(.metro-dlg .dlg-x:focus) {
+    outline: none;
+  }
   .transport.on {
     background: var(--accent);
     border-color: var(--accent);
