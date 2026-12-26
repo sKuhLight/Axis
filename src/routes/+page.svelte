@@ -196,12 +196,6 @@
       window.removeEventListener('keydown', onKey);
     };
   });
-
-  // Desktop: push the edit-buffer dirty flag to the Electron main process, which shows the native
-  // "Unsaved changes" dialog on window close (crcValid = device CRC matches the stored preset).
-  $effect(() => {
-    (window as unknown as { axisDesktop?: { setDirty?: (d: boolean) => void } }).axisDesktop?.setDirty?.(!gridEditing.layout.crcValid);
-  });
 </script>
 
 {#if mobileBoot.active && mobileBoot.phase !== 'ready'}
