@@ -8,7 +8,15 @@
   import Dialog from '$lib/ui/Dialog.svelte';
   import { overlays } from '$lib/overlay/overlays.svelte';
   import { deviceSession } from './editorClients.svelte';
-  import { metronome } from './metronome.svelte';
+  import { METRONOME_DEVICE, metronome } from './metronome.svelte';
+
+  const { tempoMin: TEMPO_MIN, tempoMax: TEMPO_MAX } = METRONOME_DEVICE;
+  // Scale labels sit at their real BPM on the ruler, not evenly spaced. A range thumb's centre
+  // travels from THUMB/2 to (width - THUMB/2), so the labels follow that same span.
+  const TICKS = [TEMPO_MIN, 80, 140, 200, TEMPO_MAX];
+  const THUMB_PX = 10;
+  const tickLeft = (bpm: number) =>
+    `calc(${THUMB_PX / 2}px + (100% - ${THUMB_PX}px) * ${(bpm - TEMPO_MIN) / (TEMPO_MAX - TEMPO_MIN)})`;
 
   const open = $derived(overlays.isOpen('metronome'));
   const running = $derived(metronome.running);
@@ -91,14 +99,16 @@
     <input
       class="ruler"
       type="range"
-      min="24"
-      max="250"
+      min={TEMPO_MIN}
+      max={TEMPO_MAX}
       step="1"
       value={metronome.bpm}
       aria-label="Tempo"
       oninput={(e) => metronome.setBpm(Number((e.currentTarget as HTMLInputElement).value))}
     />
-    <div class="scale mono"><span>24</span><span>80</span><span>140</span><span>200</span><span>250</span></div>
+    <div class="scale mono" aria-hidden="true">
+      {#each TICKS as t (t)}<span style:left={tickLeft(t)}>{t}</span>{/each}
+    </div>
 
     <div class="level">
       <span class="lbl">Level</span>
@@ -200,6 +210,7 @@
   }
   .ruler::-webkit-slider-thumb {
     -webkit-appearance: none;
+    box-sizing: border-box; /* keep in step with THUMB_PX, which places the scale labels */
     width: 10px;
     height: 26px;
     border-radius: 3px;
@@ -208,10 +219,16 @@
     cursor: ew-resize;
   }
   .scale {
-    display: flex;
-    justify-content: space-between;
+    position: relative;
+    height: 12px;
     font-size: 10px;
     color: var(--text-faint);
+  }
+  .scale span {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    line-height: 12px;
   }
   .level {
     display: flex;
