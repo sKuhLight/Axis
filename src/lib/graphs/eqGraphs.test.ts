@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
+import { cutDb } from './eq';
 import { deriveEqGraphs } from './eqGraphs';
+import { paramValue } from '$lib/ui/format';
 import type { DeviceLayout, EnumParam, LayoutControl, LayoutWidget, NamedParam, LayoutPage } from '$lib/api/types';
 
 // ── fixture builders ──
@@ -105,29 +107,30 @@ describe('deriveEqGraphs — amp', () => {
   });
 });
 
-// ── the filter block: one curve repeated across three pages ──
-const filterPage = (name: string) =>
-  page(name, [
+// ── the filter block: one curve repeated across pages ──
+// Mirrors the served FM3 layout: the block's Type is NOT a page control and NOT in `enums` — it only
+// arrives as the block type name — and the Modulation page repeats the graph beside Frequency alone.
+const cuts = [c('knob', 'FILTER_LOWCUT', 12, 'Low Cut'), c('knob', 'FILTER_HICUT', 13, 'High Cut')];
+const filterLayout = layout('FILTER', [
+  page('Filter', [
     graph('graph_filter'),
-    c('dropdown', 'FILTER_TYPE', 0, 'Type'),
+    c('dropdown', 'FILTER_ORDER', 7, 'Order'),
     c('knob', 'FILTER_FREQ', 1, 'Frequency'),
     c('knob', 'FILTER_Q', 2, 'Q'),
     c('knob', 'FILTER_GAIN', 3, 'Gain'),
-    c('knob', 'FILTER_LOWCUT', 12, 'Low Cut'),
-    c('knob', 'FILTER_HICUT', 13, 'High Cut')
-  ]);
+    ...cuts
+  ]),
+  page('Modulation', [graph('graph_filter'), c('knob', 'FILTER_FREQ', 1, 'Frequency'), ...cuts])
+]);
 const filterParams = [p(1, 'Frequency'), p(2, 'Q'), p(3, 'Gain', -20, 20), p(12, 'Low Cut'), p(13, 'High Cut')];
-const FILTER_TYPES = ['Null', 'Low-Pass', 'Band-Pass', 'High-Pass', 'Low-Shelf', 'High-Shelf', 'Peaking'];
+const deriveFilter = (type: string, order = 0, params = filterParams) =>
+  derive(filterLayout, params, [e(7, 'Order', ['2nd', '4th'], order)], 'Filter', type);
 
 describe('deriveEqGraphs — filter', () => {
-  it('collapses the repeated curve into one graph listing all three pages', () => {
-    const graphs = derive(
-      layout('FILTER', [filterPage('Filter'), filterPage('LFO'), filterPage('Modulation')]),
-      filterParams,
-      [e(0, 'Type', FILTER_TYPES, 6)]
-    );
+  it.each(['Peaking', 'Low-Pass'])('collapses the repeated %s curve into one graph listing both pages', (type) => {
+    const graphs = deriveFilter(type);
     expect(graphs).toHaveLength(1);
-    expect(graphs[0].pages).toEqual([0, 1, 2]);
+    expect(graphs[0].pages).toEqual([0, 1]);
   });
 
   it.each([
@@ -136,11 +139,46 @@ describe('deriveEqGraphs — filter', () => {
     ['Low-Shelf', 'lowshelf'],
     ['High-Shelf', 'highshelf'],
     ['Peaking', 'bell']
-  ])('maps the device type %s to a %s curve', (label, shape) => {
-    const graphs = derive(layout('FILTER', [filterPage('Filter')]), filterParams, [
-      e(0, 'Type', FILTER_TYPES, FILTER_TYPES.indexOf(label))
-    ]);
-    expect(graphs[0].bands[0].shape).toBe(shape);
+  ])('maps the block type %s to a %s curve', (type, shape) => {
+    expect(deriveFilter(type)[0].bands[0].shape).toBe(shape);
+  });
+
+  it.each([[0, 2], [1, 4]])('reads the Order dropdown (option %i → order %i); the extra cuts stay first-order', (value, order) => {
+    expect(deriveFilter('Low-Pass', value)[0].bands.map((b) => b.order)).toEqual([order, 1, 1]);
+  });
+
+  it('draws the official low-pass curve end to end: main filter AND High Cut', () => {
+    const at = (id: number, name: string, hz: number, min: number, max: number): NamedParam => ({
+      id, name, value: hz, min, max, log: true, norm: Math.log(hz / min) / Math.log(max / min)
+    });
+    const { bands } = deriveFilter('Low-Pass', 1, [
+      at(1, 'Frequency', 5083.3, 20, 20000),
+      at(2, 'Q', 0.707, 0.1, 10),
+      p(3, 'Gain', -20, 20),
+      at(12, 'Low Cut', 20, 20, 2000),
+      at(13, 'High Cut', 5088.2, 200, 20000)
+    ])[0];
+    const db = (f: number) =>
+      bands.reduce((sum, b) => {
+        if (b.off) return sum;
+        return sum + cutDb(b.shape as 'lowcut' | 'highcut', f, paramValue(b.freq!), b.order!, b.q && paramValue(b.q));
+      }, 0);
+    expect(db(20)).toBeCloseTo(0, 1);
+    expect(db(5034)).toBeCloseTo(-9, 0);
+    expect(db(7126)).toBeCloseTo(-20, 0);
+  });
+
+  it('still draws a low-pass with no live Gain (AM4)', () => {
+    expect(keys(deriveFilter('Low-Pass', 0, filterParams.filter((x) => x.id !== 3))[0].bands)).toEqual(['FILTER_FREQ', 'FILTER_LOWCUT', 'FILTER_HICUT']);
+  });
+
+  it('switches a cut off at its end stop only', () => {
+    const at = (low: number, high: number) =>
+      deriveFilter('Low-Pass', 0, [...filterParams.slice(0, 3), { ...filterParams[3], norm: low }, { ...filterParams[4], norm: high }])[0]
+        .bands.slice(1)
+        .map((b) => b.off);
+    expect(at(0, 65534 / 65535)).toEqual([true, true]);
+    expect(at(0.1, 0.9)).toEqual([false, false]);
   });
 });
 

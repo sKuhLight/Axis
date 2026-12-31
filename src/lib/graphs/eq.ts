@@ -14,6 +14,38 @@ export interface EQBand {
   q?: NamedParam;
   centerHz?: number;
   shape?: EQShape;
+  /** Filter order of a cut (1 = 6 dB/oct, 2 = 12, 4 = 24 …). Ignored by bells and shelves. */
+  order?: number;
+  /** A cut knob parked at its end stop, where the device takes the filter out of the path. */
+  off?: boolean;
+}
+
+// ── cut-filter response ──
+// The official editor plots the real magnitude response of the digital filter, not a straight-line
+// approximation: it is already several dB down AT the cutoff and bends gradually around it.
+// Checked against its Low-Pass graph (4th order, 5083 Hz, Q 0.707, plus a 5088 Hz High Cut): a
+// cascade of identical 2nd-order stages plus a 1st-order cut leaves the ±20 dB plot at ~7.1 kHz.
+const SAMPLE_RATE = 48000;
+const BUTTERWORTH_Q = Math.SQRT1_2;
+
+/** Response in dB at `f` of a low/high cut at `fc`. Order sets only the steepness (more cascaded
+ *  stages); `q` sets the resonance of each 2nd-order stage. */
+export function cutDb(shape: 'lowcut' | 'highcut', f: number, fc: number, order: number, q = BUTTERWORTH_Q): number {
+  // Bilinear-transform frequency warping, clamped just below Nyquist.
+  const warp = (hz: number) => Math.tan((Math.PI * Math.min(hz, SAMPLE_RATE * 0.499)) / SAMPLE_RATE);
+  const r = shape === 'highcut' ? warp(f) / warp(fc) : warp(fc) / warp(f);
+  const r2 = r * r;
+  const firstOrder = -10 * Math.log10(1 + r2);
+  const secondOrder = -10 * Math.log10((1 - r2) ** 2 + r2 / Math.max(0.05, q) ** 2);
+  return Math.floor(order / 2) * secondOrder + (order % 2) * firstOrder;
+}
+
+/** Filter order from a device option label: `4th` → 4, `12 dB/OCT` → 2. */
+export function orderFromLabel(label: string | undefined): number | undefined {
+  const l = (label ?? '').trim();
+  const slope = /^(\d+)\s*dB/i.exec(l);
+  const order = slope ? Number(slope[1]) / 6 : Number(/^(\d+)(?:st|nd|rd|th)\b/i.exec(l)?.[1]);
+  return Number.isInteger(order) && order > 0 ? order : undefined;
 }
 
 // SURVIVES THE LAYOUT REWORK, deliberately. Everything else Axis used to infer about a control now

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { NamedParam } from '$lib/api/types';
   import { paramValue, normFromValue, fmtCompact } from '$lib/ui/format';
-  import type { EQBand, EQShape } from './eq';
+  import { cutDb, type EQBand, type EQShape } from './eq';
   import { getEditorSurface } from '$lib/editor/editorSurface';
   const editor = getEditorSurface();
 
@@ -39,7 +39,11 @@
     }))
   );
 
-  function bandDb(shape: EQShape, f: number, fc: number, gain: number, q: number): number {
+  function bandDb(m: (typeof model)[number], f: number): number {
+    const { shape, fv: fc, gv: gain, qv: q, band } = m;
+    if (shape === 'lowcut' || shape === 'highcut') {
+      return band.off ? 0 : cutDb(shape, f, fc, band.order ?? 2, band.q ? q : undefined);
+    }
     const L = Math.log10(f) - Math.log10(fc);
     if (shape === 'bell') {
       const s = 0.34 / Math.max(0.3, q);
@@ -48,26 +52,25 @@
     }
     if (shape === 'lowshelf') return gain * (1 / (1 + Math.pow(10, 2.2 * L)));
     if (shape === 'highshelf') return gain * (1 / (1 + Math.pow(10, -2.2 * L)));
-    if (shape === 'lowcut') return f < fc ? Math.max(-40, -12 * Math.log2(fc / f)) : 0;
-    if (shape === 'highcut') return f > fc ? Math.max(-40, -12 * Math.log2(f / fc)) : 0;
     return 0;
   }
 
-  const STEPS = 140;
+  const STEPS = 240;
   const curve = $derived.by(() => {
     const pts: string[] = [];
     for (let i = 0; i <= STEPS; i++) {
       const px = (i / STEPS) * cw;
       const f = hzAt(px);
       let db = 0;
-      for (const m of model) db += bandDb(m.shape, f, m.fv, m.gv, m.qv);
-      pts.push(`${px.toFixed(1)},${yOf(Math.max(-gainRange, Math.min(gainRange, db))).toFixed(1)}`);
+      for (const m of model) db += bandDb(m, f);
+      // Run past the plot edge (the svg clips it) so a steep cut exits the graph instead of flattening.
+      pts.push(`${px.toFixed(1)},${yOf(Math.max(-3 * gainRange, Math.min(3 * gainRange, db))).toFixed(1)}`);
     }
     return 'M' + pts.join(' L');
   });
   const isCut = (s: EQShape) => s === 'lowcut' || s === 'highcut';
   // composite dB at a frequency (sum of all bands) — so nodes sit ON the curve, like FabFilter
-  const compAt = (f: number) => model.reduce((s, m) => s + bandDb(m.shape, f, m.fv, m.gv, m.qv), 0);
+  const compAt = (f: number) => model.reduce((s, m) => s + bandDb(m, f), 0);
   const nodeY = (m: (typeof model)[number]) => yOf(Math.max(-gainRange, Math.min(gainRange, compAt(m.fv))));
 
   // ── drag + readout ──

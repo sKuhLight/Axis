@@ -18,7 +18,7 @@
 // speaker resonance symbols (`SPKRLFREQ` / `SPKRLFQ`) do not tokenize, and a band's shape needs an
 // explicit binding to its type enum anyway. Each row reads like one row of the device's own page.
 
-import { type EQBand, type EQShape, geqBandsFromLayout, shapeFromLabel } from './eq';
+import { type EQBand, type EQShape, geqBandsFromLayout, orderFromLabel, shapeFromLabel } from './eq';
 import type { DeviceLayout, EnumParam, LayoutControl, NamedParam } from '$lib/api/types';
 import { graphKind } from '$lib/device/deviceWidgets';
 
@@ -42,6 +42,11 @@ interface BandSpec {
   q?: string;
   /** Type-enum symbol; its selected option label picks the curve shape. */
   type?: string;
+  /** The band's type IS the block's own type. That selector is served as the block type, not as a page
+   *  control or an enum, so its label comes from `blockTypeName`. */
+  typeIsBlockType?: boolean;
+  /** Order/slope-enum symbol; sets a cut's steepness. */
+  order?: string;
   /** Low-side band of a side-agnostic type family (PEQ) — see shapeFromLabel. */
   lowSide?: boolean;
 }
@@ -54,7 +59,7 @@ const BAND_GROUPS: BandSpec[] = [
   { freq: 'DISTORT_SPKRLFREQ', q: 'DISTORT_SPKRLFQ', gain: 'DISTORT_SPKRLFGAIN' },
   { freq: 'DISTORT_SPKRHFREQ', q: 'DISTORT_SPKRHFQ', gain: 'DISTORT_SPKRHFGAIN' },
   // Blocks with a single typed band beside their graph.
-  { freq: 'FILTER_FREQ', q: 'FILTER_Q', gain: 'FILTER_GAIN', type: 'FILTER_TYPE' },
+  { freq: 'FILTER_FREQ', q: 'FILTER_Q', gain: 'FILTER_GAIN', typeIsBlockType: true, order: 'FILTER_ORDER' },
   { freq: 'PLEX_FILTERFREQ', q: 'PLEX_FILTERQ', gain: 'PLEX_FILTERGAIN', type: 'PLEX_FILTERTYPE' },
   { freq: 'MULTITAP_FREQ', q: 'MULTITAP_Q', gain: 'MULTITAP_GAIN', type: 'MULTITAP_FILTER_TYPE' },
   { freq: 'COMP_FREQ', q: 'COMP_Q', gain: 'COMP_GAIN', type: 'COMP_EQTYPE' },
@@ -66,7 +71,8 @@ const BAND_GROUPS: BandSpec[] = [
     q: `PEQ_Q${i}`,
     gain: `PEQ_GAIN${i}`,
     type: `PEQ_TYPE${i}`,
-    lowSide: i <= 2
+    lowSide: i <= 2,
+    order: i === 1 ? 'PEQ_LOWSLOPE' : i === 5 ? 'PEQ_HIGHSLOPE' : undefined
   })),
   // The two global output EQs — five untyped peaking bands each.
   ...[1, 2].flatMap((eq) =>
@@ -78,18 +84,19 @@ const BAND_GROUPS: BandSpec[] = [
   )
 ];
 
-/** Standalone cut knobs on a graph page (no gain, no Q of their own). */
-const CUTS: { sym: string; shape: EQShape }[] = [
+/** Standalone cut knobs on a graph page (no gain, no Q of their own). First-order unless the page has
+ *  a slope dropdown for them. */
+const CUTS: { sym: string; shape: 'lowcut' | 'highcut'; slope?: string }[] = [
   { sym: 'DISTORT_HPFREQ', shape: 'lowcut' },
   { sym: 'DISTORT_HICUT', shape: 'highcut' },
   { sym: 'DISTORT_XFHPF', shape: 'lowcut' },
   { sym: 'DISTORT_XFLPF', shape: 'highcut' },
   { sym: 'FILTER_LOWCUT', shape: 'lowcut' },
   { sym: 'FILTER_HICUT', shape: 'highcut' },
-  { sym: 'REVERB_LOWCUT', shape: 'lowcut' },
-  { sym: 'REVERB_HICUT', shape: 'highcut' },
-  { sym: 'MULTITAP_LOWCUT', shape: 'lowcut' },
-  { sym: 'MULTITAP_HIGHCUT', shape: 'highcut' },
+  { sym: 'REVERB_LOWCUT', shape: 'lowcut', slope: 'REVERB_LOWSLOPE' },
+  { sym: 'REVERB_HICUT', shape: 'highcut', slope: 'REVERB_HIGHSLOPE' },
+  { sym: 'MULTITAP_LOWCUT', shape: 'lowcut', slope: 'MULTITAP_LOWSLOPE' },
+  { sym: 'MULTITAP_HIGHCUT', shape: 'highcut', slope: 'MULTITAP_HIGHSLOPE' },
   { sym: 'COMP_LOWCUT', shape: 'lowcut' },
   { sym: 'COMP_HIGHCUT', shape: 'highcut' }
 ];
@@ -114,34 +121,57 @@ function gainRangeOf(bands: EQBand[]): number {
 }
 
 /** Bands of one graph page, in device order: typed/peaking groups first, then the page's cut knobs. */
-function bandsOnPage(ctls: LayoutControl[], params: NamedParam[], enums: EnumParam[]): EQBand[] {
+function bandsOnPage(
+  ctls: LayoutControl[],
+  allCtls: LayoutControl[],
+  params: NamedParam[],
+  enums: EnumParam[],
+  blockTypeName: string | null | undefined
+): EQBand[] {
+  // A band is on this page when its FREQUENCY knob is; its gain / Q / order may sit on another page
+  // (the Filter block's Modulation page repeats the graph with only the frequency beside it).
+  const onPage = new Set(ctls.map((c) => c.paramName));
   const idOf = new Map<string, number>();
-  for (const c of ctls) if (c.paramName && c.paramId != null) idOf.set(c.paramName, c.paramId);
+  for (const c of allCtls) if (c.paramName && c.paramId != null) idOf.set(c.paramName, c.paramId);
   const byId = new Map(params.filter((p) => p.id != null).map((p) => [p.id as number, p]));
   const enumById = new Map(enums.map((e) => [e.id, e]));
   const param = (sym: string | undefined): NamedParam | undefined => {
     const id = sym == null ? undefined : idOf.get(sym);
     return id == null ? undefined : byId.get(id);
   };
+  const labelOf = (sym: string | undefined): string | undefined => {
+    const en = enumById.get(idOf.get(sym ?? '') ?? -1);
+    return en?.options.find((o) => o.value === en.value)?.label;
+  };
 
   const out: EQBand[] = [];
   for (const spec of BAND_GROUPS) {
-    const freq = param(spec.freq);
+    const freq = onPage.has(spec.freq) ? param(spec.freq) : undefined;
     const gain = param(spec.gain);
-    if (!freq || !gain) continue; // this group isn't on this page, or isn't live for this variant
-    const te = enumById.get(idOf.get(spec.type ?? '') ?? -1);
-    const label = te?.options.find((o) => o.value === te.value)?.label;
+    if (!freq) continue; // this group isn't on this page, or isn't live for this variant
+    const typeLabel = spec.typeIsBlockType ? (blockTypeName ?? undefined) : labelOf(spec.type);
+    const shape = shapeFromLabel(typeLabel, spec.lowSide ?? false); // untyped → bell
+    // Only a cut can do without a gain: the AM4's Low-Pass / High-Pass pages carry no Gain knob.
+    if (!gain && shape !== 'lowcut' && shape !== 'highcut') continue;
     out.push({
       key: spec.freq,
       freq,
       gain,
       q: param(spec.q),
-      shape: spec.type ? shapeFromLabel(label, spec.lowSide ?? false) : 'bell'
+      shape,
+      order: orderFromLabel(labelOf(spec.order)) ?? 2
     });
   }
   for (const cut of CUTS) {
-    const freq = param(cut.sym);
-    if (freq) out.push({ key: cut.sym, freq, shape: cut.shape });
+    const freq = onPage.has(cut.sym) ? param(cut.sym) : undefined;
+    if (!freq) continue;
+    out.push({
+      key: cut.sym,
+      freq,
+      shape: cut.shape,
+      order: orderFromLabel(labelOf(cut.slope)) ?? 1,
+      off: freq.norm != null && (cut.shape === 'lowcut' ? freq.norm <= 0.0005 : freq.norm >= 0.9995)
+    });
   }
   return out;
 }
@@ -156,12 +186,13 @@ export function deriveEqGraphs(input: {
 }): EqGraphSpec[] {
   const { layout, params, enums, pack, blockTypeName } = input;
   const pages = layout?.pages ?? [];
+  const allCtls = pages.flatMap(pageControls);
   const out: EqGraphSpec[] = [];
 
   for (let i = 0; i < pages.length; i++) {
     const ctls = pageControls(pages[i]);
     if (!hasFreqGraph(ctls)) continue;
-    const bands = bandsOnPage(ctls, params, enums);
+    const bands = bandsOnPage(ctls, allCtls, params, enums, blockTypeName);
     if (!bands.length) continue;
     // The Filter block repeats one curve across Filter / LFO / Modulation — same bands, one widget.
     const sig = bands.map((b) => b.key).join(',');
