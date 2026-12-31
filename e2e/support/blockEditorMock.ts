@@ -408,7 +408,7 @@ const CAB_STATE = {
     { value: 0, label: 'Legacy' },
     { value: 1, label: 'DynaCab' }
   ],
-  bankOptions: ['FACTORY 1'],
+  bankOptions: ['FACTORY 1', 'USER'],
   dynaOptions: [],
   slots: [
     { slot: 1, bankParam: 1, irParam: 2, dynaParam: 3, bank: { value: 0, label: 'FACTORY 1' }, irIndex: 4, irName: '4x12 Green', dyna: { value: 0, label: '' } },
@@ -506,7 +506,8 @@ export async function bootBlockEditorMock(page: Page, opts: BlockEditorMockOptio
     if (opts.extraBlocks) {
       if (path === `/preset/blocks/${CAB_EID}/params`) return json(route, CAB_PARAMS);
       if (path === `/preset/blocks/${CAB_EID}/cab`) return json(route, CAB_STATE);
-      if (path === '/cab/irs') return json(route, { 'FACTORY 1': ['4x12 Green', '2x12 Blue'] });
+      // the unit's own bank is only there once it was read from the device (`refresh=1`)
+      if (path === '/cab/irs') return json(route, { 'FACTORY 1': ['4x12 Green', '2x12 Blue'], ...(req.url().includes('refresh=1') ? { USER: ['My Cab 57', '<EMPTY>', 'My Cab 421'] } : {}) });
       if (path === `/preset/blocks/${ERROR_EID}/params`) return json(route, { error: 'unknown block' }, 404); // 4xx: a read error without the failure reporter
     }
     if (opts.graphs) {

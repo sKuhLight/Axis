@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cabPickWrites } from './cabPick';
+import { cabBankRows, cabPickWrites, isDeviceBank } from './cabPick';
 import type { CabSlot } from './types';
 
 const slot = (n: 1 | 2): CabSlot => ({
@@ -64,5 +64,23 @@ describe('cabPickWrites', () => {
     expect(cabPickWrites(7, { bankParam: -1, irParam: 1.5, dynaParam: 0 } as CabSlot, { mode: 'legacy', bankOrdinal: 3, irIndex: 42 })).toEqual([
       { paramId: 7, value: 0 }
     ]);
+  });
+});
+
+describe('cabBankRows', () => {
+  it('leaves unused slots out and keeps every row on its own slot index', () => {
+    const rows = cabBankRows('USER', ['MY CAB 57', '<EMPTY>', '<EMPTY>', 'MY CAB 421', '']);
+    expect(rows.map((r) => [r.name, r.sub, r.value])).toEqual([
+      ['MY CAB 57', 'USER #1', 0],
+      ['MY CAB 421', 'USER #4', 3],
+      ['#5', 'USER #5', 4]
+    ]);
+  });
+});
+
+describe('isDeviceBank', () => {
+  it('is true for the banks the unit owns, not for the firmware ones', () => {
+    expect(['USER', 'USER 1', 'SCRATCHPAD'].every(isDeviceBank)).toBe(true);
+    expect(['FACTORY 1', 'FACTORY 2', 'LEGACY'].some(isDeviceBank)).toBe(false);
   });
 });

@@ -841,6 +841,15 @@ test.describe('Block Editor header (slice 3): review fixes', () => {
     await menu.locator('.be-mi-change-type').click();
     await expect(page.getByPlaceholder('Search cab IRs…')).toBeVisible();
   });
+  test('the cab picker reads the USER bank from the device when it is opened, and leaves unused slots out', async ({ page }) => {
+    await bootBlockEditorMock(page, { extraBlocks: true });
+    await page.locator('[data-idx="0,1"].cell.block').click();
+    await page.locator('[data-be-cab-slot]').first().click();
+    await expect(page.locator('.rname')).toHaveText(['4x12 Green', '2x12 Blue']);
+    await page.getByRole('button', { name: 'USER', exact: true }).click();
+    await expect(page.locator('.rname')).toHaveText(['My Cab 57', 'My Cab 421']);
+    await expect(page.locator('.rsub')).toHaveText(['USER #1', 'USER #3']); // slot numbers, not list positions
+  });
   test('phone cab: both SLOT tags stay inside the one chip; the long slot names are hidden', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await bootBlockEditorMock(page, { extraBlocks: true });
