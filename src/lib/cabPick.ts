@@ -18,6 +18,16 @@ export interface CabPickChoice {
   irIndex?: number;
 }
 
+/** Banks that hold the unit's own IRs. Their names are only known after a device read. */
+export const isDeviceBank = (bank: string): boolean => /^(USER|SCRATCHPAD)\b/i.test(bank);
+
+/** A bank's pickable rows. Unused slots are left out, but every row keeps its slot index (what a pick writes). */
+export function cabBankRows(bank: string, names: readonly string[]) {
+  return names
+    .map((name, i) => ({ id: `legacy:${bank}:${name}`, name: name || `#${i + 1}`, sub: `${bank} #${i + 1}`, index: i, value: i }))
+    .filter((r) => r.name !== '<EMPTY>');
+}
+
 /** A writable parameter id: a finite, non-negative integer. */
 const writable = (id: number | null | undefined): id is number => typeof id === 'number' && Number.isInteger(id) && id >= 0;
 

@@ -2,8 +2,8 @@
   import BlockGlyph from './BlockGlyph.svelte';
   import { getEditorSurface } from './editorSurface';
   import { catFor } from './catalog';
-  import { loadCabIrsCachedFirst } from './cabIrsCache';
-  import { cabPickWrites } from './cabPick';
+  import { loadCabIrsCachedFirst, refreshCabIrsCache } from './cabIrsCache';
+  import { cabBankRows, cabPickWrites, isDeviceBank } from './cabPick';
   import type { CabState } from './types';
 
   const editor = getEditorSurface();
@@ -11,6 +11,7 @@
   let cs = $state<CabState | null>(null);
   let irs = $state<Record<string, string[]>>({});
   let loading = $state(false);
+  let reading = $state(false); // the unit's own banks are being read from the device
   let slot = $state(0); // 0-based slot index
   let mode = $state<'legacy' | 'dyna'>('legacy');
   let bank = $state('FACTORY 1');
@@ -79,6 +80,19 @@
     setTimeout(() => inputEl?.focus(), 0);
   });
 
+  // The unit's own banks are not in the bundled catalog and change whenever the user loads IRs, so opening one
+  // reads it from the device (well under a second). The cached names, if any, stay listed meanwhile.
+  $effect(() => {
+    if (!editor.cabPickerOpen || loading || mode !== 'legacy' || !isDeviceBank(bank)) return;
+    let stale = false;
+    reading = true;
+    refreshCabIrsCache()
+      .then((banks) => { if (!stale) irs = banks; })
+      .catch(() => {})
+      .finally(() => { if (!stale) reading = false; });
+    return () => { stale = true; reading = false; };
+  });
+
   // when slot changes, follow that slot's current bank
   function selectSlot(i: number) {
     slot = i;
@@ -91,8 +105,7 @@
   // all selectable rows for the current mode/bank
   const allRows = $derived.by<Row[]>(() => {
     if (mode === 'dyna') return (cs?.dynaOptions ?? []).map((o) => ({ id: `dyna:dyna:${o.label}`, name: o.label, sub: `Dyna #${o.value}`, index: o.value, value: o.value }));
-    const list = irs[bank] ?? [];
-    return list.map((name, i) => ({ id: `legacy:${bank}:${name}`, name, sub: `${bank} #${i + 1}`, index: i, value: i }));
+    return cabBankRows(bank, irs[bank] ?? []);
   });
 
   const CAP = 250; // cap rendered rows (Factory banks have 1024 IRs) — search to narrow
@@ -199,7 +212,7 @@
         {#if loading}
           <div class="empty">Loading…</div>
         {:else if view.flat.length === 0}
-          <div class="empty">{query ? `No cabs match “${query}”.` : 'No cabs in this bank.'}</div>
+          <div class="empty">{reading ? 'Reading your IRs from the device…' : query ? `No cabs match “${query}”.` : 'No cabs in this bank.'}</div>
         {:else}
           {#each view.sections as s (s.label)}
             <div class="section mono">{s.label}{#if s.label.startsWith('ALL') && view.total > CAP && !query}<span class="more"> · showing {CAP} of {view.total}, search to narrow</span>{/if}</div>

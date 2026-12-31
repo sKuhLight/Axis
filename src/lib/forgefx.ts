@@ -577,7 +577,7 @@ export const forgefx = {
   /** Read specific paramIds via per-pid GET (FC current state). Returns {pid: value}. */
   readParams: (eid: number, pids: number[]) =>
     req<Record<string, number>>(`/preset/blocks/${eid}/read`, { method: 'POST', body: JSON.stringify({ pids }) }),
-  /** Cab IR names per bank (Factory 1/2, Legacy, Scratchpad) — for the cab IR picker. */
+  /** Cab IR names per bank — for the cab IR picker. `refresh` also reads the unit's own banks (User, Scratchpad). */
   cabIrs: (opts: { refresh?: boolean } = {}) => req<Record<string, string[]>>(`/cab/irs${opts.refresh ? '?refresh=1' : ''}`),
   /** Current cab block state (mode / per-slot bank + IR + dyna type) for the picker. */
   cabState: (eid: number) => req<CabState>(`/preset/blocks/${eid}/cab`),
