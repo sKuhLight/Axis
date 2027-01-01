@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cutDb } from './eq';
+import { responseDb } from './filterResponse';
 import { deriveEqGraphs } from './eqGraphs';
 import { paramValue } from '$lib/ui/format';
 import type { DeviceLayout, EnumParam, LayoutControl, LayoutWidget, NamedParam, LayoutPage } from '$lib/api/types';
@@ -97,8 +97,12 @@ describe('deriveEqGraphs — amp', () => {
     expect(cut.freq?.id).toBe(12);
   });
 
-  it('takes the gain swing from the bands own device-true range', () => {
-    expect(graphs[0].gainRange).toBe(12);
+  it('plots on the official editor scale of ±20 dB, not the gain knob range', () => {
+    expect(graphs[0].gainRange).toBe(20);
+  });
+
+  it('plots only the output-transformer cuts as analog', () => {
+    expect(graphs.flatMap((g) => g.bands).filter((b) => b.analog).map((b) => b.key)).toEqual(['DISTORT_XFHPF', 'DISTORT_XFLPF']);
   });
 
   it('follows the type enum: LOWSHELF selects a low shelf', () => {
@@ -138,7 +142,9 @@ describe('deriveEqGraphs — filter', () => {
     ['High-Pass', 'lowcut'],
     ['Low-Shelf', 'lowshelf'],
     ['High-Shelf', 'highshelf'],
-    ['Peaking', 'bell']
+    ['Peaking', 'bell'],
+    ['Tilt EQ', 'tilt'],
+    ['Null', 'flat']
   ])('maps the block type %s to a %s curve', (type, shape) => {
     expect(deriveFilter(type)[0].bands[0].shape).toBe(shape);
   });
@@ -161,7 +167,7 @@ describe('deriveEqGraphs — filter', () => {
     const db = (f: number) =>
       bands.reduce((sum, b) => {
         if (b.off) return sum;
-        return sum + cutDb(b.shape as 'lowcut' | 'highcut', f, paramValue(b.freq!), b.order!, b.q && paramValue(b.q));
+        return sum + responseDb(b.shape!, f, paramValue(b.freq!), { q: b.q && paramValue(b.q), order: b.order });
       }, 0);
     expect(db(20)).toBeCloseTo(0, 1);
     expect(db(5034)).toBeCloseTo(-9, 0);
@@ -213,6 +219,14 @@ describe('deriveEqGraphs — reverb EQ', () => {
 
 // ── PEQ: five typed bands, low side vs high side ──
 describe('deriveEqGraphs — PEQ', () => {
+  // Slope applies to Blocking only — a shelf keeps its 2nd-order curve whatever the dropdown says.
+  it.each([['Blocking', 1], ['Shelving', 2]])('a 6 dB/oct Slope gives a %s band order %i', (type, order) => {
+    const pg = layout('PEQ', [page('PEQ', [graph('graph_peq'), c('knob', 'PEQ_FREQ1', 0), c('knob', 'PEQ_GAIN1', 10), c('knob', 'PEQ_Q1', 5), c('dropdown', 'PEQ_TYPE1', 15), c('dropdown', 'PEQ_LOWSLOPE', 30)])]);
+    const graphs = derive(pg, [p(0, 'f'), p(5, 'q'), p(10, 'g', -20, 20)], [e(15, 'Type', [type], 0), e(30, 'Slope', ['6 dB/oct', '12 dB/oct'], 0)]);
+    expect(graphs[0].bands[0].order).toBe(order);
+    expect(!!graphs[0].bands[0].q).toBe(type === 'Shelving'); // Blocking hides its Q knob
+  });
+
   const lay = layout('PEQ', [
     page(
       'PEQ',

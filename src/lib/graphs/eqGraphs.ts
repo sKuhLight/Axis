@@ -19,6 +19,7 @@
 // explicit binding to its type enum anyway. Each row reads like one row of the device's own page.
 
 import { type EQBand, type EQShape, geqBandsFromLayout, orderFromLabel, shapeFromLabel } from './eq';
+import { isGainless } from './filterResponse';
 import type { DeviceLayout, EnumParam, LayoutControl, NamedParam } from '$lib/api/types';
 import { graphKind } from '$lib/device/deviceWidgets';
 
@@ -45,8 +46,11 @@ interface BandSpec {
   /** The band's type IS the block's own type. That selector is served as the block type, not as a page
    *  control or an enum, so its label comes from `blockTypeName`. */
   typeIsBlockType?: boolean;
-  /** Order/slope-enum symbol; sets a cut's steepness. */
+  /** Order-enum symbol: cascades the whole filter, whatever its type. */
   order?: string;
+  /** Slope-enum symbol: the steepness of a cut only. Such a band swaps its Q knob for the slope when it
+   *  becomes a cut, so the (still served) Q value no longer applies. */
+  slope?: string;
   /** Low-side band of a side-agnostic type family (PEQ) — see shapeFromLabel. */
   lowSide?: boolean;
 }
@@ -72,7 +76,7 @@ const BAND_GROUPS: BandSpec[] = [
     gain: `PEQ_GAIN${i}`,
     type: `PEQ_TYPE${i}`,
     lowSide: i <= 2,
-    order: i === 1 ? 'PEQ_LOWSLOPE' : i === 5 ? 'PEQ_HIGHSLOPE' : undefined
+    slope: i === 1 ? 'PEQ_LOWSLOPE' : i === 5 ? 'PEQ_HIGHSLOPE' : undefined
   })),
   // The two global output EQs — five untyped peaking bands each.
   ...[1, 2].flatMap((eq) =>
@@ -86,11 +90,11 @@ const BAND_GROUPS: BandSpec[] = [
 
 /** Standalone cut knobs on a graph page (no gain, no Q of their own). First-order unless the page has
  *  a slope dropdown for them. */
-const CUTS: { sym: string; shape: 'lowcut' | 'highcut'; slope?: string }[] = [
+const CUTS: { sym: string; shape: 'lowcut' | 'highcut'; slope?: string; analog?: boolean }[] = [
   { sym: 'DISTORT_HPFREQ', shape: 'lowcut' },
   { sym: 'DISTORT_HICUT', shape: 'highcut' },
-  { sym: 'DISTORT_XFHPF', shape: 'lowcut' },
-  { sym: 'DISTORT_XFLPF', shape: 'highcut' },
+  { sym: 'DISTORT_XFHPF', shape: 'lowcut', analog: true },
+  { sym: 'DISTORT_XFLPF', shape: 'highcut', analog: true },
   { sym: 'FILTER_LOWCUT', shape: 'lowcut' },
   { sym: 'FILTER_HICUT', shape: 'highcut' },
   { sym: 'REVERB_LOWCUT', shape: 'lowcut', slope: 'REVERB_LOWSLOPE' },
@@ -110,15 +114,8 @@ const hasFreqGraph = (ctls: LayoutControl[]): boolean =>
   // tremolo, phaser, RTA, megatap, modifier) plot something else and resolve to no graph here.
   ctls.some((c) => c.widget === 'graph' && graphKind(c.rawWidget) === 'freq');
 
-/** The gain swing the graph should span: the widest of its own bands' device-true ranges. */
-function gainRangeOf(bands: EQBand[]): number {
-  let r = 0;
-  for (const b of bands) {
-    const { min, max } = b.gain ?? {};
-    if (min != null && max != null) r = Math.max(r, Math.abs(min), Math.abs(max));
-  }
-  return r || 20;
-}
+/** The official editor plots every one of these graphs on ±20 dB, whatever the gain knob's own range. */
+const PAGE_GRAPH_RANGE = 20;
 
 /** Bands of one graph page, in device order: typed/peaking groups first, then the page's cut knobs. */
 function bandsOnPage(
@@ -151,15 +148,16 @@ function bandsOnPage(
     if (!freq) continue; // this group isn't on this page, or isn't live for this variant
     const typeLabel = spec.typeIsBlockType ? (blockTypeName ?? undefined) : labelOf(spec.type);
     const shape = shapeFromLabel(typeLabel, spec.lowSide ?? false); // untyped → bell
-    // Only a cut can do without a gain: the AM4's Low-Pass / High-Pass pages carry no Gain knob.
-    if (!gain && shape !== 'lowcut' && shape !== 'highcut') continue;
+    // The AM4's Low-Pass / Band-Pass / High-Pass / Notch pages carry no Gain knob, and need none.
+    if (!gain && !isGainless(shape)) continue;
+    const isCut = shape === 'lowcut' || shape === 'highcut';
     out.push({
       key: spec.freq,
       freq,
       gain,
-      q: param(spec.q),
+      q: isCut && spec.slope ? undefined : param(spec.q),
       shape,
-      order: orderFromLabel(labelOf(spec.order)) ?? 2
+      order: orderFromLabel(labelOf(spec.order ?? (isCut ? spec.slope : undefined))) ?? 2
     });
   }
   for (const cut of CUTS) {
@@ -169,6 +167,7 @@ function bandsOnPage(
       key: cut.sym,
       freq,
       shape: cut.shape,
+      analog: cut.analog,
       order: orderFromLabel(labelOf(cut.slope)) ?? 1,
       off: freq.norm != null && (cut.shape === 'lowcut' ? freq.norm <= 0.0005 : freq.norm >= 0.9995)
     });
@@ -205,7 +204,7 @@ export function deriveEqGraphs(input: {
       key: out.length ? `eq${out.length + 1}` : 'eq',
       pages: [i],
       title: pages[i].name?.trim() || 'EQ',
-      gainRange: gainRangeOf(bands),
+      gainRange: PAGE_GRAPH_RANGE,
       bands
     });
   }

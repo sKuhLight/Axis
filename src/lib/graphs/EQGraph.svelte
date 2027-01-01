@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { NamedParam } from '$lib/api/types';
   import { paramValue, normFromValue, fmtCompact } from '$lib/ui/format';
-  import { cutDb, type EQBand, type EQShape } from './eq';
+  import type { EQBand, EQShape } from './eq';
+  import { isGainless, responseDb } from './filterResponse';
   import { getEditorSurface } from '$lib/editor/editorSurface';
   const editor = getEditorSurface();
 
@@ -35,31 +36,19 @@
       shape: b.shape ?? 'bell',
       gv: b.gain ? paramValue(b.gain) : 0,
       fv: b.centerHz ?? (b.freq ? paramValue(b.freq) : 1000),
-      qv: b.q ? paramValue(b.q) : 1.4
+      qv: b.q ? paramValue(b.q) : undefined
     }))
   );
 
-  function bandDb(m: (typeof model)[number], f: number): number {
-    const { shape, fv: fc, gv: gain, qv: q, band } = m;
-    if (shape === 'lowcut' || shape === 'highcut') {
-      return band.off ? 0 : cutDb(shape, f, fc, band.order ?? 2, band.q ? q : undefined);
-    }
-    const L = Math.log10(f) - Math.log10(fc);
-    if (shape === 'bell') {
-      const s = 0.34 / Math.max(0.3, q);
-      const d = L / s;
-      return gain * Math.exp(-0.5 * d * d);
-    }
-    if (shape === 'lowshelf') return gain * (1 / (1 + Math.pow(10, 2.2 * L)));
-    if (shape === 'highshelf') return gain * (1 / (1 + Math.pow(10, -2.2 * L)));
-    return 0;
-  }
+  const bandDb = ({ shape, fv, gv, qv, band }: (typeof model)[number], f: number): number =>
+    band.off ? 0 : responseDb(shape, f, fv, { gain: gv, q: qv, order: band.order, analog: band.analog });
 
   const STEPS = 240;
   const curve = $derived.by(() => {
     const pts: string[] = [];
-    for (let i = 0; i <= STEPS; i++) {
-      const px = (i / STEPS) * cw;
+    // Sample each band's own frequency too, so a narrow peak or notch is never stepped over.
+    const xs = [...Array.from({ length: STEPS + 1 }, (_, i) => (i / STEPS) * cw), ...model.map((m) => xOf(m.fv))].sort((a, b) => a - b);
+    for (const px of xs) {
       const f = hzAt(px);
       let db = 0;
       for (const m of model) db += bandDb(m, f);
@@ -68,7 +57,6 @@
     }
     return 'M' + pts.join(' L');
   });
-  const isCut = (s: EQShape) => s === 'lowcut' || s === 'highcut';
   // composite dB at a frequency (sum of all bands) — so nodes sit ON the curve, like FabFilter
   const compAt = (f: number) => model.reduce((s, m) => s + bandDb(m, f), 0);
   const nodeY = (m: (typeof model)[number]) => yOf(Math.max(-gainRange, Math.min(gainRange, compAt(m.fv))));
@@ -85,7 +73,7 @@
     if (!m) return null;
     return {
       f: fmtCompact(m.band.freq ? m.band.freq : { norm: normFromValue(m.fv, { min: 20, max: 20000, log: true }), value: m.fv, unit: 'Hz', min: 20, max: 20000, log: true }),
-      g: isCut(m.shape) || !m.band.gain ? '—' : fmtCompact(m.band.gain),
+      g: isGainless(m.shape) || !m.band.gain ? '—' : fmtCompact(m.band.gain),
       q: m.band.q ? fmtCompact(m.band.q) : '—',
       hasQ: !!m.band.q,
       band: m.band
@@ -104,7 +92,7 @@
     const py = ((e.clientY - r.top) / r.height) * H;
     const b = drag.band;
     if (b.freq) onSet(b.freq, normFromValue(hzAt(px), b.freq));
-    if (!isCut(drag.shape) && b.gain) onSet(b.gain, normFromValue(dbAt(py), b.gain));
+    if (!isGainless(drag.shape) && b.gain) onSet(b.gain, normFromValue(dbAt(py), b.gain));
   }
   function up() {
     drag = null;

@@ -72,7 +72,7 @@ export function pickAlternate(group: readonly LayoutControl[], ctx: AlternateCon
     if (typeLabel == null) return gainIndex; // type not live → the gain knob, the commoner state
     // `isLow` only decides WHICH side a side-agnostic label means; here we care solely about
     // shelf/cut vs bell, which is side-independent, so either argument gives the same answer.
-    return shapeFromLabel(typeLabel, true) === 'bell' ? gainIndex : slopeIndex;
+    return /shelf|cut/.test(shapeFromLabel(typeLabel, true)) ? slopeIndex : gainIndex;
   }
 
   // Default: the first control that still passes the gate, else index 0 (the editor's own first).

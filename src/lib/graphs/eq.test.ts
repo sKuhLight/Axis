@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cutDb, geqBandsFromLayout, hzFromLabel, orderFromLabel, shapeFromLabel } from './eq';
+import { geqBandsFromLayout, hzFromLabel, orderFromLabel, shapeFromLabel } from './eq';
 import type { DeviceLayout, LayoutControl } from '$lib/api/types';
 
 const slider = (label: string, paramId: number): LayoutControl => ({ label, paramName: label, paramId, widget: 'slider', rawWidget: '' });
@@ -12,6 +12,15 @@ describe('shapeFromLabel', () => {
     expect(shapeFromLabel('Blocking', true)).toBe('lowcut');
     expect(shapeFromLabel('Shelving', false)).toBe('highshelf');
     expect(shapeFromLabel('Peaking', true)).toBe('bell');
+  });
+
+  // Every spelling the FM3 uses across Filter / Comp / Plex / Multitap / amp Input EQ / PEQ.
+  it.each([
+    ['Null', 'flat'], ['NULL', 'flat'], ['Band-Pass', 'bandpass'], ['BANDPASS', 'bandpass'], ['LOWPASS', 'highcut'],
+    ['HIGHPASS', 'lowcut'], ['Notch', 'notch'], ['TILT EQ', 'tilt'], ['Low-Shelf 2', 'lowshelf2'], ['HIGHSHELF 2', 'highshelf2'],
+    ['PEAKING 2', 'bell2'], ['Shelving 2', 'lowshelf2'], [undefined, 'bell']
+  ])('%s → %s', (label, shape) => {
+    expect(shapeFromLabel(label, true)).toBe(shape);
   });
 });
 
@@ -84,31 +93,6 @@ describe('geqBandsFromLayout', () => {
         knob('Level', 1)
       ]])]);
     expect(geqBandsFromLayout(layout).map((b) => b.paramId)).toEqual([57, 58, 59, 60]);
-  });
-});
-
-describe('cutDb', () => {
-  it('is already 3 dB down at the cutoff, for either side and order 1 or 2', () => {
-    for (const shape of ['lowcut', 'highcut'] as const)
-      for (const order of [1, 2]) expect(cutDb(shape, 1000, 1000, order)).toBeCloseTo(-3.01, 2);
-  });
-
-  it('falls 6 dB per octave per order', () => {
-    for (const order of [1, 2, 4]) {
-      const drop = cutDb('highcut', 1600, 100, order) - cutDb('highcut', 800, 100, order);
-      expect(drop / order).toBeCloseTo(-6, 0);
-    }
-  });
-
-  it('resonates at the cutoff when Q is high', () => {
-    expect(cutDb('highcut', 1000, 1000, 2, 10)).toBeCloseTo(20, 5);
-  });
-
-  it('matches the official editor: 4th-order low-pass at 5083 Hz + High Cut at 5088 Hz', () => {
-    const db = (f: number) => cutDb('highcut', f, 5083.3, 4, 0.707) + cutDb('highcut', f, 5088.2, 1);
-    expect(db(1000)).toBeGreaterThan(-0.5);
-    expect(db(5083)).toBeCloseTo(-9, 0);
-    expect(db(7126)).toBeCloseTo(-20, 0); // where its curve leaves the ±20 dB plot
   });
 });
 

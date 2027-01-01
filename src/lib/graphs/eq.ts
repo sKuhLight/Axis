@@ -3,7 +3,19 @@
 
 import type { DeviceLayout, NamedParam } from '$lib/api/types';
 
-export type EQShape = 'bell' | 'lowshelf' | 'highshelf' | 'lowcut' | 'highcut';
+export type EQShape =
+  | 'bell'
+  | 'bell2'
+  | 'lowshelf'
+  | 'highshelf'
+  | 'lowshelf2'
+  | 'highshelf2'
+  | 'lowcut'
+  | 'highcut'
+  | 'bandpass'
+  | 'notch'
+  | 'tilt'
+  | 'flat';
 
 /** One band of a frequency-response graph. `gain` is absent for a pure cut (a Low Cut / High Cut knob
  *  has only a frequency), `freq` for a fixed-frequency graphic-EQ band (which carries `centerHz`). */
@@ -14,30 +26,12 @@ export interface EQBand {
   q?: NamedParam;
   centerHz?: number;
   shape?: EQShape;
-  /** Filter order of a cut (1 = 6 dB/oct, 2 = 12, 4 = 24 …). Ignored by bells and shelves. */
+  /** Filter order (1 = 6 dB/oct, 2 = 12, 4 = 24 …); see `responseDb`. */
   order?: number;
+  /** Plotted as an analog filter: no digital steepening towards 20 kHz. */
+  analog?: boolean;
   /** A cut knob parked at its end stop, where the device takes the filter out of the path. */
   off?: boolean;
-}
-
-// ── cut-filter response ──
-// The official editor plots the real magnitude response of the digital filter, not a straight-line
-// approximation: it is already several dB down AT the cutoff and bends gradually around it.
-// Checked against its Low-Pass graph (4th order, 5083 Hz, Q 0.707, plus a 5088 Hz High Cut): a
-// cascade of identical 2nd-order stages plus a 1st-order cut leaves the ±20 dB plot at ~7.1 kHz.
-const SAMPLE_RATE = 48000;
-const BUTTERWORTH_Q = Math.SQRT1_2;
-
-/** Response in dB at `f` of a low/high cut at `fc`. Order sets only the steepness (more cascaded
- *  stages); `q` sets the resonance of each 2nd-order stage. */
-export function cutDb(shape: 'lowcut' | 'highcut', f: number, fc: number, order: number, q = BUTTERWORTH_Q): number {
-  // Bilinear-transform frequency warping, clamped just below Nyquist.
-  const warp = (hz: number) => Math.tan((Math.PI * Math.min(hz, SAMPLE_RATE * 0.499)) / SAMPLE_RATE);
-  const r = shape === 'highcut' ? warp(f) / warp(fc) : warp(fc) / warp(f);
-  const r2 = r * r;
-  const firstOrder = -10 * Math.log10(1 + r2);
-  const secondOrder = -10 * Math.log10((1 - r2) ** 2 + r2 / Math.max(0.05, q) ** 2);
-  return Math.floor(order / 2) * secondOrder + (order % 2) * firstOrder;
 }
 
 /** Filter order from a device option label: `4th` → 4, `12 dB/OCT` → 2. */
@@ -63,11 +57,16 @@ export function shapeFromLabel(label: string | undefined, isLow: boolean): EQSha
   const l = (label ?? '').toLowerCase();
   if (/high[\s-]*pass/.test(l)) return 'lowcut';
   if (/low[\s-]*pass/.test(l)) return 'highcut';
-  if (/low[\s-]*shelf/.test(l)) return 'lowshelf';
-  if (/high[\s-]*shelf/.test(l)) return 'highshelf';
+  if (/band[\s-]*pass/.test(l)) return 'bandpass';
+  const two = /\s2$/.test(l); // `Low-Shelf 2`, `SHELVING 2`, `Peaking 2` — a different curve, not a duplicate
+  if (/low[\s-]*shelf/.test(l)) return two ? 'lowshelf2' : 'lowshelf';
+  if (/high[\s-]*shelf/.test(l)) return two ? 'highshelf2' : 'highshelf';
   if (/block|cut/.test(l)) return isLow ? 'lowcut' : 'highcut';
-  if (/shelv/.test(l)) return isLow ? 'lowshelf' : 'highshelf';
-  return 'bell'; // peaking / notch / tilt / null → flat-or-bell default
+  if (/shelv/.test(l)) return `${isLow ? 'lowshelf' : 'highshelf'}${two ? '2' : ''}`;
+  if (/notch/.test(l)) return 'notch';
+  if (/tilt/.test(l)) return 'tilt';
+  if (/^null$/.test(l)) return 'flat';
+  return two ? 'bell2' : 'bell'; // peaking, an untyped band, or a type with no known curve
 }
 
 // ── graphic-EQ band identification ──
