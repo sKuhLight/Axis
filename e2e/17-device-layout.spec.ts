@@ -121,7 +121,7 @@ const BLOCK_PARAMS = {
   }
 };
 
-async function bootWithLayout(page: Page): Promise<void> {
+async function bootWithLayout(page: Page, blockParams: unknown = BLOCK_PARAMS): Promise<void> {
   const json = (route: Route, body: unknown, status = 200) =>
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -136,8 +136,9 @@ async function bootWithLayout(page: Page): Promise<void> {
     if (path === '/healthz') return json(route, { ok: true, api: { version: 2 }, device: 'FM3' });
     if (path === '/preset/grid') return json(route, GRID);
     if (path === '/preset/blocks') return json(route, []);
+    if (path === '/blocks') return json(route, []);
     if (path === '/ports') return json(route, { chosen: null, override: null, profileOverride: null, ports: [] });
-    if (/^\/preset\/blocks\/200\/params$/.test(path)) return json(route, BLOCK_PARAMS);
+    if (/^\/preset\/blocks\/200\/params$/.test(path)) return json(route, blockParams);
     // everything else (meters, monitors, cab, selects…) → benign empty; all boot reads are guarded.
     return json(route, {});
   });
@@ -221,5 +222,69 @@ test.describe('Pinned control kinds', () => {
     await expect(knob.locator('.param-ring')).toHaveCount(0);
     await expect(dropdown.locator('.param-ring')).toHaveCount(0);
     await expect(toggle.locator('.param-ring')).toHaveCount(0);
+  });
+});
+
+// Every frequency-response graph (PEQ, amp, filter, compressor sidechain, …) is one component, so one
+// of them stands in for all. The canvas draws it under a scale transform — hence measuring on screen.
+test.describe('EQ graph frequency cursor', () => {
+  const freq = { id: 20, name: 'Freq 1', value: 0, norm: 0.5, min: 20, max: 20000, log: true, unit: 'Hz' };
+  const gain = { id: 21, name: 'Gain 1', value: 0, norm: 0.75, min: -20, max: 20, unit: 'dB' };
+  const EQ_PARAMS = {
+    ...BLOCK_PARAMS,
+    named: [freq, gain],
+    enums: [],
+    layout: {
+      ...BLOCK_PARAMS.layout,
+      pages: [
+        {
+          name: 'EQ',
+          rows: [
+            { section: 'parameters', controls: [{ label: '', paramName: null, paramId: null, widget: 'graph', rawWidget: 'graph_peq' }] },
+            {
+              section: 'parameters',
+              controls: [
+                { label: 'Freq 1', paramName: 'PEQ_FREQ1', paramId: 20, widget: 'knob', rawWidget: 'knob' },
+                { label: 'Gain 1', paramName: 'PEQ_GAIN1', paramId: 21, widget: 'knob', rawWidget: 'knob' }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  };
+
+  test('a labelled bar follows the pointer and leaves with it', async ({ page }) => {
+    await bootWithLayout(page, EQ_PARAMS);
+    await selectDriveBlock(page);
+    const graph = page.getByRole('application', { name: 'EQ response' });
+    await expect(graph).toBeVisible();
+    await graph.scrollIntoViewIfNeeded();
+    const bar = graph.locator('line.cursor');
+    const label = graph.getByTestId('eq-cursor');
+    await expect(bar).toHaveCount(0);
+
+    const box = (await graph.boundingBox())!;
+    const y = box.y + box.height * 0.7;
+    // 20 Hz – 20 kHz is three decades, so the thirds land on 200 Hz and 2 kHz.
+    for (const [at, hz] of [[1 / 3, 200], [2 / 3, 2000]]) {
+      const x = box.x + box.width * at;
+      await page.mouse.move(x, y);
+      await expect(bar).toHaveCount(1);
+      const barX = await bar.evaluate((el) => el.getBoundingClientRect().left);
+      expect(Math.abs(barX - x)).toBeLessThan(2);
+      const [num, unit] = (await label.textContent())!.trim().split(' ');
+      const shown = Number(num) * (unit === 'kHz' ? 1000 : 1);
+      expect(Math.abs(shown / hz - 1)).toBeLessThan(0.02);
+    }
+
+    // At the very edge the label stays inside the plot.
+    await page.mouse.move(box.x + box.width - 2, y);
+    const lb = (await label.boundingBox())!;
+    expect(lb.x + lb.width).toBeLessThanOrEqual(box.x + box.width + 1);
+
+    await page.mouse.move(box.x + box.width / 2, box.y - 40);
+    await expect(bar).toHaveCount(0);
+    await expect(label).toHaveCount(0);
   });
 });

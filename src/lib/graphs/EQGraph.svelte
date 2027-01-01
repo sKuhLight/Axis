@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { NamedParam } from '$lib/api/types';
-  import { paramValue, normFromValue, fmtCompact } from '$lib/ui/format';
+  import { paramValue, normFromValue, fmtCompact, fmtValue } from '$lib/ui/format';
   import type { EQBand, EQShape } from './eq';
   import { isGainless, responseDb } from './filterResponse';
   import { getEditorSurface } from '$lib/editor/editorSurface';
@@ -79,6 +79,21 @@
       band: m.band
     };
   });
+  // ── hover cursor: a vertical bar under the pointer, labelled with the frequency it points at ──
+  let hoverX = $state<number | null>(null);
+  const cursor = $derived.by(() => {
+    if (hoverX == null || cw <= 0) return null;
+    const label = fmtValue({ norm: hoverX / cw, unit: 'Hz', min: FMIN, max: FMAX, log: true });
+    const w = label.length * 6 + 12; // 10px mono ≈ 6px per character
+    // The label follows the bar but stops at the plot edges so it is never clipped.
+    return { x: hoverX, label, w, lx: Math.max(2, Math.min(cw - w - 2, hoverX - w / 2)) };
+  });
+  function hover(e: PointerEvent, svg: SVGSVGElement) {
+    if (e.pointerType === 'touch') return; // a finger has no hover, and would leave the bar stranded
+    // Against the on-screen rect, because the device canvas draws this graph under a scale transform.
+    const r = svg.getBoundingClientRect();
+    hoverX = Math.max(0, Math.min(cw, ((e.clientX - r.left) / r.width) * cw));
+  }
   function down(e: PointerEvent, m: (typeof model)[number]) {
     e.preventDefault();
     (e.target as Element).setPointerCapture?.(e.pointerId);
@@ -119,9 +134,9 @@
     height={H}
     role="application"
     aria-label="EQ response"
-    onpointermove={(e) => move(e, e.currentTarget)}
+    onpointermove={(e) => { hover(e, e.currentTarget); move(e, e.currentTarget); }}
     onpointerup={up}
-    onpointerleave={up}
+    onpointerleave={() => { hoverX = null; up(); }}
     onpointerdown={bgTap}
   >
     <rect x="0.5" y="0.5" width={cw - 1} height={H - 1} rx="11" fill="var(--bg)" stroke="var(--border)" stroke-width="1" />
@@ -132,6 +147,9 @@
     {/each}
     <path d="{curve} L{cw},{H / 2} L0,{H / 2} Z" fill={accent} opacity="0.12" />
     <path d={curve} fill="none" stroke={accent} stroke-width="2" />
+    {#if cursor}
+      <line class="cursor" x1={cursor.x} y1="0" x2={cursor.x} y2={H} stroke-width="1" />
+    {/if}
     {#each model as m (m.band.key)}
       <g class="node" class:fixed={!m.band.freq} class:sel={activeKey === m.band.key} onpointerdown={(e) => down(e, m)} onwheel={(e) => wheel(e, m.band)} role="button" tabindex="-1" aria-label="{m.band.gain?.name ?? m.band.freq?.name ?? 'EQ'} band">
         <circle cx={xOf(m.fv)} cy={nodeY(m)} r={mob ? 22 : 13} fill="transparent" />
@@ -141,6 +159,13 @@
         <circle cx={xOf(m.fv)} cy={nodeY(m)} r={mob ? 8.5 : 6.5} fill={accent} style="stroke:var(--bg)" stroke-width="2" />
       </g>
     {/each}
+    {#if cursor}
+      <!-- On the frequency axis, over the grid labels; the top edge belongs to the title and the drag readout. -->
+      <g class="cursorlbl" data-testid="eq-cursor">
+        <rect x={cursor.lx} y={H - 18} width={cursor.w} height="15" rx="4" stroke-width="1" />
+        <text x={cursor.lx + cursor.w / 2} y={H - 7} text-anchor="middle" font-size="10" font-family="var(--font-mono)">{cursor.label}</text>
+      </g>
+    {/if}
   </svg>
   {#if hud}
     <div class="rd mono" class:mob>
@@ -169,6 +194,20 @@
     display: block;
     border-radius: 11px;
     touch-action: none;
+  }
+  .cursor {
+    stroke: var(--text-mut);
+    pointer-events: none;
+  }
+  .cursorlbl {
+    pointer-events: none;
+  }
+  .cursorlbl rect {
+    fill: var(--bg);
+    stroke: var(--border2);
+  }
+  .cursorlbl text {
+    fill: var(--text);
   }
   .node {
     cursor: grab;
