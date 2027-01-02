@@ -282,6 +282,8 @@ test.describe('EQ graph frequency cursor', () => {
     await page.mouse.move(box.x + box.width - 2, y);
     const lb = (await label.boundingBox())!;
     expect(lb.x + lb.width).toBeLessThanOrEqual(box.x + box.width + 1);
+    // …and sits at the top, clear of the grid's own frequency labels along the bottom.
+    expect(lb.y + lb.height).toBeLessThan(box.y + box.height / 4);
 
     await page.mouse.move(box.x + box.width / 2, box.y - 40);
     await expect(bar).toHaveCount(0);

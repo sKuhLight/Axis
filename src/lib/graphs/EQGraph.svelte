@@ -136,10 +136,10 @@
       </g>
     {/each}
     {#if cursor}
-      <!-- On the frequency axis, over the grid labels, so it reads as an axis value. -->
+      <!-- At the top, so it never covers the grid's own frequency labels along the bottom. -->
       <g class="cursorlbl" data-testid="eq-cursor">
-        <rect x={cursor.lx} y={H - 18} width={cursor.w} height="15" rx="4" stroke-width="1" />
-        <text x={cursor.lx + cursor.w / 2} y={H - 7} text-anchor="middle" font-size="10" font-family="var(--font-mono)">{cursor.label}</text>
+        <rect x={cursor.lx} y="3" width={cursor.w} height="15" rx="4" stroke-width="1" />
+        <text x={cursor.lx + cursor.w / 2} y="14" text-anchor="middle" font-size="10" font-family="var(--font-mono)">{cursor.label}</text>
       </g>
     {/if}
   </svg>
