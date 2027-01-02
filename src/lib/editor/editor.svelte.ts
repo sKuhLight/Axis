@@ -8,10 +8,12 @@ import { appSettings } from '$lib/platform/appSettings.svelte';
 import { defaultBlockLibraryPath } from './blockLibraryPath';
 import { blockLibrary } from './blockLibrary.svelte';
 import { history } from './history.svelte';
+import { MacroStore, type MacrosHost } from './macros.svelte';
 import { metronome } from './metronome.svelte';
 import { notifyMutation } from './syncBus';
 import type { Cell } from '$lib/device/grid';
 import { baseName, packFor } from '$lib/device/blocks';
+import { fmtControlValue } from '$lib/ui/format';
 import { isWebBuild } from '$lib/platform/buildMode';
 import type { NamedParam, EnumParam, ConnPick, ProfileKey, DebugReport, DeviceEvent, DecodedBlockFile } from '$lib/api/types';
 import type { EditorSurface } from './editorSurface';
@@ -43,6 +45,7 @@ export let presetBuffer: PresetBufferStore;
 export let gridEditing: GridEditingStore;
 export let paramEditing: ParamEditingStore;
 export let telemetry: TelemetryStore;
+export let macros: MacroStore;
 
 /** Context for the PresetPicker's save-to-device mode: what is being saved, shown in the dialog chrome. */
 export interface SlotPickerSaveContext {
@@ -152,10 +155,29 @@ class EditorStore {
       showToast: (text, accent) => e.showToast(text, accent),
       clearLooperWave: () => { e.looperWave = null; },
       applyTempo: (bpm) => e.#device.applyTempo(bpm),
-      get virtualEffectIds() { return e.#device.virtualEffectIds; }
+      get virtualEffectIds() { return e.#device.virtualEffectIds; },
+      onParamEdit: (step) => e.#macros.capture(step)
     };
   };
   #param = paramEditing = new ParamEditingStore(this.#paramEditingHost());
+
+  // ── macros ──
+  #macrosHost = (): MacrosHost => {
+    const e = this;
+    return {
+      get layout() { return e.#grid.layout; },
+      get status() { return e.#grid.status; },
+      get legacyAm4() { return !e.isV2 && e.isAm4; },
+      get model() { return e.detected?.short || e.layout.model || null; },
+      echo: (s) => (s.continuous ? e.#param.applyParamEcho(s.eid, s.paramId, s.value) : e.#param.applyEnumEcho(s.eid, s.paramId, s.value)),
+      reloadOpenBlock: async (eids) => {
+        const open = e.#param.selected?.effectId;
+        if (open != null && eids.has(open)) await e.#param.reloadParams();
+      },
+      showToast: (text, accent) => e.showToast(text, accent)
+    };
+  };
+  #macros = macros = new MacroStore(this.#macrosHost());
 
   // ── telemetry slice (M4a) ──
   // SSE, tuner/CPU/levels/traffic readouts, live meters, polling mode, Faro + debug reports.
@@ -264,6 +286,11 @@ class EditorStore {
       load: () => this.load(),
       reloadParams: () => this.#param.reloadParams(),
       echoParam: (eid, pid, norm) => this.applyDeviceEvent({ type: 'param', effectId: eid, paramId: pid, norm }),
+      paramReplayed: (op, value) => {
+        if (!op.continuous) this.#param.applyEnumEcho(op.eid, op.paramId, value);
+        const label = value === op.from ? op.fromLabel : op.toLabel;
+        this.#macros.amend(op.eid, op.paramId, value, op.continuous ? fmtControlValue({ ...op, norm: value }) : label ?? String(value));
+      },
       toast: (text, accent) => this.showToast(text, accent),
       isLegacyAm4: () => !this.isV2 && this.isAm4
     });
@@ -424,6 +451,7 @@ class EditorStore {
   #applyConfig = (id: string, data: unknown) => {
     const cache = (k: string) => { try { localStorage.setItem(k, JSON.stringify(data)); } catch { /* */ } };
     if ((id === 'swipe' || id === 'layouts') && data && typeof data === 'object') this.#param.applyRemoteConfig(id, data);
+    else if (id === 'macros') this.#macros.applyRemoteConfig(data);
     else if (id === 'savedFilters') cache('axs.pb.saved');
     else if (id === 'tags' || id === 'collections' || id === 'favs' || id === 'tagColors') library.applyRemoteConfig(id, data);
   };

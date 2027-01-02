@@ -55,6 +55,8 @@ export const AXIS_WORKBENCH_WIDGET_TYPES = [
   'axis.paramControl',
   // Section header / divider inside My Controls — see myControlsSections.ts.
   'axis.sectionHeader',
+  // Macro button placed among the pinned controls — see myControlsMacros.ts.
+  'axis.macro',
   'axis.hint',
   'axis.legal',
   'axis.telemetry'

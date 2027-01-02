@@ -50,6 +50,7 @@ export const AXIS_WIDGET_EST_WIDTHS: Record<string, number> = {
   // but the table must cover every registered type or the fallback silently
   // takes over.
   'axis.sectionHeader': 120,
+  'axis.macro': 88,
   // Telemetry monitor (META-17): mode label + P/B/R quick-switch + TX/RX rates + loops indicator.
   'axis.telemetry': 190
 };

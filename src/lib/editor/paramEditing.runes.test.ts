@@ -65,7 +65,8 @@ function makeHost(): FakeHost {
     showToast: vi.fn(),
     clearLooperWave: vi.fn(),
     applyTempo: vi.fn(),
-    virtualEffectIds: new Set([1, 2, 3, 199])
+    virtualEffectIds: new Set([1, 2, 3, 199]),
+    onParamEdit: vi.fn()
   };
 }
 let host: FakeHost;
@@ -527,5 +528,34 @@ describe('openBlockRev', () => {
     expect(blockParams).not.toHaveBeenCalled();
     store.setEnum({ id: 130, name: 'Speaker Imp. Curve', paramName: 'DISTORT_SPKRMODEL', value: 0, options: [] }, 40);
     await vi.waitFor(() => expect(store.params[0].norm).toBe(0.6));
+  });
+});
+
+describe('edit reporting (macro recording)', () => {
+  const knob = (): NamedParam => ({ id: 3, name: 'Drive', value: 1, norm: 0.1, min: 0, max: 10 });
+  const sw = (): EnumParam => ({ id: 4, name: 'Type', value: 0, options: [{ value: 0, label: 'OFF' }, { value: 1, label: 'ON' }] });
+
+  it('reports open-block and pinned edits with a readable value', () => {
+    vi.useFakeTimers();
+    const { store } = fresh();
+    store.setParam(knob(), 0.5);
+    store.setEnum(sw(), 1);
+    store.selKey = null;
+    store.setPinnedParam(7, knob(), 0.2);
+    store.setPinnedEnum(7, sw(), 1);
+    expect(vi.mocked(host.onParamEdit).mock.calls.map(([s]) => [s.eid, s.paramId, s.continuous, s.value, s.block, s.display])).toEqual([
+      [7, 3, true, 0.5, 'Amp 1', '5.0'],
+      [7, 4, false, 1, 'Amp 1', 'ON'],
+      [7, 3, true, 0.2, 'Amp 1', '2.0'],
+      [7, 4, false, 1, 'Amp 1', 'ON']
+    ]);
+  });
+
+  it('leaves out device-global settings, which no preset owns', () => {
+    vi.useFakeTimers();
+    const { store } = fresh();
+    store.setParam({ ...knob(), effectId: 1 }, 0.5);
+    store.setPinnedEnum(1, sw(), 1);
+    expect(host.onParamEdit).not.toHaveBeenCalled();
   });
 });

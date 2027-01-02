@@ -57,6 +57,7 @@ describe('Axis Workbench integration contracts', () => {
       'axis.fcSwitchView',
       'axis.paramControl',
       'axis.sectionHeader',
+      'axis.macro',
       'axis.hint',
       'axis.legal',
       'axis.telemetry'

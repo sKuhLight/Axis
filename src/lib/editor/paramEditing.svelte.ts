@@ -4,10 +4,11 @@ import { forgefx, ForgeError } from '$lib/api/forgefx';
 import type { Cell, Layout } from '$lib/device/grid';
 import { monitorsByFamily } from '$lib/device/deviceMonitors';
 import { geqBandsFromLayout } from '$lib/graphs/eq';
-import { normFromValue, paramValue } from '$lib/ui/format';
+import { fmtControlValue, normFromValue, paramValue } from '$lib/ui/format';
 import type { DecodedBlockFile, DeviceLayout, EnumParam, MeterVal, NamedParam, ResolvedTab, TabDef } from '$lib/api/types';
 import { history } from './history.svelte';
 import { loadLayouts, loadSwipe, newTabId, resolveTabs, saveLayouts, saveSwipe, type SwipeCtrl } from './layouts';
+import type { MacroStep } from './macroSteps';
 import { isMetronomeLevel, isMetronomeSwitch, isTempoKnob, metronome, METRONOME_DEVICE } from './metronome.svelte';
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
@@ -28,6 +29,8 @@ export interface ParamEditingHost {
   applyTempo: (bpm: number) => void;
   /** effectIds of the virtual effects (Setup, Controllers, …): in every preset, never on the grid. */
   readonly virtualEffectIds: ReadonlySet<number>;
+  /** A user edit to a control on a placed block, whatever surface it came from. */
+  onParamEdit: (step: MacroStep) => void;
 }
 
 export class ParamEditingStore {
@@ -229,6 +232,7 @@ export class ParamEditingStore {
       const p = this.params.find((x) => x.id === ctl.id);
       if (p) p.norm = norm;
     }
+    this.#reportEdit(cell.effectId, { id: ctl.id, name: ctl.name, ...m.vals[ctl.id] }, norm);
     const swipeKey = `${cell.effectId}:${ctl.id}`;
     clearTimeout(this.#sendTimers[swipeKey]);
     this.#sendTimers[swipeKey] = setTimeout(() => forgefx.setParam(cell.effectId, ctl.id, norm, true).catch(() => {}), 50);
@@ -347,11 +351,20 @@ export class ParamEditingStore {
    *  preset's undo stack. */
   #isPresetParam = (p: { effectId?: number }): boolean =>
     p.effectId == null || this.#cellFor(p.effectId) != null;
+  /** Report a user edit for macro recording. Device-global settings (no grid cell) are left out. */
+  #reportEdit = (eid: number, p: NamedParam | EnumParam, value: number) => {
+    const block = this.#cellFor(eid)?.display;
+    if (block == null || p.id == null) return;
+    const options = 'options' in p ? p.options : null;
+    const display = options ? options.find((o) => o.value === value)?.label ?? String(value) : fmtControlValue({ ...p, norm: value });
+    this.#host.onParamEdit({ eid, paramId: p.id, continuous: !options, value, block, param: p.name, display });
+  };
   setPinnedParam = (effectId: number, p: NamedParam, v: number) => {
     if (this.selected?.effectId === effectId) { this.setParam(p, v); return; }
     if (p.id == null) return;
     const from = p.norm ?? 0;
     p.norm = v;
+    this.#reportEdit(effectId, p, v);
     this.pinnedParams = { ...this.pinnedParams };
     const cell = this.#cellFor(effectId);
     // Judge by the bound effect: a pinned Setup/Controllers control is a device setting, not preset content.
@@ -368,6 +381,7 @@ export class ParamEditingStore {
     if (this.selected?.effectId === effectId) { this.setEnum(e, value); return; }
     const from = e.value;
     e.value = value;
+    this.#reportEdit(effectId, e, value);
     this.pinnedParams = { ...this.pinnedParams };
     const cell = this.#cellFor(effectId);
     if (from !== value && this.#isPresetParam({ effectId })) history.record({ kind: 'param', eid: effectId, paramId: e.id, continuous: false, from, to: value, block: cell?.display ?? e.name, param: e.name, fromLabel: e.options.find((o) => o.value === from)?.label, toLabel: e.options.find((o) => o.value === value)?.label });
@@ -465,6 +479,7 @@ export class ParamEditingStore {
       }
     }
     if (p.id == null || eid == null) return;
+    this.#reportEdit(eid, p, v);
     if (this.#isPresetParam(p)) history.recordGesture({ kind: 'param', eid, paramId: p.id, continuous: true, from, to: v, block: c.display, param: p.name, min: p.min, max: p.max, unit: p.unit, log: p.log });
     const pid = p.id as number;
     if (isMetronomeLevel(eid, p.paramName))
@@ -484,6 +499,7 @@ export class ParamEditingStore {
     if (!c || (!c.pack && !this.#host.paramsWithoutPack)) return;
     const eid = e.effectId ?? c.effectId;
     if (eid == null) return;
+    this.#reportEdit(eid, e, value);
     if (from !== value && this.#isPresetParam(e)) history.record({ kind: 'param', eid, paramId: e.id, continuous: false, from, to: value, block: c.display, param: e.name, fromLabel: e.options.find((o) => o.value === from)?.label, toLabel: e.options.find((o) => o.value === value)?.label });
     if (isMetronomeSwitch(eid, e.paramName)) metronome.applySwitch(value > 0);
     (this.#host.legacyAm4 ? forgefx.am4SetParamValue(eid, e.id, value) : forgefx.setParam(eid, e.id, value, false)).then(() => {
@@ -595,6 +611,18 @@ export class ParamEditingStore {
       m.vals = { ...m.vals, [paramId]: { ...(prev ?? { value: 0 }), norm, value } };
       this.meters = { ...this.meters, [effectId]: { ...m } };
     }
+  };
+  /** The discrete counterpart of `applyParamEcho`: a dropdown or switch the device now holds at `value`. */
+  applyEnumEcho = (effectId: number, paramId: number, value: number) => {
+    const set = (enums: EnumParam[] | undefined): boolean => {
+      const e = enums?.find((x) => x.id === paramId);
+      if (!e || e.value === value) return false;
+      e.value = value;
+      return true;
+    };
+    if (this.selected?.effectId === effectId && set(this.enums)) { this.enums = [...this.enums]; this.openBlockRev++; }
+    if (set(this.crossParams[effectId]?.enums)) this.crossParams = { ...this.crossParams };
+    if (set(this.pinnedParams[effectId]?.enums)) this.pinnedParams = { ...this.pinnedParams };
   };
   applyRemoteConfig = (id: 'swipe' | 'layouts', data: object) => {
     const key = id === 'swipe' ? 'axis.swipe.v1' : 'axis.layouts.v1';

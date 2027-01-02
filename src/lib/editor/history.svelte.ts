@@ -74,6 +74,8 @@ interface HistoryHost {
   load(): Promise<void>;
   reloadParams(): Promise<void>;
   echoParam(eid: number, paramId: number, norm: number): void;
+  /** An undo/redo put a parameter back to `value` on the device. */
+  paramReplayed?(op: Extract<HistoryOp, { kind: 'param' }>, value: number): void;
   toast(text: string, accent?: string): void;
   isLegacyAm4(): boolean;
 }
@@ -272,6 +274,7 @@ class HistoryStore {
         } else {
           await (legacyAm4 ? forgefx.am4SetParamValue(op.eid, op.paramId, v) : forgefx.setParam(op.eid, op.paramId, v, false));
         }
+        this.#host?.paramReplayed?.(op, v);
         return;
       }
       case 'bypass': return void await forgefx.setBypass(op.eid, dir === 'undo' ? op.from : op.to);

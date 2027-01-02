@@ -41,6 +41,7 @@ import AxisGridModeWidget from './widgets/AxisGridModeWidget.svelte';
 import AxisHintWidget from './widgets/AxisHintWidget.svelte';
 import AxisHistoryWidget from './widgets/AxisHistoryWidget.svelte';
 import AxisLegalWidget from './widgets/AxisLegalWidget.svelte';
+import AxisMacroWidget from './widgets/AxisMacroWidget.svelte';
 import AxisLogoWidget from './widgets/AxisLogoWidget.svelte';
 import AxisParamControlWidget from './widgets/AxisParamControlWidget.svelte';
 import AxisPresetWidget from './widgets/AxisPresetWidget.svelte';
@@ -60,6 +61,7 @@ import { createAxisNavigationPanelAction } from './axisWorkbenchNavigationAction
 import { isAxisNavigationEntryActive } from './axisNavigationActiveState';
 import { AXIS_SECTION_HEADER_TYPE, axisMyControlsSectionRemovalIds, axisSectionHeaderLabel, isAxisSectionHeader } from './myControlsSections';
 import { AXIS_MY_CONTROLS_ZONE } from './myControlsPanel';
+import { AXIS_MACRO_WIDGET_TYPE } from './myControlsMacros';
 import { overlays } from '$lib/overlay/overlays.svelte';
 import { axisWorkbenchController } from './axisWorkbenchStore.svelte';
 import {
@@ -149,6 +151,7 @@ const AXIS_WIDGET_COMPONENTS: Record<string, WorkbenchWidgetComponent> = {
   'axis.fcSwitchView': AxisFcSwitchViewWidget,
   'axis.paramControl': AxisParamControlWidget,
   'axis.sectionHeader': AxisSectionHeaderWidget,
+  'axis.macro': AxisMacroWidget,
   'axis.hint': AxisHintWidget,
   'axis.legal': AxisLegalWidget,
   'axis.telemetry': AxisTelemetryWidget
@@ -163,19 +166,21 @@ registry.registerWidgetSizing({ estWidth: axisWidgetEstWidth, isKeep: axisWidget
 // Pinned Controls' remove action — a pin board, not layout editing. Removing a
 // section header cascades to the controls under it (`myControlsSections.ts`); a
 // divider or an ordinary control removes just itself. A named header reads
-// "Remove whole section", everything else "Remove".
+// "Remove whole section", everything else "Remove" — except a macro, which goes
+// back to the strip at the top rather than away.
 registry.registerWidgetMenu({
   menuItems: (widget, doc, controller) => {
     if (widget.zone !== AXIS_MY_CONTROLS_ZONE) return [];
     const removalIds = widget.type === AXIS_SECTION_HEADER_TYPE ? axisMyControlsSectionRemovalIds(doc, widget.id) : [widget.id];
     const layout = selectActiveLayout(doc);
     const removalLocked = removalIds.some((id) => layout?.widgets[id]?.locked);
-    const label = isAxisSectionHeader(widget) && axisSectionHeaderLabel(widget) ? 'Remove whole section' : 'Remove';
+    const toStrip = widget.type === AXIS_MACRO_WIDGET_TYPE;
+    const label = toStrip ? 'Move to top strip' : isAxisSectionHeader(widget) && axisSectionHeaderLabel(widget) ? 'Remove whole section' : 'Remove';
     return [
       {
         id: 'remove',
         label,
-        danger: true,
+        danger: !toStrip,
         disabled: removalLocked,
         run: () => controller.dispatch({ type: 'widget.hide', widgetIds: removalIds })
       }

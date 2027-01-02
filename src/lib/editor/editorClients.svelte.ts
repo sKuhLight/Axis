@@ -2,12 +2,13 @@ import {
   deviceSession,
   editor,
   gridEditing,
+  macros,
   paramEditing,
   presetBuffer,
   telemetry
 } from './editor.svelte';
 
-export { deviceSession, gridEditing, paramEditing, presetBuffer, telemetry };
+export { deviceSession, gridEditing, macros, paramEditing, presetBuffer, telemetry };
 
 type Editor = typeof editor;
 

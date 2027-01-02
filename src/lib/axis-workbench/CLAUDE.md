@@ -94,6 +94,10 @@ doubt, start in `axis-workbench/` and promote later — never the reverse.
   widget (`renderRegistry.ts`). The generic layout menu is retired, so Pinned
   Controls is the only widget with a context menu at all. A **blank divider** is not
   a section — it cascades nothing, same as removing an ordinary control.
+- **`myControlsMacros.ts` — macro buttons inside My Controls.** A macro (`editor/macros.svelte.ts`)
+  shows in the strip at the top of the panel unless an `axis.macro` widget in the zone
+  points at it (`state.macroId`). There is no separate placement flag: no visible widget
+  means strip, so removing the widget or its whole section never loses a macro.
 - `widgets/` — one component per widget type (`AxisLogoWidget.svelte`,
   `AxisPresetWidget.svelte`, …), each registered directly against its own type in
   `axisWorkbenchRegistry.ts` — no switch. Each widget owns its own scoped `<style>`;

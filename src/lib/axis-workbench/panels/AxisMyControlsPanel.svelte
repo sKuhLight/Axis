@@ -7,6 +7,9 @@
     type PanelInstance
   } from '../../workbench';
   import { getWorkbenchContext } from '../../workbench/svelte/context';
+  import { macros } from '$lib/editor/editorClients.svelte';
+  import AxisMacroEditor from './AxisMacroEditor.svelte';
+  import AxisMacroStrip from './AxisMacroStrip.svelte';
   import { AXIS_MY_CONTROLS_EMPTY_LABEL } from '../myControlsPanel';
   import {
     AXIS_SECTION_DEFAULT_LABEL,
@@ -41,24 +44,32 @@
 </script>
 
 <section class="custom-panel" role="group" aria-label={panel.title ?? 'Pinned Controls'}>
-  <WidgetZone
-    {zone}
-    variant="grid"
-    gridColumns={grid.columns}
-    gridMinColumnWidth={grid.minColumnWidth}
-    gridRowHeight={grid.rowHeight}
-    gridGap={grid.gap}
-    emptyLabel={AXIS_MY_CONTROLS_EMPTY_LABEL}
-  />
-  {#if !widgets.length && !$controller.editMode}
-    <!-- WidgetZone hides an empty zone entirely unless layout editing is on, so
-         the panel owns its own resting empty state — otherwise a fresh user opens
-         Pinned Controls to a blank rectangle with no clue how to fill it. -->
-    <p class="empty">{AXIS_MY_CONTROLS_EMPTY_LABEL}</p>
+  {#if macros.draft}
+    <AxisMacroEditor />
   {/if}
-  <div class="section-tools">
-    <button type="button" onclick={addSection}>＋ Section</button>
-    <button type="button" onclick={() => addSectionMarker('')}>＋ Divider</button>
+  <!-- Hidden rather than unmounted: a remount would drop every pinned control's live values. -->
+  <div class="controls" hidden={!!macros.draft}>
+    <AxisMacroStrip />
+    <WidgetZone
+      {zone}
+      variant="grid"
+      gridColumns={grid.columns}
+      gridMinColumnWidth={grid.minColumnWidth}
+      gridRowHeight={grid.rowHeight}
+      gridGap={grid.gap}
+      emptyLabel={AXIS_MY_CONTROLS_EMPTY_LABEL}
+    />
+    {#if !widgets.length && !$controller.editMode}
+      <!-- WidgetZone hides an empty zone entirely unless layout editing is on, so
+           the panel owns its own resting empty state — otherwise a fresh user opens
+           Pinned Controls to a blank rectangle with no clue how to fill it. -->
+      <p class="empty">{AXIS_MY_CONTROLS_EMPTY_LABEL}</p>
+    {/if}
+    <div class="section-tools">
+      <button type="button" class="record" onclick={() => macros.startRecording()} disabled={!macros.canRecord}>Record macro</button>
+      <button type="button" onclick={addSection}>＋ Section</button>
+      <button type="button" onclick={() => addSectionMarker('')}>＋ Divider</button>
+    </div>
   </div>
 </section>
 
@@ -73,6 +84,13 @@
     background:
       linear-gradient(rgba(255, 255, 255, 0.018), transparent 110px),
       var(--bg);
+  }
+  /* No box of its own, so the sticky bands inside still stick to the panel. */
+  .controls {
+    display: contents;
+  }
+  .controls[hidden] {
+    display: none;
   }
   /* Sits below the grid rather than in it: adding a section is panel chrome, not
      a widget, and it must stay reachable when the panel is empty. Sticky to the
@@ -97,7 +115,20 @@
     font: 600 10px/1 var(--font-mono);
     letter-spacing: 0.08em;
   }
-  .section-tools button:hover {
+  .section-tools .record::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--danger);
+  }
+  .section-tools button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .section-tools button:hover:not(:disabled) {
     border-color: var(--accent);
     color: var(--text);
   }
