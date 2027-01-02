@@ -108,6 +108,46 @@ export function planConnect(
   return { ok: true, ops, label: `Connected ${src.display} → r${destRow + 1}c${destCol + 1}`, newShunts, cables };
 }
 
+/**
+ * Swap the BLOCK at `target` for a different one, keeping its cables. `rewire: false` is for devices
+ * without grid routing (a fixed chain): the swap is then just clear + place, with no cable ops in
+ * either direction — those devices reject cable writes, which would fail the undo too.
+ */
+export function planReplaceBlock(
+  cells: RouteCell[],
+  shunts: RouteCell[],
+  target: RouteCell,
+  block: { blockId: number; display: string },
+  rewire = true,
+): RoutePlan {
+  if (target.kind !== 'block') return err('Target is not a block');
+  const inRows = rewire ? target.fromRows.slice() : [];
+  const outRows = rewire ? outgoingRows(cells, shunts, target.row, target.col) : [];
+  const { ops, cables } = swapCellOps(target, block, inRows, outRows);
+  return { ok: true, ops, label: `Changed ${target.display} to ${block.display}`, newShunts: [], cables };
+}
+
+/** Clear `target`, place `block` there, then wire it exactly as the old occupant was wired. The
+ *  cleared cell's wiring is carried on the remove op so undo restores it intact. */
+function swapCellOps(
+  target: RouteCell,
+  block: { blockId: number; display: string },
+  inRows: number[],
+  outRows: number[],
+): { ops: HistoryOp[]; cables: CableSeg[] } {
+  const { row, col } = target;
+  const cables: CableSeg[] = [
+    ...inRows.map((fr) => ({ srcRow: fr, srcCol: col - 1, destRow: row })),
+    ...outRows.map((dr) => ({ srcRow: row, srcCol: col, destRow: dr })),
+  ];
+  const ops: HistoryOp[] = [
+    { kind: 'remove', row, col, blockId: target.effectId, display: target.kind === 'shunt' ? 'Shunt' : target.display, inRows, outRows },
+    { kind: 'place', row, col, blockId: block.blockId, display: block.display },
+    ...cables.map((seg) => ({ kind: 'cable', ...seg, connect: true }) as const),
+  ];
+  return { ops, cables };
+}
+
 /** Rows of column `col+1` that are currently fed from `(row,col)` — a cell's downstream taps. */
 function outgoingRows(cells: RouteCell[], shunts: RouteCell[], row: number, col: number): number[] {
   return [...cells, ...shunts].filter((c) => c.col === col + 1 && c.fromRows.includes(row)).map((c) => c.row);
@@ -141,23 +181,11 @@ export function planReplaceShunt(
     // clearing the source drops its own wires — carried on the remove op so undo restores them
     ops.push({ kind: 'remove', row: src.row, col: src.col, blockId: src.effectId, display: src.display, inRows: src.fromRows.slice(), outRows: srcOutputs });
   }
-  // clear the shunt (drops its cables) — carried so undo restores the shunt intact
-  ops.push({ kind: 'remove', row: target.row, col: target.col, blockId: target.effectId, display: 'Shunt', inRows: shuntInputs, outRows: shuntOutputs });
-  // drop the block into the shunt's cell
-  ops.push({ kind: 'place', row: target.row, col: target.col, blockId: block.blockId, display: block.display });
-  // re-wire the block exactly as the shunt was wired
-  const cables: CableSeg[] = [];
-  for (const fr of shuntInputs) {
-    ops.push({ kind: 'cable', srcRow: fr, srcCol: target.col - 1, destRow: target.row, connect: true });
-    cables.push({ srcRow: fr, srcCol: target.col - 1, destRow: target.row });
-  }
-  for (const dr of shuntOutputs) {
-    ops.push({ kind: 'cable', srcRow: target.row, srcCol: target.col, destRow: dr, connect: true });
-    cables.push({ srcRow: target.row, srcCol: target.col, destRow: dr });
-  }
+  const swap = swapCellOps(target, block, shuntInputs, shuntOutputs);
+  ops.push(...swap.ops);
 
   const label = src
     ? `Moved ${block.display} onto shunt r${target.row + 1}c${target.col + 1}`
     : `Placed ${block.display} on shunt r${target.row + 1}c${target.col + 1}`;
-  return { ok: true, ops, label, newShunts: [], cables };
+  return { ok: true, ops, label, newShunts: [], cables: swap.cables };
 }

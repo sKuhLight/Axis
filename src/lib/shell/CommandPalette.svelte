@@ -46,6 +46,10 @@
 
   const retype = $derived(editorOverlays.paletteMode === 'retype');
   const target = $derived(editorOverlays.placeTarget ?? gridEditing.firstEmptyCell);
+  // the block already in the target cell, when picking here CHANGES it instead of filling an empty cell
+  const replacing = $derived(
+    retype || !target ? null : gridEditing.layout.cells.find((c) => c.row === target.row && c.col === target.col) ?? null
+  );
   let cat = $state('all');
   const categories = $derived.by(() => {
     const seen = new Set<string>();
@@ -261,9 +265,10 @@
       if (!t) {
         editorNotifications.showToast('Grid is full', '#d6543f');
       } else {
+        const changing = replacing; // the swap reports its own outcome once the device confirms
         gridEditing.place(t.row, t.col, r.page, r.name);
         pushBlockRecent(r.sub);
-        editorNotifications.showToast(`Placed ${r.name}`, '#35c9d6');
+        if (!changing) editorNotifications.showToast(`Placed ${r.name}`, '#35c9d6');
       }
     }
     editorOverlays.placeTarget = null;
@@ -355,7 +360,7 @@
       </div>
 
       <div class="chips">
-        <span class="target">{retype ? '↻ Change type' : target ? `✛ Place in cell ${target.row + 1},${target.col + 1}` : 'Grid full'}</span>
+        <span class="target">{retype ? '↻ Change type' : replacing ? `↻ Change ${replacing.display}` : target ? `✛ Place in cell ${target.row + 1},${target.col + 1}` : 'Grid full'}</span>
         {#if retype}
           <label class="rn"><input type="checkbox" bind:checked={realNames} /> real names</label>
         {/if}
@@ -408,7 +413,7 @@
       </div>
 
       <div class="foot mono">
-        <span>↑↓ Navigate</span><span>⏎ {retype ? 'Change' : 'Place'}</span>{#if !retype}<span>★ Favorite</span>{/if}<span>Esc Close</span>
+        <span>↑↓ Navigate</span><span>⏎ {retype || replacing ? 'Change' : 'Place'}</span>{#if !retype}<span>★ Favorite</span>{/if}<span>Esc Close</span>
       </div>
       {:else}
         <div class="search">

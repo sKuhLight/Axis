@@ -2,7 +2,7 @@
 // goes through GridEditingHost and EditorStore rather than importing another slice.
 import { forgefx } from '$lib/api/forgefx';
 import { layoutFromGrid, type Cell, type Layout } from '$lib/device/grid';
-import { planConnect, planReplaceShunt } from '$lib/device/gridRouting';
+import { planConnect, planReplaceBlock, planReplaceShunt } from '$lib/device/gridRouting';
 import { packFor, statusColor } from '$lib/device/blocks';
 import { gridHover } from './gridHover.svelte';
 import { history, type HistoryOp } from './history.svelte';
@@ -15,8 +15,11 @@ export interface GridEditingHost {
   readonly capabilityShuntBase: number | undefined;
   readonly selected: Cell | null;
   readonly virtualActive: boolean;
+  readonly canGridRoute: boolean;
   closeEditor: () => void;
   setSelectionKey: (key: string | null) => void;
+  /** Re-read the open block's params; no-op when nothing is selected. */
+  reloadOpenParams: () => Promise<void>;
   setSceneNames: (names: string[]) => void;
   onGridLoaded: () => void;
   startLiveMeters: () => void;
@@ -120,6 +123,10 @@ export class GridEditingStore {
     const existing = [...this.layout.cells, ...this.layout.shunts].find((c) => c.row === row && c.col === col);
     if (existing?.kind === 'shunt') {
       await this.replaceShunt(existing, { blockId, display });
+      return;
+    }
+    if (existing && existing.effectId !== blockId) {
+      await this.#replaceBlock(existing, { blockId, display });
       return;
     }
     const cell: Cell = { row, col, kind: 'block', effectId: blockId, display, pack: packFor(display), color: statusColor(display), fromRows: [] };
@@ -254,6 +261,30 @@ export class GridEditingStore {
       await this.load();
       this.#host.showToast(block.src ? 'Moved' : `Placed ${block.display}`, '#35c9d6');
     } catch { this.load(); }
+  };
+  /** Change which block sits in a cell, keeping its cables. Not optimistic: an open block keeps its old
+   *  identity until the reload, so a knob turned mid-swap can't write old params to the new block. */
+  #replaceBlock = async (target: Cell, block: { blockId: number; display: string }) => {
+    const plan = planReplaceBlock(this.layout.cells, this.layout.shunts, target, block, this.#host.canGridRoute);
+    if (!plan.ok) { this.#host.showToast(plan.error ?? 'Cannot change this block', '#d6543f'); return; }
+    const done: HistoryOp[] = [];
+    try {
+      for (const op of plan.ops) {
+        await this.#runOp(op);
+        done.push(op);
+      }
+      this.#host.showToast(plan.label, '#35c9d6');
+    } catch {
+      this.#host.showToast(
+        done.length ? `Could not finish changing ${target.display} — undo to restore it` : `Could not change ${target.display}`,
+        '#d6543f'
+      );
+    }
+    // Record what actually reached the device, so a half-finished swap is still undoable.
+    history.recordComposite(plan.label, done);
+    await this.load();
+    const selected = this.#host.selected;
+    if (selected?.row === target.row && selected.col === target.col) await this.#host.reloadOpenParams();
   };
   disconnect = async (srcRow: number, srcCol: number, destRow: number) => {
     try {

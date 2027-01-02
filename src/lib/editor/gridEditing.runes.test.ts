@@ -13,7 +13,8 @@ vi.mock('$lib/api/forgefx', () => ({ forgefx: { grid, am4Grid, presetBlocks, sce
 
 const decoded = (): Layout => ({ cells: [], shunts: [], rows: 4, cols: 12, name: 'Preset', model: 'FM3', crcValid: true });
 vi.mock('$lib/device/grid', () => ({ layoutFromGrid: () => decoded() }));
-vi.mock('$lib/device/gridRouting', () => ({
+vi.mock('$lib/device/gridRouting', async (importOriginal) => ({
+  planReplaceBlock: (await importOriginal<typeof import('$lib/device/gridRouting')>()).planReplaceBlock,
   planConnect: () => ({ ok: false, error: 'blocked', ops: [], label: '' }),
   planReplaceShunt: () => ({ ok: false, error: 'blocked', ops: [], label: '' })
 }));
@@ -31,6 +32,8 @@ function makeHost(): FakeHost {
     capabilityShuntBase: undefined,
     selected: null,
     virtualActive: false,
+    canGridRoute: true,
+    reloadOpenParams: vi.fn(async () => {}),
     closeEditor: vi.fn(),
     setSelectionKey: vi.fn(),
     setSceneNames: vi.fn(),
@@ -110,6 +113,44 @@ describe('optimistic structural edits', () => {
     await store.removeAt(0, 1);
     expect(store.layout.cells).toEqual([]);
     expect(record).not.toHaveBeenCalled();
+    expect(grid).toHaveBeenCalled();
+  });
+});
+
+describe('changing a block in place', () => {
+  const wired = (): Layout => ({ ...decoded(), cells: [{ ...block(), fromRows: [0] }, { ...block(), col: 2, effectId: 9, display: 'Cab 1' }] });
+
+  it('clears, places, rewires, and records one undo step', async () => {
+    const store = fresh();
+    store.layout = wired();
+    await store.place(0, 1, 100, 'Delay 1');
+    expect(clearCell).toHaveBeenCalledWith(1, 2);
+    expect(placeCell).toHaveBeenCalledWith(1, 2, 100);
+    expect(cable).toHaveBeenCalledWith(1, 1, 1, true);
+    expect(recordComposite).toHaveBeenCalledOnce();
+    expect(recordComposite).toHaveBeenCalledWith('Changed Amp 1 to Delay 1', expect.any(Array));
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('re-reads the open block only when it is the one that changed', async () => {
+    const store = fresh();
+    store.layout = wired();
+    host.selected = { ...block(), col: 2 };
+    await store.place(0, 1, 100, 'Delay 1');
+    expect(host.reloadOpenParams).not.toHaveBeenCalled();
+    store.layout = wired();
+    host.selected = block();
+    await store.place(0, 1, 100, 'Delay 1');
+    expect(host.reloadOpenParams).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the removal undoable when the device rejects the new block', async () => {
+    placeCell.mockRejectedValue(new Error('rejected'));
+    const store = fresh();
+    store.layout = wired();
+    await store.place(0, 1, 100, 'Delay 1');
+    expect(recordComposite).toHaveBeenCalledWith(expect.any(String), [expect.objectContaining({ kind: 'remove', blockId: 7 })]);
+    expect(host.showToast).toHaveBeenCalledWith(expect.stringContaining('undo to restore'), '#d6543f');
     expect(grid).toHaveBeenCalled();
   });
 });

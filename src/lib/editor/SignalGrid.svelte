@@ -438,8 +438,10 @@
     overBin = false;
   }
 
+  let downPointer = ''; // pointerType of the last press — `contextmenu` only carries it in some engines
   function onBlockDown(cell: Cell, e: PointerEvent) {
-    if (connectSrc) return;
+    downPointer = e.pointerType;
+    if (e.button !== 0 || connectSrc) return;
     if (editor.linkFrom) {
       // armed link mode: this tap picks the destination (any later column) — no gesture/select
       e.stopPropagation();
@@ -451,6 +453,23 @@
     lpTimer = setTimeout(() => {
       if (gesture && !gesture.moved && !moveMode) startMove();
     }, 380);
+  }
+
+  /** Right-click: change which block sits here. */
+  function onBlockContext(cell: Cell, e: MouseEvent) {
+    e.preventDefault();
+    // a touch long-press also fires `contextmenu`, but that gesture is block-move
+    if (downPointer === 'touch' || moveMode) return;
+    // macOS ctrl-click arrives as a primary press first — drop the gesture it started
+    if (lpTimer) clearTimeout(lpTimer);
+    gesture = null;
+    if (connectSrc) {
+      connectSrc = null;
+      linkTo = null;
+      dragTarget = null;
+      document.body.style.cursor = '';
+    }
+    editor.openReplaceAt(cell.row, cell.col);
   }
 
   // wheel over a block with controls nudges the active one (desktop)
@@ -465,6 +484,7 @@
   }
 
   function onPortDown(cell: Cell, e: PointerEvent) {
+    if (e.button !== 0) return; // right-click bubbles to the block
     e.preventDefault();
     e.stopPropagation();
     if (editor.linkFrom) {
@@ -793,6 +813,7 @@
                 tabindex="0"
                 style="background:{tileBg(cat.accent)}; border-color:{shade(cat.accent, light ? 0.3 : -0.05)}; --tile-ink:{tileInk(cat.accent)}; --tile-ink-dim:{tileInkDim(cat.accent)}; --tile-shadow:{light ? '0 1px 1px rgba(255,255,255,0.4)' : '0 1px 2px rgba(0,0,0,0.4)'};"
                 onpointerdown={(e) => onBlockDown(cell, e)}
+                oncontextmenu={(e) => onBlockContext(cell, e)}
                 onwheel={(e) => onBlockWheel(cell, e)}
                 onmouseenter={() => { showBlockHelp(cell); setGridHover(r, c); }}
                 onmouseleave={() => { clearBlockHelp(); clearGridHover(r, c); }}
@@ -851,6 +872,7 @@
                 role="button"
                 tabindex="0"
                 onpointerdown={(e) => onBlockDown(cell, e)}
+                oncontextmenu={(e) => onBlockContext(cell, e)}
                 onmouseenter={() => setGridHover(r, c)}
                 onmouseleave={() => clearGridHover(r, c)}
               >

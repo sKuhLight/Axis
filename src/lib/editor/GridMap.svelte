@@ -180,6 +180,13 @@
     }
   }
 
+  /** Right-click: change which block sits here. */
+  function onBlockContext(cl: Cell, e: MouseEvent) {
+    e.preventDefault();
+    dragStart = null;
+    editor.openReplaceAt(cl.row, cl.col);
+  }
+
   function onPort(cl: Cell, e: Event) {
     e.stopPropagation();
     editor.armLink(cl); // tapping the armed port again cancels
@@ -291,6 +298,7 @@
                   tabindex="0"
                   title={cl.display}
                   onclick={() => onCell(r, c)}
+                  oncontextmenu={(e) => onBlockContext(cl, e)}
                   onpointerdown={(e) => onBlockDown(cl, e)}
                   onkeydown={(e) => e.key === 'Enter' && onCell(r, c)}
                   onmouseenter={() => setGridHover(r, c)}
@@ -323,6 +331,7 @@
                   tabindex="0"
                   title="Shunt"
                   onclick={() => onCell(r, c)}
+                  oncontextmenu={(e) => onBlockContext(cl, e)}
                   onkeydown={(e) => e.key === 'Enter' && onCell(r, c)}
                   onmouseenter={() => setGridHover(r, c)}
                   onmouseleave={() => clearGridHover(r, c)}

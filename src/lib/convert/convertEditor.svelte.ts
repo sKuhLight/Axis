@@ -320,6 +320,9 @@ class ConvertEditor {
   openPaletteAt = (row: number, col: number) => {
     if (convertScratch.placingKey) convertScratch.placeArmed(row, col);
   };
+  openReplaceAt = (_row: number, _col: number) => {
+    /* the converter only places blocks that came from the source preset */
+  };
   openRetype = () => {
     this.paletteMode = 'retype';
   };

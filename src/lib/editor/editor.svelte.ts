@@ -122,8 +122,10 @@ class EditorStore {
       get capabilityShuntBase() { return e.caps?.shuntBase; },
       get selected() { return e.#param.selected; },
       get virtualActive() { return !!e.#param.virtual; },
+      get canGridRoute() { return e.canGridRoute; },
       closeEditor: () => e.#param.closeEditor(),
       setSelectionKey: (key) => e.#param.setSelectionKey(key),
+      reloadOpenParams: () => e.#param.reloadParams(),
       setSceneNames: (names) => { e.sceneNames = names; },
       onGridLoaded: () => e.#param.onGridLoaded(),
       startLiveMeters: () => e.startLiveMeters(),
@@ -472,6 +474,8 @@ class EditorStore {
     this.paletteMode = 'place';
     this.paletteOpen = true;
   };
+  /** Pick a different block for an occupied cell — same palette; `place` keeps the cables. */
+  openReplaceAt = (row: number, col: number) => this.openPaletteAt(row, col);
   openRetype = () => {
     if (!this.selected?.pack) return;
     this.paletteMode = 'retype';

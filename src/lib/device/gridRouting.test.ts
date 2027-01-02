@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planConnect, planReplaceShunt, type RouteCell } from './gridRouting';
+import { planConnect, planReplaceBlock, planReplaceShunt, type RouteCell } from './gridRouting';
 
 const SHUNT_BASE = 1024;
 
@@ -132,5 +132,30 @@ describe('planReplaceShunt', () => {
     const sh = shunt(1, 2, 0);
     const p = planReplaceShunt([], [sh], sh, { blockId: 40, display: 'Amp', src: { row: 1, col: 2, effectId: 40, display: 'Amp', fromRows: [] } });
     expect(p.ok).toBe(false);
+  });
+});
+
+describe('planReplaceBlock', () => {
+  const target = block(1, 2, 20, 'Drive 1', [0, 1]);
+  const downstream = block(2, 3, 30, 'Reverb 1', [1]);
+
+  it('swaps the block and restores every cable it had', () => {
+    const p = planReplaceBlock([target, downstream], [], target, { blockId: 40, display: 'Chorus 1' });
+    expect(p.ok).toBe(true);
+    expect(p.ops[0]).toMatchObject({ kind: 'remove', row: 1, col: 2, blockId: 20, display: 'Drive 1', inRows: [0, 1], outRows: [2] });
+    expect(p.ops[1]).toMatchObject({ kind: 'place', row: 1, col: 2, blockId: 40 });
+    expect(cables(p.ops).map((o: any) => `${o.srcRow},${o.srcCol}->${o.destRow}`)).toEqual(['0,1->1', '1,1->1', '1,2->2']);
+    expect(p.label).toBe('Changed Drive 1 to Chorus 1');
+  });
+
+  it('emits no cable work, forward or for undo, on a device without routing', () => {
+    const p = planReplaceBlock([target, downstream], [], target, { blockId: 40, display: 'Chorus 1' }, false);
+    expect(p.ops).toHaveLength(2);
+    expect(p.ops[0]).toMatchObject({ kind: 'remove', inRows: [], outRows: [] });
+  });
+
+  it('rejects a shunt target', () => {
+    const sh = shunt(0, 1, 0);
+    expect(planReplaceBlock([], [sh], sh, { blockId: 40, display: 'Chorus 1' }).ok).toBe(false);
   });
 });

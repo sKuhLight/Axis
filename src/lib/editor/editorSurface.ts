@@ -72,6 +72,8 @@ export interface EditorSurface {
   cancelLink: () => void;
   completeLink: (row: number, col: number) => Promise<void>;
   openPaletteAt: (row: number, col: number) => void;
+  /** Pick a different block for an occupied cell (right-click). */
+  openReplaceAt: (row: number, col: number) => void;
   openRetype: () => void;
   openCabPicker: (slot?: number) => void;
   applyCab: (writes: { paramId: number; value: number }[]) => Promise<void>;

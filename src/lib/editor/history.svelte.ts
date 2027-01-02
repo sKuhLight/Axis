@@ -246,7 +246,9 @@ class HistoryStore {
       const kinds = new Set(entry.ops.map((o) => o.kind));
       const structural = ['bypass', 'place', 'remove', 'cable', 'retype', 'channel', 'scene', 'sceneName'].some((k) => kinds.has(k as HistoryOp['kind']));
       if (structural) await host?.load();
-      if (['channel', 'retype', 'scene'].some((k) => kinds.has(k as HistoryOp['kind'])) || entry.ops.some((o) => o.kind === 'param' && !o.continuous)) {
+      // remove + place in one step can leave a DIFFERENT block in the open cell (see #replaceBlock)
+      const swapped = kinds.has('remove') && kinds.has('place');
+      if (swapped || ['channel', 'retype', 'scene'].some((k) => kinds.has(k as HistoryOp['kind'])) || entry.ops.some((o) => o.kind === 'param' && !o.continuous)) {
         await host?.reloadParams();
       }
       return true;
