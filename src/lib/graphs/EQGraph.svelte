@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { NamedParam } from '$lib/api/types';
-  import { paramValue, normFromValue, fmtCompact, fmtValue } from '$lib/ui/format';
+  import { paramValue, normFromValue, fmtValue } from '$lib/ui/format';
   import type { EQBand, EQShape } from './eq';
   import { isGainless, responseDb } from './filterResponse';
   import { getEditorSurface } from '$lib/editor/editorSurface';
@@ -61,24 +61,10 @@
   const compAt = (f: number) => model.reduce((s, m) => s + bandDb(m, f), 0);
   const nodeY = (m: (typeof model)[number]) => yOf(Math.max(-gainRange, Math.min(gainRange, compAt(m.fv))));
 
-  // ── drag + readout ──
-  // On mobile there's no scroll-wheel, so a tapped node stays "selected": the readout HUD sticks
-  // and exposes Q −/+ steppers. Desktop keeps the transient (drag-only) HUD + wheel-to-Q.
+  // ── drag ──
   let drag = $state<{ band: EQBand; shape: EQShape } | null>(null);
-  let selKey = $state<string | null>(null); // mobile: persistently selected band
-  const activeKey = $derived(drag?.band.key ?? (mob ? selKey : null));
-  const activeM = $derived(activeKey ? model.find((x) => x.band.key === activeKey) : undefined);
-  const hud = $derived.by(() => {
-    const m = activeM;
-    if (!m) return null;
-    return {
-      f: fmtCompact(m.band.freq ? m.band.freq : { norm: normFromValue(m.fv, { min: 20, max: 20000, log: true }), value: m.fv, unit: 'Hz', min: 20, max: 20000, log: true }),
-      g: isGainless(m.shape) || !m.band.gain ? '—' : fmtCompact(m.band.gain),
-      q: m.band.q ? fmtCompact(m.band.q) : '—',
-      hasQ: !!m.band.q,
-      band: m.band
-    };
-  });
+  const activeKey = $derived(drag?.band.key ?? null);
+
   // ── hover cursor: a vertical bar under the pointer, labelled with the frequency it points at ──
   let hoverX = $state<number | null>(null);
   const cursor = $derived.by(() => {
@@ -98,7 +84,6 @@
     e.preventDefault();
     (e.target as Element).setPointerCapture?.(e.pointerId);
     drag = { band: m.band, shape: m.shape };
-    if (mob) selKey = m.band.key;
   }
   function move(e: PointerEvent, svg: SVGSVGElement) {
     if (!drag) return;
@@ -117,14 +102,6 @@
     e.preventDefault();
     onSet(b.q, Math.max(0, Math.min(1, (b.q.norm ?? 0) - e.deltaY / 1200)));
   }
-  function bumpQ(b: EQBand, dir: number) {
-    if (!b.q) return;
-    onSet(b.q, Math.max(0, Math.min(1, (b.q.norm ?? 0) + dir * 0.06)));
-  }
-  // tapping empty graph area clears the mobile selection
-  function bgTap() {
-    if (mob && !drag) selKey = null;
-  }
 </script>
 
 <div class="eqwrap" bind:clientWidth={cw} bind:clientHeight={ch}>
@@ -137,7 +114,6 @@
     onpointermove={(e) => { hover(e, e.currentTarget); move(e, e.currentTarget); }}
     onpointerup={up}
     onpointerleave={() => { hoverX = null; up(); }}
-    onpointerdown={bgTap}
   >
     <rect x="0.5" y="0.5" width={cw - 1} height={H - 1} rx="11" fill="var(--bg)" stroke="var(--border)" stroke-width="1" />
     <line x1="0" y1={H / 2} x2={cw} y2={H / 2} style="stroke:var(--border2)" stroke-width="1" />
@@ -160,27 +136,13 @@
       </g>
     {/each}
     {#if cursor}
-      <!-- On the frequency axis, over the grid labels; the top edge belongs to the title and the drag readout. -->
+      <!-- On the frequency axis, over the grid labels, so it reads as an axis value. -->
       <g class="cursorlbl" data-testid="eq-cursor">
         <rect x={cursor.lx} y={H - 18} width={cursor.w} height="15" rx="4" stroke-width="1" />
         <text x={cursor.lx + cursor.w / 2} y={H - 7} text-anchor="middle" font-size="10" font-family="var(--font-mono)">{cursor.label}</text>
       </g>
     {/if}
   </svg>
-  {#if hud}
-    <div class="rd mono" class:mob>
-      <span><b>{hud.f}</b> Hz</span><span><b>{hud.g}</b> dB</span>
-      {#if mob && hud.hasQ}
-        <span class="qctl">Q <b>{hud.q}</b>
-          <!-- svelte-ignore a11y_consider_explicit_label -->
-          <button class="qbtn" onpointerdown={(e) => { e.stopPropagation(); bumpQ(hud.band, -1); }}>−</button>
-          <button class="qbtn" onpointerdown={(e) => { e.stopPropagation(); bumpQ(hud.band, 1); }}>+</button>
-        </span>
-      {:else}
-        <span>Q <b>{hud.q}</b></span>
-      {/if}
-    </div>
-  {/if}
 </div>
 
 <style>
@@ -217,61 +179,5 @@
   }
   .node:active {
     cursor: grabbing;
-  }
-  /* Top-RIGHT: the host overlays the widget's title on the top-left corner of the graph,
-     so a top-left readout would sit under it while dragging. */
-  .rd {
-    position: absolute;
-    top: 8px;
-    right: 10px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 5px 10px;
-    background: color-mix(in srgb, var(--bg) 82%, transparent);
-    border: 1px solid var(--border2);
-    border-radius: 8px;
-    font-size: 11px;
-    color: var(--text-mut);
-    pointer-events: none;
-  }
-  /* mobile: dock the readout to the TOP so it never covers the frequency-axis labels along the
-     bottom edge, and re-enable pointer events so the Q steppers are tappable */
-  .rd.mob {
-    top: 6px;
-    bottom: auto;
-    right: 6px;
-    justify-content: flex-end;
-    padding: 7px 10px;
-    font-size: 12px;
-    pointer-events: auto;
-  }
-  .rd b {
-    color: var(--text);
-    font-weight: 700;
-  }
-  .qctl {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-  }
-  .qbtn {
-    width: 30px;
-    height: 30px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--surface2);
-    border: 1px solid var(--border2);
-    border-radius: 8px;
-    color: var(--text);
-    font-size: 17px;
-    line-height: 1;
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-  .qbtn:active {
-    background: var(--accent);
-    color: var(--accentink, #04242a);
   }
 </style>
