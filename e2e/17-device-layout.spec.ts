@@ -122,7 +122,7 @@ const BLOCK_PARAMS = {
   }
 };
 
-async function bootWithLayout(page: Page, blockParams: unknown = BLOCK_PARAMS): Promise<void> {
+async function bootWithLayout(page: Page, blockParams: unknown = BLOCK_PARAMS, speakerCurve?: () => number[]): Promise<void> {
   const json = (route: Route, body: unknown, status = 200) =>
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -132,7 +132,8 @@ async function bootWithLayout(page: Page, blockParams: unknown = BLOCK_PARAMS): 
   const isBackend = (url: URL) => url.pathname.startsWith('/api/');
   await page.route(isBackend, async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^\/api/, '');
-    if (path === '/device') return json(route, DEVICE);
+    if (path === '/device') return json(route, { ...DEVICE, capabilities: { ...CAPS, speakerCurve: !!speakerCurve } });
+    if (path === '/preset/speaker-curve' && speakerCurve) return json(route, { points: speakerCurve(), minHz: 20, maxHz: 20000 });
     if (path === '/device/detect') return json(route, DETECT);
     if (path === '/healthz') return json(route, { ok: true, api: { version: 2 }, device: 'FM3' });
     if (path === '/preset/grid') return json(route, GRID);
@@ -319,4 +320,44 @@ test('no amp control is cut off by its cell', async ({ page }) => {
     );
     expect(cut, `cut off on ${await tab.textContent()}`).toEqual([]);
   }
+});
+
+// The amp's Speaker page shows the curve the DEVICE computes, which no parameter on the page describes.
+test.describe('amp speaker curve', () => {
+  const amp = () => JSON.parse(readFileSync('src/lib/api/fixtures/blockParams/amp.json', 'utf8'));
+  const captured = (): number[] => JSON.parse(readFileSync('src/lib/api/fixtures/speakerCurve-fm3.json', 'utf8')).points;
+  const openSpeaker = async (page: Page) => {
+    await page.setViewportSize({ width: 1900, height: 1200 });
+    await selectDriveBlock(page);
+    await page.locator('.canvas .tab').filter({ hasText: 'Speaker' }).click();
+  };
+
+  test('draws the device curve, and re-reads it after an edit', async ({ page }) => {
+    let points = captured();
+    await bootWithLayout(page, amp(), () => points);
+    await openSpeaker(page);
+    const graph = page.getByRole('application', { name: 'Speaker impedance curve' });
+    const curve = graph.locator('path.curve');
+    await expect(curve).toHaveAttribute('d', /^M/);
+    await expect(graph.locator('.node')).toHaveCount(0);
+
+    // Higher on the plot = smaller y. The captured speaker peaks at point 33 and is lowest near point 15.
+    const ys = async () => (await curve.getAttribute('d'))!.slice(1).split(' L').map((p) => Number(p.split(',')[1]));
+    const before = await ys();
+    expect(before).toHaveLength(128);
+    expect(before.indexOf(Math.min(...before))).toBe(points.indexOf(Math.max(...points)));
+
+    points = points.map(() => 0);
+    await page.locator('.canvas .cell').filter({ hasText: 'LF Res' }).first().locator('.knob').hover();
+    await page.mouse.down();
+    await page.mouse.move(0, 0, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(async () => new Set(await ys()).size).toBe(1);
+  });
+
+  test('falls back to the parameter graph when the device has no curve', async ({ page }) => {
+    await bootWithLayout(page, amp(), () => []);
+    await openSpeaker(page);
+    await expect(page.getByRole('application', { name: 'EQ response' }).locator('.node').first()).toBeVisible();
+  });
 });

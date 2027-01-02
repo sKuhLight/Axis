@@ -425,6 +425,10 @@ class ConvertEditor {
   get looperWave(): { wave: number[]; position: number | null; level: number | null } | null {
     return null;
   }
+  readonly hasSpeakerCurve = false;
+  readonly openBlockRev = 0;
+  speakerCurveFor = (_eid: number | null | undefined): number[] | null | undefined => null;
+  refreshSpeakerCurve = async (_eid: number): Promise<void> => {};
   looperControl = async (_action: string, _on: boolean): Promise<void> => {};
   typeNameFor = (_effectId: number): string => '';
   monitorFor = (_effectId: number): LiveMonitor | null => null;

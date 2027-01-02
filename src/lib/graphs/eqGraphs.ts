@@ -34,6 +34,9 @@ export interface EqGraphSpec {
   title: string;
   gainRange: number;
   bands: EQBand[];
+  /** The amp's Speaker page: the device can compute this curve itself, from a stored shape per speaker
+   *  that `bands` only approximate (see SpeakerGraph.svelte). */
+  speaker?: boolean;
 }
 
 
@@ -205,7 +208,8 @@ export function deriveEqGraphs(input: {
       pages: [i],
       title: pages[i].name?.trim() || 'EQ',
       gainRange: PAGE_GRAPH_RANGE,
-      bands
+      bands,
+      ...(bands.some((b) => b.key === 'DISTORT_SPKRLFREQ') && { speaker: true })
     });
   }
   if (out.length) return out;

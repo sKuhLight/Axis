@@ -20,6 +20,7 @@ import { TelemetryStore, type TelemetryHost, type ReportTrigger } from './teleme
 import { DeviceSessionStore, type DeviceSessionHost } from './deviceSession.svelte';
 import { PresetBufferStore, type PresetBufferHost } from './presetBuffer.svelte';
 import { GridEditingStore, type GridEditingHost } from './gridEditing.svelte';
+import { SpeakerCurveStore } from './speakerCurve.svelte';
 import { ParamEditingStore, type ParamEditingHost } from './paramEditing.svelte';
 
 // Optional contact the user may leave so we can follow up on a bug (Fractal forum / Reddit / email).
@@ -187,6 +188,7 @@ class EditorStore {
       scheduleStructuralReload: () => e.#scheduleStructuralReload()
     };
   };
+  #speakerCurve = new SpeakerCurveStore();
   #telemetry = telemetry = new TelemetryStore(this.#telemetryHost());
   vw = $state(1280);
   vh = $state(800);
@@ -569,6 +571,7 @@ class EditorStore {
   get monitorParams() { return this.#param.monitorParams; }
   get familyKey() { return this.#param.familyKey; }
   get tabs() { return this.#param.tabs; }
+  get openBlockRev() { return this.#param.openBlockRev; }
   get openBlockMonitors() { return this.#param.openBlockMonitors; }
   typeNameFor = (effectId: number) => this.#param.typeNameFor(effectId);
   loadMonitorParams = () => this.#param.loadMonitorParams();
@@ -607,6 +610,9 @@ class EditorStore {
   get presetLiveQuery() { return this.#device.presetLiveQuery; }
   get hasBlockMeters() { return this.#device.hasBlockMeters; }
   get hasLiveMonitors() { return this.#device.hasLiveMonitors; }
+  get hasSpeakerCurve() { return this.#device.hasSpeakerCurve; }
+  speakerCurveFor = (eid: number | null | undefined) => this.#speakerCurve.pointsFor(eid);
+  refreshSpeakerCurve = (eid: number) => this.#speakerCurve.refresh(eid);
   get hasTempo() { return this.#device.hasTempo; }
   get hasTuner() { return this.#device.hasTuner; }
   get hasCursorSelect() { return this.#device.hasCursorSelect; }

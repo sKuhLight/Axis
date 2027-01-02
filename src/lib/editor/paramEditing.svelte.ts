@@ -79,6 +79,10 @@ export class ParamEditingStore {
   blockSlug = $state<string | null>(null);
   sheetState = $state<'loading' | 'ready' | 'error' | 'nopack'>('loading');
   #paramsEid: number | null = null;
+  /** Bumped once the DEVICE holds a change to the open block: an edit confirmed, a value echoed back, or
+   *  the block re-read. Anything the device computes from the block (the speaker curve) re-reads on it. */
+  openBlockRev = $state(0);
+  #confirmed = (eid: number) => { if (this.selected?.effectId === eid) this.openBlockRev++; };
   blockLayout = $state<DeviceLayout | null>(null);
   virtual = $state<{ eid: number; slug: string; name: string } | null>(null);
   /** Params of blocks a layout control cross-references (`crossBlock.effectId`), keyed by effectId.
@@ -437,6 +441,7 @@ export class ParamEditingStore {
       }
       this.#paramsEid = c.effectId ?? null;
       this.sheetState = 'ready';
+      this.openBlockRev++;
     } catch (e) {
       this.#paramsEid = null;
       this.sheetState = 'error';
@@ -470,7 +475,7 @@ export class ParamEditingStore {
       this.#host.applyTempo(Math.round(paramValue({ norm: v, min: p.min, max: p.max, unit: p.unit, log: p.log })));
     const key = `${eid}:${pid}`;
     clearTimeout(this.#sendTimers[key]);
-    this.#sendTimers[key] = setTimeout(() => (this.#host.legacyAm4 ? forgefx.am4SetParamNorm(eid, pid, v) : forgefx.setParam(eid, pid, v, true)).catch(() => {}), 60);
+    this.#sendTimers[key] = setTimeout(() => (this.#host.legacyAm4 ? forgefx.am4SetParamNorm(eid, pid, v) : forgefx.setParam(eid, pid, v, true)).then(() => this.#confirmed(eid)).catch(() => {}), 60);
   };
   setEnum = (e: EnumParam, value: number) => {
     const from = e.value;
@@ -481,7 +486,12 @@ export class ParamEditingStore {
     if (eid == null) return;
     if (from !== value && this.#isPresetParam(e)) history.record({ kind: 'param', eid, paramId: e.id, continuous: false, from, to: value, block: c.display, param: e.name, fromLabel: e.options.find((o) => o.value === from)?.label, toLabel: e.options.find((o) => o.value === value)?.label });
     if (isMetronomeSwitch(eid, e.paramName)) metronome.applySwitch(value > 0);
-    (this.#host.legacyAm4 ? forgefx.am4SetParamValue(eid, e.id, value) : forgefx.setParam(eid, e.id, value, false)).catch(() => {});
+    (this.#host.legacyAm4 ? forgefx.am4SetParamValue(eid, e.id, value) : forgefx.setParam(eid, e.id, value, false)).then(() => {
+      this.#confirmed(eid);
+      // Picking a speaker makes the device rewrite the LF/HF resonance knobs: show them now rather than
+      // on the next device-edit poll, seconds later.
+      if (e.paramName === 'DISTORT_SPKRMODEL' && this.selected?.effectId === eid) return this.reloadParams();
+    }).catch(() => {});
   };
   toggleBypass = async (cell?: Cell) => {
     const c = cell ?? this.selected;
@@ -563,7 +573,7 @@ export class ParamEditingStore {
   applyParamEcho = (effectId: number, paramId: number, norm: number) => {
     if (this.selected?.effectId === effectId) {
       const p = this.params.find((x) => x.id === paramId);
-      if (p && p.norm !== norm) { p.norm = norm; this.params = [...this.params]; }
+      if (p && p.norm !== norm) { p.norm = norm; this.params = [...this.params]; this.openBlockRev++; }
     } else {
       // A cross-referenced block (e.g. GLOBAL) echoed back — refresh its hydrated param in place.
       const cp = this.crossParams[effectId];

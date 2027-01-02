@@ -409,6 +409,14 @@ export type MonitorParams = Record<string, MonitorParam>;
 /** A monitor row plus the device token it was keyed by (e.g. `DISTORT_VPLATEMON`). */
 export type MonitorEntry = MonitorParam & { token: string };
 
+/** GET /preset/speaker-curve: an amp's speaker impedance curve. `points` are evenly spaced in LOG
+ *  frequency from `minHz` to `maxHz`, in plot units (-1..+1 spans the graph). Empty = no curve. */
+export interface SpeakerCurve {
+  points: number[];
+  minHz: number;
+  maxHz: number;
+}
+
 /** Live per-block audio meter (GET /preset/monitors/live): normalized 0..1 level + mapped dB. */
 export interface LiveMonitor {
   effectId: number;
@@ -768,6 +776,9 @@ export interface DeviceCaps {
   fc?: { model: boolean; liveState: boolean };
   modifiers?: { model: boolean; bind: boolean };
   cabIrs?: boolean;
+  /** The device computes the amp's speaker impedance curve (GET /preset/speaker-curve). FM3 only.
+   *  Absent/false → the Speaker page graph is drawn from its parameters. */
+  speakerCurve?: boolean;
   firmwareValidate?: boolean;
   backupDump?: boolean;
   restoreDump?: boolean;

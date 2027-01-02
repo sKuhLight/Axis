@@ -623,6 +623,8 @@ export const forgefx = {
   /** Looper page telemetry: live waveform envelope (0..1) + playhead position (0..1) + level. */
   looper: (eid: number) =>
     req<{ wave: number[]; position: number | null; level: number | null }>(`/preset/looper?eid=${eid}`),
+  /** An amp's speaker impedance curve, computed by the device (caps `speakerCurve`). */
+  speakerCurve: (eid: number) => req<import('./types').SpeakerCurve>(`/preset/speaker-curve?eid=${eid}`),
   /** Toggle a looper transport control (record/play/stop/overdub/undo/once/reverse/half). */
   looperControl: (eid: number, action: string, on: boolean) =>
     req<{ ok: boolean }>('/preset/looper/control', { method: 'POST', body: JSON.stringify({ eid, action, on }) }),

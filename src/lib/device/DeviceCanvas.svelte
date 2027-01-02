@@ -24,6 +24,7 @@
   import Toggle from '$lib/ui/Toggle.svelte';
   import Dropdown from '$lib/ui/Dropdown.svelte';
   import EQGraph from '$lib/graphs/EQGraph.svelte';
+  import SpeakerGraph from '$lib/graphs/SpeakerGraph.svelte';
   import ModulationGraph from '$lib/graphs/ModulationGraph.svelte';
   import CompressorGraph from '$lib/graphs/CompressorGraph.svelte';
   import CabAlignmentGraph from '$lib/graphs/CabAlignmentGraph.svelte';
@@ -534,7 +535,8 @@
       <div class="graph">
         {#if kind === 'freq'}
           {@const g = eqGraphOn(pageIndex)}
-          {#if g}<EQGraph bands={g.bands} gainRange={g.gainRange} {accent} onSet={(pp, n) => editor.setParam(pp, n)} />{/if}
+          {#if g?.speaker}<SpeakerGraph graph={g} {accent} onSet={(pp, n) => editor.setParam(pp, n)} />
+          {:else if g}<EQGraph bands={g.bands} gainRange={g.gainRange} {accent} onSet={(pp, n) => editor.setParam(pp, n)} />{/if}
         {:else if kind === 'mod'}
           {@const g = slotted(modulationGraphs, pageIndex, slot)}
           {#if g}<ModulationGraph graph={g} {accent} bpm={editor.bpm} />{/if}

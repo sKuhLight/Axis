@@ -85,6 +85,14 @@ export interface EditorSurface {
   setEnum: (e: EnumParam, value: number) => void;
   cabState: (eid: number) => Promise<CabState>;
 
+  // ── amp speaker curve (device-computed; see speakerCurve.svelte.ts) ──
+  readonly hasSpeakerCurve: boolean;
+  /** Bumped once the device holds a change to the open block, so device-computed readouts re-read. */
+  readonly openBlockRev: number;
+  /** undefined = not read yet, null = the device has no curve for this block. */
+  speakerCurveFor: (eid: number | null | undefined) => number[] | null | undefined;
+  refreshSpeakerCurve: (eid: number) => Promise<void>;
+
   // ── telemetry / meters / swipe controls ──
   levels: { out1L: number; out1R: number; out2L: number; out2R: number } | null;
   looperWave: { wave: number[]; position: number | null; level: number | null } | null;

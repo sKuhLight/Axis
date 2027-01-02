@@ -484,3 +484,48 @@ describe('EditorStore facade writability', () => {
     editor.virtual = null;
   });
 });
+
+describe('openBlockRev', () => {
+  const knob = (): NamedParam => ({ id: 3, name: 'LF Reso', value: 0, norm: 0.1, min: 0, max: 10 });
+
+  it('moves only once the device has confirmed an edit, never when it is merely sent', async () => {
+    vi.useFakeTimers();
+    let release!: () => void;
+    setParamReq.mockReturnValue(new Promise<{}>((resolve) => { release = () => resolve({}); }));
+    const { store } = fresh();
+    store.params = [knob()];
+    const before = store.openBlockRev;
+    store.setParam(store.params[0], 0.7);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(setParamReq).toHaveBeenCalledTimes(1);
+    expect(store.openBlockRev).toBe(before);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.openBlockRev).toBe(before + 1);
+  });
+
+  it('moves when a dropdown is confirmed, a value is echoed back, and the block is re-read', async () => {
+    const { store } = fresh();
+    store.params = [knob()];
+    const before = store.openBlockRev;
+    store.setEnum({ id: 130, name: 'Speaker Imp. Curve', value: 0, options: [] }, 40);
+    await vi.waitFor(() => expect(store.openBlockRev).toBe(before + 1));
+    store.applyParamEcho(7, 3, 0.9);
+    expect(store.openBlockRev).toBe(before + 2);
+    store.applyParamEcho(7, 3, 0.9);
+    expect(store.openBlockRev).toBe(before + 2);
+    await store.reloadParams();
+    expect(store.openBlockRev).toBe(before + 3);
+  });
+
+  it('re-reads the knobs the device rewrites when a speaker is picked, and not for other dropdowns', async () => {
+    const { store } = fresh();
+    blockParams.mockResolvedValue({ ...emptyParams(), named: [{ ...knob(), norm: 0.6 }] });
+    store.params = [knob()];
+    store.setEnum({ id: 9, name: 'Bright', paramName: 'DISTORT_BRIGHT', value: 0, options: [] }, 1);
+    await vi.waitFor(() => expect(store.openBlockRev).toBe(1));
+    expect(blockParams).not.toHaveBeenCalled();
+    store.setEnum({ id: 130, name: 'Speaker Imp. Curve', paramName: 'DISTORT_SPKRMODEL', value: 0, options: [] }, 40);
+    await vi.waitFor(() => expect(store.params[0].norm).toBe(0.6));
+  });
+});

@@ -73,6 +73,8 @@ export class DeviceSessionStore {
   get hasBlockMeters(): boolean { return this.isV2 ? !!this.caps?.meters?.blockMeters : !this.isAm4; }
   /** Live per-block audio monitors are supported (always-on block metering). */
   get hasLiveMonitors(): boolean { return this.isV2 ? !!this.caps?.meters?.liveMonitors : !this.isAm4; }
+  /** Device computes the amp's speaker impedance curve (v2 only: no legacy server serves it). */
+  get hasSpeakerCurve(): boolean { return !!this.caps?.speakerCurve; }
   /** Device supports tempo read/write + tap. */
   get hasTempo(): boolean { return this.isV2 ? !!this.caps?.tempo : !this.isAm4; }
   /** Device has a tuner. */

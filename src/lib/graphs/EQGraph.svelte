@@ -12,8 +12,19 @@
     bands,
     gainRange = 20,
     accent = '#35c9d6',
+    devicePoints,
+    label = 'EQ response',
     onSet
-  }: { bands: EQBand[]; gainRange?: number; accent?: string; onSet: (p: NamedParam, norm: number) => void } = $props();
+  }: {
+    bands: EQBand[];
+    gainRange?: number;
+    accent?: string;
+    /** A curve the device computed, drawn as is in place of the bands' own: evenly spaced in log
+     *  frequency across the plot, -1..+1 over its height. Empty draws no curve. */
+    devicePoints?: number[];
+    label?: string;
+    onSet: (p: NamedParam, norm: number) => void;
+  } = $props();
 
   let cw = $state(560); // measured → real px so nodes stay round (no aspect stretch)
   let ch = $state(210); // measured height → the graph fills its widget (scales with size)
@@ -45,6 +56,11 @@
 
   const STEPS = 240;
   const curve = $derived.by(() => {
+    if (devicePoints) {
+      const last = devicePoints.length - 1;
+      if (last < 1) return '';
+      return 'M' + devicePoints.map((v, i) => `${((i / last) * cw).toFixed(1)},${yOf(v * gainRange).toFixed(1)}`).join(' L');
+    }
     const pts: string[] = [];
     // Sample each band's own frequency too, so a narrow peak or notch is never stepped over.
     const xs = [...Array.from({ length: STEPS + 1 }, (_, i) => (i / STEPS) * cw), ...model.map((m) => xOf(m.fv))].sort((a, b) => a - b);
@@ -110,7 +126,7 @@
     width={cw}
     height={H}
     role="application"
-    aria-label="EQ response"
+    aria-label={label}
     onpointermove={(e) => { hover(e, e.currentTarget); move(e, e.currentTarget); }}
     onpointerup={up}
     onpointerleave={() => { hoverX = null; up(); }}
@@ -121,8 +137,8 @@
       <line x1={xOf(f)} y1="0" x2={xOf(f)} y2={H} style="stroke:var(--border)" stroke-width="1" />
       <text x={xOf(f) + 3} y={H - 5} style="fill:var(--textmuted)" font-size="9" font-family="var(--font-mono)">{flbl(f)}</text>
     {/each}
-    <path d="{curve} L{cw},{H / 2} L0,{H / 2} Z" fill={accent} opacity="0.12" />
-    <path d={curve} fill="none" stroke={accent} stroke-width="2" />
+    {#if curve}<path d="{curve} L{cw},{H / 2} L0,{H / 2} Z" fill={accent} opacity="0.12" />
+    <path class="curve" d={curve} fill="none" stroke={accent} stroke-width="2" />{/if}
     {#if cursor}
       <line class="cursor" x1={cursor.x} y1="0" x2={cursor.x} y2={H} stroke-width="1" />
     {/if}

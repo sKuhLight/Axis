@@ -91,6 +91,10 @@ describe('deriveEqGraphs — amp', () => {
     expect(shapes(graphs[1].bands)).toEqual(['bell', 'bell', 'lowcut', 'highcut']);
   });
 
+  it('marks only the Speaker page as one the device can draw itself', () => {
+    expect(graphs.map((g) => g.speaker)).toEqual([undefined, true]);
+  });
+
   it('leaves a cut band without a gain param (its knob has no gain to drag)', () => {
     const cut = graphs[0].bands.find((b) => b.key === 'DISTORT_HPFREQ')!;
     expect(cut.gain).toBeUndefined();
