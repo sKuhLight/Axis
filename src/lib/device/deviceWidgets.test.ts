@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { graphInstance, graphSlotsForPage } from './deviceWidgets';
+import { graphInstance, graphSlotsForPage, knobFit } from './deviceWidgets';
 
 const graph = (graphIndex?: string) => ({ widget: 'graph' as const, ...(graphIndex ? { render: { graphIndex } } : {}) });
 const knob = { widget: 'knob' as const };
@@ -60,5 +60,26 @@ describe('graphSlotsForPage', () => {
 
   it('skips non-graph controls and maps nothing for a page without graphs', () => {
     expect(graphSlotsForPage([knob, knob]).size).toBe(0);
+  });
+});
+
+describe('knobFit', () => {
+  // readout chip + two gaps + dial + caption lines, as ui/Knob.svelte stacks them
+  const bottom = (f: { dial: number; top: number }, lines: number) => f.top + 26 + f.dial + lines * 13.2;
+
+  it('keeps a two-line caption inside every box the device gives a knob', () => {
+    for (const [w, h] of [[83, 136], [83, 120], [80, 108], [80, 96], [80, 76]]) {
+      for (const label of ['Speaker\nDrive', 'XFormer Low Freq']) {
+        expect(bottom(knobFit(w, h, label), 2)).toBeLessThanOrEqual(h);
+      }
+    }
+  });
+
+  it('spends the room on the dial when the caption takes one line', () => {
+    expect(knobFit(80, 76, 'LF Reso').dial).toBeGreaterThan(knobFit(80, 76, 'LF\nReso').dial);
+  });
+
+  it('keeps full-size knobs in a row level whatever their captions', () => {
+    expect(knobFit(83, 136, 'Level')).toEqual(knobFit(83, 136, 'Input\nTrim'));
   });
 });

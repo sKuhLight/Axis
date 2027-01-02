@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { bootCleanWorkbench, regionTabs, seedPinnedControls } from './support/workbench';
 
 // The Block Editor's embedded Grid Map (GridMap.svelte): starts collapsed on a clean boot, and a
@@ -289,4 +290,33 @@ test.describe('EQ graph frequency cursor', () => {
     await expect(bar).toHaveCount(0);
     await expect(label).toHaveCount(0);
   });
+});
+
+// Cells clip to the device's own box, so a caption or field that outgrows it is silently cut off.
+// Driven by a real amp payload: its pages mix every knob size with one- and two-line captions.
+test('no amp control is cut off by its cell', async ({ page }) => {
+  await page.setViewportSize({ width: 1900, height: 1200 });
+  await bootWithLayout(page, JSON.parse(readFileSync('src/lib/api/fixtures/blockParams/amp.json', 'utf8')));
+  await selectDriveBlock(page);
+  const tabs = page.locator('.canvas .tab');
+  await expect(tabs.filter({ hasText: 'Speaker' })).toBeVisible();
+  for (const tab of await tabs.all()) {
+    await tab.click();
+    await expect(tab).toHaveClass(/\bon\b/);
+    const cut = await page.locator('.canvas .cell').evaluateAll((cells) =>
+      cells.flatMap((cell) => {
+        const box = cell.getBoundingClientRect();
+        return [...cell.querySelectorAll('.lbl, .val, .fv, .mlbl, .mval, .field, .box')]
+          .filter((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return [el.getBoundingClientRect(), range.getBoundingClientRect()].some(
+              (r) => r.top < box.top - 1 || r.bottom > box.bottom + 1
+            );
+          })
+          .map((el) => `${el.className}: ${el.textContent}`);
+      })
+    );
+    expect(cut, `cut off on ${await tab.textContent()}`).toEqual([]);
+  }
 });

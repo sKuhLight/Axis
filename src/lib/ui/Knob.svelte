@@ -261,10 +261,11 @@
     outline: 1px solid var(--c, var(--accent));
     outline-offset: -1px;
   }
-  /* The caption reserves exactly one line of the flex column: a wrapped second line paints BELOW it
+  /* `max-content`, so a small dial's narrow column doesn't wrap a caption that fits in 76px.
+     The caption reserves exactly one line of the flex column: a wrapped second line paints BELOW it
      (overflow: visible) instead of growing the column and shoving the dial up off its row. It is
      therefore the LAST element in the column — nothing may be placed under it. */
-  .lbl { font-size: 12px; font-weight: 600; color: var(--textdim); text-align: center; max-width: 76px; line-height: 1.1; white-space: pre-line; cursor: pointer; height: 1.1em; }
+  .lbl { font-size: 12px; font-weight: 600; color: var(--textdim); text-align: center; width: max-content; max-width: 76px; line-height: 1.1; white-space: pre-line; cursor: pointer; height: 1.1em; }
   /* MOD sits centred on the dial FACE. The face is empty now that the readout moved to its chip,
      and the position tick lives at r=15.5–22.5 of the 32-unit viewBox — well outside the pill's
      corners at every angle — so the badge never collides with it. */

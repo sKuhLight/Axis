@@ -16,7 +16,7 @@
   import { deviceSession, paramEditing } from '$lib/editor/editorClients.svelte';
   import { modifierBindings } from '$lib/editor/modifierBindings.svelte';
   import { placeLayout, DEVICE_SCALE, type PlacedControl, type PlacedPage } from './deviceCanvas';
-  import { widgetView, graphKind, graphSlotsForPage, dropdownFieldHeight } from './deviceWidgets';
+  import { widgetView, graphKind, graphSlotsForPage, dropdownFieldHeight, knobFit } from './deviceWidgets';
   import { resolveAlternates, isVisible, type AlternateContext } from './deviceAlternates';
   import { fmtControlValue, normFromValue, paramValue } from '$lib/ui/format';
   import { enumKnobLabel, enumKnobNorm, enumKnobValueAt } from '$lib/ui/enumKnob';
@@ -442,17 +442,14 @@
     role="presentation"
   >
     {#if view === 'knob' && (p || e)}
-      <!-- -46, not -30: the knob now carries a readout chip ABOVE the dial (a value like
-           "12000.0 Hz" never fitted on the dial face) plus the caption below. Some of that is
-           reclaimed from the old MOD pill, which used to overhang the column by 4px and now sits
-           inside the dial. -->
-      {@const knobSize = Math.max(20, Math.min(dp(pc.w) - 8, dp(pc.h) - 46))}
+      {@const fit = knobFit(dp(pc.w), dp(pc.h), c.label)}
+      <div class="knob-fit" style:padding-top="{fit.top}px">
       <Knob
         value={p ? (p.norm ?? 0) : enumKnobNorm(e!)}
         label={c.label}
         valueText={p ? valText(p) : enumKnobLabel(e!)}
         color={accent}
-        size={knobSize}
+        size={fit.dial}
         modded={hasMod}
         visualization={p ? visualization : null}
         bpm={deviceSession.bpm}
@@ -467,6 +464,7 @@
         onEditCommit={commitEdit}
         onEditCancel={cancelEdit}
       />
+      </div>
       {:else if view === 'fader' && p}
         <div class="fader">
           {#if hasMod}<button class="mod-pill" type="button" aria-label="Edit modifier for {c.label}" onclick={() => openMod(c)}>MOD</button>{/if}
@@ -712,6 +710,7 @@
   .cell.dim { opacity: 0.22; }
   .cell.hit { outline: 1px solid var(--c); outline-offset: 1px; border-radius: 4px; }
   .cell.modded { overflow: visible; }
+  .knob-fit { align-self: flex-start; }
   .mod-pill {
     position: absolute;
     top: -4px;
@@ -747,7 +746,8 @@
     --aw-font-mono: var(--font-mono);
   }
 
-  .fader { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; height: 100%; width: 100%; }  .fv { font: 700 9px/1 var(--font-mono); color: var(--textfaint); }
+  .fader { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; height: 100%; width: 100%; }
+  .fv { font: 700 9px/1.4 var(--font-mono); color: var(--textfaint); }
   .ftrack {
     position: relative; flex: 1; width: 8px; border-radius: 4px;
     background: var(--track); cursor: pointer; touch-action: none;
@@ -770,14 +770,14 @@
   .btn.act.byp { background: var(--danger-tint); border-color: var(--danger-border); color: var(--danger); }
 
   .meter { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; height: 100%; }
-  .meter .mtrack { position: relative; flex: 1; width: 10px; border-radius: 3px; background: var(--track); overflow: hidden; }
+  .meter .mtrack { position: relative; flex: 1; width: 10px; border-radius: 3px; background: var(--track); box-shadow: inset 0 0 0 1px var(--border2); overflow: hidden; }
   .meter .mfill { position: absolute; left: 0; right: 0; bottom: 0; height: var(--f); }
   .meter.horz { flex-direction: row; align-items: center; }
   .meter.horz .mtrack { height: 8px; width: auto; align-self: center; }
   .meter.horz .mfill { top: 0; right: auto; height: auto; width: var(--f); }
-  .mlbl { font-size: 11px; font-weight: 700; color: var(--textdim); white-space: nowrap; line-height: 1; }
+  .mlbl { font-size: 11px; font-weight: 700; color: var(--textdim); white-space: nowrap; line-height: 1.4; }
   .meter.horz .mlbl { max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
-  .mval { font: 700 9px/1 var(--font-mono); color: var(--textfaint); }
+  .mval { font: 700 10px/1.4 var(--font-mono); color: var(--textdim); }
 
   .graph { width: 100%; height: 100%; overflow: hidden; }
   .rule { width: 1px; height: 100%; background: var(--border2); }

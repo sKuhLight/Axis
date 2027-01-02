@@ -98,7 +98,7 @@
   }
 </script>
 
-<div class="dd-wrap" style="--c:{accent}; width:{width}px">
+<div class="dd-wrap" class:fitted={fieldHeight != null} style="--c:{accent}; width:{width}px">
   {#if !hideLabel}<div class="lbl">{label}</div>{/if}
   <div class="field" class:open class:dense={fieldHeight != null && fieldHeight < 34} style:height={fieldHeight != null ? `${fieldHeight}px` : undefined} bind:this={fieldEl} role="button" tabindex="0" onclick={toggle} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && toggle()}>
     <span class="cur">{current?.label ?? value}</span>
@@ -127,6 +127,8 @@
     gap: 7px;
     min-width: 0;
   }
+  /* A caller-sized field sits in a fixed box that label + field + a full gap overflows by a hair. */
+  .dd-wrap.fitted { gap: 4px; }
   .lbl {
     font-weight: 600;
     font-size: 12px;

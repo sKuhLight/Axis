@@ -187,6 +187,26 @@ export function dropdownFieldHeight(boxH: number): number {
   return Math.min(boxH, DROPDOWN_FIELD_H);
 }
 
+// Anatomy of `ui/Knob.svelte`'s column, in px: readout chip + gap + dial + gap + caption line(s).
+const KNOB_CHROME = 18 + 4 + 4;
+const KNOB_CAPTION_LINE = 13.2;
+/** Longest caption that fits on one line of the knob's 76px caption column (12px semibold). */
+const KNOB_CAPTION_CHARS = 11;
+const KNOB_MIN_DIAL = 20;
+
+/** Dial size and top inset that keep a knob's WHOLE column — caption included — inside its box. The
+ *  canvas clips a cell to the device's bounds, so a caption that takes two lines must buy the second
+ *  one from the dial. The inset depends only on the box where there is room to spare, so the knobs of
+ *  a row stay level whether their captions take one line or two. */
+export function knobFit(w: number, h: number, label: string): { dial: number; top: number } {
+  const text = (label ?? '').trim();
+  const lines = text.includes('\n') || (text.length > KNOB_CAPTION_CHARS && /\s/.test(text)) ? 2 : 1;
+  const dial = Math.max(KNOB_MIN_DIAL, Math.floor(Math.min(w - 8, h - KNOB_CHROME - lines * KNOB_CAPTION_LINE)));
+  const oneLine = KNOB_CHROME + dial + KNOB_CAPTION_LINE;
+  const top = Math.max(0, Math.min((h - oneLine) / 2, h - oneLine - KNOB_CAPTION_LINE));
+  return { dial, top };
+}
+
 /** Box for an editor `rawWidget`, in device canvas pixels. Never throws: an unrecognised token falls
  *  back by prefix, then to a plain dropdown-sized box, and is reported by the sweep test rather than
  *  silently guessed at render time. */
